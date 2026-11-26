@@ -1,16 +1,16 @@
 /**
- * 준비 단계 시뮬레이션: 60초, 가방 5칸, 15초마다 기울고 아래층부터 침수.
+ * 준비 단계 시뮬레이션: 60초, 가방 5칸. 옆에서 본 배 단면을 좌우로 걷고 사다리로 오르내린다.
+ * 물에 잠기는 곳은 없다 — 모든 방이 끝까지 열려 있고, 제한 시간 안에 맨 위 갑판의 구명보트에 타면 된다.
  * 렌더러(Phaser)와 HUD(React)는 이 객체를 읽기만 하고, 입력은 메서드로 넘긴다.
  */
 import { content } from '../content';
-import type { Difficulty, RoomId } from '../content/types';
+import type { Difficulty } from '../content/types';
 import { Rng } from '../core/rng';
 import {
   CONTAINERS,
-  FLOOD_ROWS,
   type Furniture,
   H,
-  ROOM_NAMES,
+  type Room,
   type ShipLayout,
   T,
   W,
@@ -18,15 +18,16 @@ import {
   findPath,
   generateShip,
   idx,
-  neighbors,
+  ladderEnds,
 } from './shipGen';
 
 export const PREP_SECONDS = 60;
 export const BAG_SIZE = 5;
-export const STAGE_TIMES = [15, 30, 45]; // 경과 초
-const WARN_LEAD = 3;
-const BASE_STEP = 0.15; // 한 칸 이동 초
+const BASE_STEP = 0.13; // 한 칸 걷는 초
+const CLIMB_SLOW = 0.4; // 사다리는 +40%
 const HEAVY_SLOW = 0.3; // 무거운 물건 하나당 +30%
+/** 남은 시간이 이만큼일 때 경보 */
+const ALARMS = [10, 5];
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -39,11 +40,12 @@ export interface PrepResult {
   timeLeft: number;
   pet: 'dog' | 'cat';
   searchedCount: number;
-  floodLost: number;
+  roomsVisited: number;
+  roomsTotal: number;
 }
 
 export interface ContextAction {
-  kind: 'pickup' | 'search' | 'open' | 'board' | 'empty' | 'none';
+  kind: 'pickup' | 'search' | 'open' | 'board' | 'empty' | 'climb' | 'none';
   label: string;
 }
 
@@ -51,9 +53,9 @@ type Target = { type: 'furniture'; fid: number } | { type: 'item'; uid: number }
 
 const ANNOUNCE: { at: number; text: string }[] = [
   { at: 0, text: '“승객 여러분, 침착하게… 아니, 그냥 뛰세요.”' },
-  { at: 12, text: '“선체가 기울고 있습니다. 아래층 승객은 위로 올라와 주세요.”' },
-  { at: 27, text: '“물이 들어옵니다. 귀중품은 포기… 하실 분은 포기하세요.”' },
-  { at: 42, text: '“구명보트가 곧 출발합니다. 반려동물도 승객입니다.”' },
+  { at: 10, text: '“구명보트는 맨 위 갑판에 있습니다. 사다리를 이용해 주세요.”' },
+  { at: 25, text: '“귀중품은 포기… 하실 분은 포기하세요.”' },
+  { at: 40, text: '“구명보트가 곧 출발합니다. 반려동물도 승객입니다.”' },
   { at: 50, text: '“10초! 선장은 이미 탔습니다.”' },
   { at: 55, text: '“5초! 4! 3!…”' },
 ];
@@ -63,14 +65,13 @@ export class PrepSim {
   readonly difficulty: Difficulty;
   readonly knownHidden: Set<string>;
   private rng: Rng;
+  /** 사다리 머리·발 칸 (물건을 내려놓지 않는다) */
+  private ladderEnds = new Set<number>();
 
   phase: 'peek' | 'run' | 'done' = 'peek';
   paused = false;
   peekLeft: number;
   elapsed = 0;
-  stage = 0;
-  warnStage = 0;
-  flooded: boolean[] = new Array(W * H).fill(false);
 
   // 플레이어
   px: number;
@@ -79,26 +80,29 @@ export class PrepSim {
   fromY: number;
   stepT = 1;
   stepDur = BASE_STEP;
-  facing: Dir = 'up';
+  facing: Dir = 'right';
+  /** 마지막으로 바라본 좌우 (그림 뒤집기용) */
+  side: 'left' | 'right' = 'right';
   heldDir: Dir | null = null;
   path: { x: number; y: number }[] = [];
   pendingTarget: Target = null;
-  stun = 0;
 
   bag: string[] = [];
   searching: { fid: number; t: number; dur: number } | null = null;
   openFid: number | null = null;
   pendingSwap: { id: string; from: { type: 'floor'; uid: number } | { type: 'furniture'; fid: number } } | null = null;
   confirmBoard = false;
-  visited = new Set<RoomId>();
+  /** 들어가 본 방 (방 키) */
+  visited = new Set<string>();
+  /** 사다리 위처럼 방 밖에 있을 때도 간판에 보일 마지막 방 */
+  lastRoom: Room | null = null;
   announce = '';
   announceIdx = -1;
   toast: { text: string; until: number } | null = null;
   result: PrepResult | null = null;
   searchedCount = 0;
-  floodLost = 0;
   /** 이벤트 훅 (사운드 등) */
-  onEvent?: (e: 'pickup' | 'search' | 'flood' | 'warn' | 'board' | 'timeout' | 'denied' | 'drop' | 'step') => void;
+  onEvent?: (e: 'pickup' | 'search' | 'warn' | 'board' | 'timeout' | 'denied' | 'drop' | 'step') => void;
 
   private version = 0;
   private listeners = new Set<() => void>();
@@ -109,12 +113,18 @@ export class PrepSim {
     this.layout = generateShip(seed, difficulty);
     this.rng = new Rng(`${seed}:prep`);
     this.knownHidden = new Set(knownHidden);
+    for (const l of this.layout.ladders) {
+      const { head, foot } = ladderEnds(l);
+      this.ladderEnds.add(idx(head.x, head.y));
+      this.ladderEnds.add(idx(foot.x, foot.y));
+    }
     this.px = this.fromX = this.layout.start.x;
     this.py = this.fromY = this.layout.start.y;
     this.peekLeft = difficulty === 'easy' ? 20 : difficulty === 'normal' ? 10 : 0;
-    this.visited.add('my_cabin');
-    this.visited.add('corridor');
-    this.visited.add('lifeboat');
+    const start = this.currentRoom();
+    if (start) this.visited.add(start.key);
+    this.lastRoom = start;
+    this.visited.add('deck'); // 바깥 갑판은 창밖으로 보인다
     if (this.peekLeft <= 0) this.startRun();
   }
 
@@ -137,16 +147,30 @@ export class PrepSim {
     return this.bag.filter((id) => content.itemMap[id]?.heavy).length;
   }
 
-  currentRoom(): RoomId | null {
-    return this.layout.roomOf[idx(this.px, this.py)];
+  private tileAt(x: number, y: number): T {
+    return x < 0 || y < 0 || x >= W || y >= H ? T.Out : this.layout.tiles[idx(x, y)];
   }
 
-  isRoomVisible(r: RoomId): boolean {
-    return this.phase === 'peek' || this.visited.has(r);
+  roomByKey(key: string | null): Room | null {
+    return key ? (this.layout.rooms.find((r) => r.key === key) ?? null) : null;
   }
 
+  currentRoom(): Room | null {
+    return this.roomByKey(this.layout.roomOf[idx(this.px, this.py)]);
+  }
+
+  isRoomVisible(key: string): boolean {
+    return this.phase === 'peek' || this.visited.has(key);
+  }
+
+  /** 발 딛는 칸 기준 가구 */
   furnitureAt(x: number, y: number): Furniture | undefined {
     return this.layout.furniture.find((f) => y === f.y && x >= f.x && x < f.x + f.w);
+  }
+
+  /** 그림 영역 기준 가구 (탭 판정) */
+  furnitureHit(x: number, y: number): Furniture | undefined {
+    return this.layout.furniture.find((f) => x >= f.x && x < f.x + f.w && y <= f.y && y > f.y - f.h);
   }
 
   itemAt(x: number, y: number) {
@@ -155,12 +179,12 @@ export class PrepSim {
 
   walkable = (i: number): boolean => {
     const t = this.layout.tiles[i];
-    if (t !== T.Floor && t !== T.Door) return false;
-    if (this.flooded[i]) return false;
-    const x = i % W;
-    const y = Math.floor(i / W);
-    return !this.furnitureAt(x, y);
+    return t === T.Floor || t === T.Door || t === T.Ladder;
   };
+
+  onLadder(): boolean {
+    return this.tileAt(this.px, this.py) === T.Ladder;
+  }
 
   // ─────────── 진행 ───────────
   startRun() {
@@ -189,7 +213,9 @@ export class PrepSim {
       if (this.peekLeft <= 0) this.startRun();
       return;
     }
+    const before = this.timeLeft;
     this.elapsed += dt;
+    for (const a of ALARMS) if (before > a && this.timeLeft <= a) this.onEvent?.('warn');
     // 선내 방송
     for (let i = ANNOUNCE.length - 1; i >= 0; i--) {
       if (this.elapsed >= ANNOUNCE[i].at) {
@@ -197,25 +223,12 @@ export class PrepSim {
         break;
       }
     }
-    // 침수 경고·침수
-    for (let s = 1; s <= 3; s++) {
-      if (this.warnStage < s && this.elapsed >= STAGE_TIMES[s - 1] - WARN_LEAD) {
-        this.warnStage = s;
-        this.onEvent?.('warn');
-        this.bump();
-      }
-      if (this.stage < s && this.elapsed >= STAGE_TIMES[s - 1]) this.flood(s);
-    }
     if (this.toast && this.elapsed > this.toast.until) {
       this.toast = null;
       this.bump();
     }
-    if (this.stun > 0) {
-      this.stun -= dt;
-    } else {
-      this.updateSearch(dt);
-      this.updateMove(dt);
-    }
+    this.updateSearch(dt);
+    this.updateMove(dt);
     if (this.elapsed >= PREP_SECONDS) this.timeout();
     const tenth = Math.floor(this.elapsed * 10);
     if (tenth !== this.lastTenth) {
@@ -232,49 +245,6 @@ export class PrepSim {
 
   private say(text: string, secs = 2.2) {
     this.toast = { text, until: this.elapsed + secs };
-    this.bump();
-  }
-
-  private flood(stage: number) {
-    this.stage = stage;
-    const row = FLOOD_ROWS[stage];
-    for (let y = row; y < H; y++) for (let x = 0; x < W; x++) this.flooded[idx(x, y)] = true;
-    // 잠긴 바닥 물건은 잃는다
-    const before = this.layout.floorItems.length;
-    this.layout.floorItems = this.layout.floorItems.filter((f) => !this.flooded[idx(f.x, f.y)]);
-    const lost = before - this.layout.floorItems.length;
-    this.floodLost += lost;
-    if (this.openFid !== null) {
-      const f = this.layout.furniture.find((x) => x.fid === this.openFid);
-      if (f && this.flooded[idx(f.x, f.y)]) this.openFid = null;
-    }
-    if (this.searching) {
-      const f = this.layout.furniture.find((x) => x.fid === this.searching!.fid);
-      if (f && this.flooded[idx(f.x, f.y)]) this.searching = null;
-    }
-    this.path = this.path.filter((p) => !this.flooded[idx(p.x, p.y)]);
-    if (this.flooded[idx(this.px, this.py)]) {
-      // 물살에 밀려 가장 가까운 마른 칸으로
-      const dry = findPath(
-        { x: this.px, y: this.py },
-        (x, y) => this.walkable(idx(x, y)),
-        (i) => {
-          const t = this.layout.tiles[i];
-          return t === T.Floor || t === T.Door;
-        },
-      );
-      const dest = dry && dry.length ? dry[dry.length - 1] : this.layout.start;
-      this.px = this.fromX = dest.x;
-      this.py = this.fromY = dest.y;
-      this.stepT = 1;
-      this.path = [];
-      this.pendingTarget = null;
-      this.stun = 0.8;
-      this.say('물살에 휩쓸려 밀려났다!');
-    } else {
-      this.say(lost > 0 ? `아래층이 잠겼다! 물건 ${lost}개가 물에 잠겼다.` : '아래층이 물에 잠겼다!');
-    }
-    this.onEvent?.('flood');
     this.bump();
   }
 
@@ -306,7 +276,8 @@ export class PrepSim {
       timeLeft: boarded ? this.timeLeft : 0,
       pet: this.layout.pet,
       searchedCount: this.searchedCount,
-      floodLost: this.floodLost,
+      roomsVisited: this.layout.rooms.filter((r) => this.visited.has(r.key)).length,
+      roomsTotal: this.layout.rooms.length,
     };
     this.bump();
   }
@@ -350,32 +321,39 @@ export class PrepSim {
       this.path.shift();
     } else if (this.heldDir) {
       const [dx, dy] = DIRS[this.heldDir];
-      this.facing = this.heldDir;
       const nx = this.px + dx;
       const ny = this.py + dy;
+      if (dx) {
+        this.facing = this.heldDir;
+        this.side = this.heldDir as 'left' | 'right';
+      }
       if (nx >= 0 && ny >= 0 && nx < W && ny < H && this.walkable(idx(nx, ny))) next = { x: nx, y: ny };
     } else if (this.pendingTarget) {
       this.resolveTarget();
       return;
     }
     if (!next) return;
-    if (next.x > this.px) this.facing = 'right';
-    else if (next.x < this.px) this.facing = 'left';
+    const vertical = next.y !== this.py;
+    if (next.x > this.px) this.facing = this.side = 'right';
+    else if (next.x < this.px) this.facing = this.side = 'left';
     else if (next.y > this.py) this.facing = 'down';
     else if (next.y < this.py) this.facing = 'up';
     this.fromX = this.px;
     this.fromY = this.py;
     this.px = next.x;
     this.py = next.y;
-    this.stepDur = BASE_STEP * (1 + HEAVY_SLOW * this.heavyCount);
+    this.stepDur = BASE_STEP * (1 + HEAVY_SLOW * this.heavyCount) * (vertical ? 1 + CLIMB_SLOW : 1);
     this.stepT = 0;
   }
 
   private onArrive() {
     const r = this.currentRoom();
-    if (r && !this.visited.has(r)) {
-      this.visited.add(r);
-      this.say(ROOM_NAMES[r], 1.2);
+    if (r) {
+      this.lastRoom = r;
+      if (!this.visited.has(r.key)) {
+        this.visited.add(r.key);
+        this.say(r.name, 1.2);
+      }
     }
     if (this.path.length === 0 && this.pendingTarget) this.resolveTarget();
   }
@@ -389,16 +367,13 @@ export class PrepSim {
       if (it && it.x === this.px && it.y === this.py) this.pickupFloor(it.uid);
     } else {
       const f = this.layout.furniture.find((x) => x.fid === t.fid);
-      if (f && this.isAdjacent(f)) {
-        this.faceTo(f);
-        this.useFurniture(f);
-      }
+      if (f && this.isAdjacent(f)) this.useFurniture(f);
     }
   }
 
-  /** 화면 탭/클릭 → 길 찾기 */
+  /** 화면 탭/클릭 → 길 찾기. 방 안 허공을 누르면 그 방 바닥으로 간다 */
   tapTile(x: number, y: number) {
-    if (this.phase !== 'run' || this.stun > 0) return;
+    if (this.phase !== 'run') return;
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     if (this.openFid !== null || this.pendingSwap || this.confirmBoard) return;
     this.heldDir = null;
@@ -407,11 +382,10 @@ export class PrepSim {
       this.bump();
     }
     const here = { x: this.px, y: this.py };
-    const f = this.furnitureAt(x, y);
+    const f = this.furnitureHit(x, y);
     if (f) {
-      if (this.isAdjacent(f)) {
+      if (this.isAdjacent(f) && this.stepT >= 1) {
         this.path = [];
-        this.faceTo(f);
         this.useFurniture(f);
         return;
       }
@@ -420,16 +394,24 @@ export class PrepSim {
         this.path = p;
         this.pendingTarget = { type: 'furniture', fid: f.fid };
       } else this.say('갈 수 없다.', 1);
+      this.bump();
       return;
     }
-    const it = this.itemAt(x, y);
-    const target = this.walkable(idx(x, y)) ? { x, y } : null;
-    if (!target) return;
-    if (x === this.px && y === this.py) {
+    let ty = y;
+    if (!this.walkable(idx(x, y))) {
+      const t = this.tileAt(x, y);
+      const r = this.roomByKey(this.layout.roomOf[idx(x, y)]);
+      if (r) ty = r.y1;
+      else if (t === T.DoorTop) ty = y + 1;
+      else return;
+    }
+    if (x === this.px && ty === this.py) {
+      const it = this.itemAt(x, ty);
       if (it) this.pickupFloor(it.uid);
       return;
     }
-    const p = findPath(here, (ax, ay) => ax === x && ay === y, this.walkable);
+    const it = this.itemAt(x, ty);
+    const p = findPath(here, (ax, ay) => ax === x && ay === ty, this.walkable);
     if (p) {
       this.path = p;
       this.pendingTarget = it ? { type: 'item', uid: it.uid } : null;
@@ -438,25 +420,44 @@ export class PrepSim {
   }
 
   private isAdjacentTile(f: Furniture, x: number, y: number): boolean {
-    return neighbors(f.x, f.y, f.w).some((n) => n.x === x && n.y === y);
+    return y === f.y && x >= f.x && x < f.x + f.w;
   }
 
   private isAdjacent(f: Furniture): boolean {
     return this.isAdjacentTile(f, this.px, this.py);
   }
 
-  private faceTo(f: Furniture) {
-    if (f.y < this.py) this.facing = 'up';
-    else if (f.y > this.py) this.facing = 'down';
-    else if (f.x < this.px) this.facing = 'left';
-    else this.facing = 'right';
+  /** 지금 서 있는 곳에서 사다리를 탈 수 있는 방향 */
+  ladderDir(): 'up' | 'down' | null {
+    if (this.stepT < 1) return null;
+    if (this.onLadder()) return this.facing === 'down' ? 'down' : 'up';
+    if (this.tileAt(this.px, this.py - 1) === T.Ladder) return 'up';
+    if (this.tileAt(this.px, this.py + 1) === T.Ladder) return 'down';
+    return null;
+  }
+
+  /** 사다리 끝까지 오르거나 내려간다 */
+  private climb(dir: 'up' | 'down') {
+    const dy = dir === 'up' ? -1 : 1;
+    const path: { x: number; y: number }[] = [];
+    let y = this.py;
+    for (;;) {
+      y += dy;
+      if (y < 0 || y >= H || !this.walkable(idx(this.px, y))) break;
+      path.push({ x: this.px, y });
+      if (this.tileAt(this.px, y) !== T.Ladder) break;
+    }
+    if (!path.length) return;
+    this.path = path;
+    this.pendingTarget = null;
+    this.bump();
   }
 
   // ─────────── 상호작용 ───────────
   contextAction(): ContextAction {
     if (this.phase !== 'run') return { kind: 'none', label: '' };
     const it = this.itemAt(this.px, this.py);
-    if (it) return { kind: 'pickup', label: `줍기: ${this.itemLabel(it.id)}` };
+    if (it && this.stepT >= 1) return { kind: 'pickup', label: `줍기: ${this.itemLabel(it.id)}` };
     const f = this.adjacentFurniture();
     if (f) {
       if (f.kind === 'boat') return { kind: 'board', label: '구명보트 타기' };
@@ -464,20 +465,18 @@ export class PrepSim {
       if (f.contents.length) return { kind: 'open', label: `열기: ${CONTAINERS[f.kind].name} (${f.contents.length})` };
       return { kind: 'empty', label: `${CONTAINERS[f.kind].name}: 비었다` };
     }
+    const ld = this.ladderDir();
+    if (ld) return { kind: 'climb', label: ld === 'up' ? '사다리 오르기 ↑' : '사다리 내려가기 ↓' };
     return { kind: 'none', label: '' };
   }
 
   adjacentFurniture(): Furniture | undefined {
     if (this.stepT < 1) return undefined;
-    const [dx, dy] = DIRS[this.facing];
-    const front = this.furnitureAt(this.px + dx, this.py + dy);
-    if (front && !this.flooded[idx(front.x, front.y)]) return front;
-    const around = this.layout.furniture.filter((f) => this.isAdjacent(f) && !this.flooded[idx(f.x, f.y)]);
-    return around.find((f) => f.kind === 'boat') ?? around.find((f) => !f.searched) ?? around.find((f) => f.contents.length) ?? around[0];
+    return this.furnitureAt(this.px, this.py);
   }
 
   interact() {
-    if (this.phase !== 'run' || this.stun > 0 || this.stepT < 1) return;
+    if (this.phase !== 'run' || this.stepT < 1) return;
     if (this.openFid !== null) {
       this.openFid = null;
       this.bump();
@@ -491,13 +490,14 @@ export class PrepSim {
     }
     const f = this.adjacentFurniture();
     if (f) {
-      this.faceTo(f);
       this.useFurniture(f);
+      return;
     }
+    const ld = this.ladderDir();
+    if (ld) this.climb(ld);
   }
 
   private useFurniture(f: Furniture) {
-    if (this.flooded[idx(f.x, f.y)]) return;
     if (f.kind === 'boat') {
       this.confirmBoard = true;
       this.bump();
@@ -560,10 +560,8 @@ export class PrepSim {
   /** 고양이는 불러도 오지 않을 확률이 높다 */
   private catFlees(from: Furniture | null, floorUid?: number): boolean {
     if (!this.rng.chance(0.45)) return false;
-    const r = from?.room ?? this.currentRoom();
-    const others = this.layout.furniture.filter(
-      (x) => x.room === r && x.kind !== 'boat' && x !== from && !this.flooded[idx(x.x, x.y)],
-    );
+    const r = from?.room ?? this.currentRoom()?.key ?? null;
+    const others = this.layout.furniture.filter((x) => x.room === r && x.kind !== 'boat' && x !== from);
     if (from) from.contents.splice(from.contents.indexOf('cat'), 1);
     if (floorUid !== undefined) this.layout.floorItems = this.layout.floorItems.filter((f) => f.uid !== floorUid);
     const dest = others.length ? this.rng.pick(others) : from;
@@ -627,8 +625,12 @@ export class PrepSim {
     this.bump();
   }
 
+  /** 가장 가까운 빈 바닥 (가구 앞·사다리 끝·문은 피한다) */
   private placeOnFloor(id: string) {
-    const free = (x: number, y: number) => this.walkable(idx(x, y)) && !this.itemAt(x, y);
+    const free = (x: number, y: number) => {
+      const i = idx(x, y);
+      return this.layout.tiles[i] === T.Floor && !this.ladderEnds.has(i) && !this.furnitureAt(x, y) && !this.itemAt(x, y);
+    };
     let spot = free(this.px, this.py) ? { x: this.px, y: this.py } : null;
     if (!spot) {
       const p = findPath({ x: this.px, y: this.py }, (x, y) => free(x, y), this.walkable);
@@ -660,7 +662,7 @@ export class PrepSim {
     return { x: this.fromX + (this.px - this.fromX) * t, y: this.fromY + (this.py - this.fromY) * t };
   }
 
-  /** 디버그·테스트: 모든 바닥이 연결돼 있는지 */
+  /** 디버그·테스트: 시작점에서 갈 수 있는 칸 수 */
   reachableCount(): number {
     return bfsAll(this.layout.start, this.walkable).size;
   }

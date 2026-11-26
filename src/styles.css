@@ -684,7 +684,7 @@ button {
   border-left: var(--line);
   border-right: var(--line);
 }
-.prep-screen.stage-3 {
+.prep-screen.danger {
   animation: alarm 1.2s infinite;
 }
 @keyframes alarm {
@@ -792,25 +792,6 @@ button {
   transition: width 0.1s linear;
   border-radius: 2px;
 }
-.timer-mark {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 3px;
-  background: var(--ink);
-}
-.timer-mark span {
-  position: absolute;
-  top: -15px;
-  left: -7px;
-  font-size: 12px;
-  filter: grayscale(1);
-  opacity: 0.6;
-}
-.timer-mark.passed span {
-  filter: none;
-  opacity: 1;
-}
 .prep-announce {
   display: flex;
   align-items: center;
@@ -876,24 +857,6 @@ button {
   text-shadow: 1px 1px 0 var(--ink);
   pointer-events: none;
 }
-.flood-badge {
-  position: absolute;
-  top: 56px;
-  left: 12px;
-  padding: 3px 10px;
-  background: var(--sea);
-  color: #fff;
-  border: 3px solid var(--ink);
-  border-radius: 4px;
-  font-size: 12px;
-  pointer-events: none;
-  animation: blink 1s steps(2) infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0.55;
-  }
-}
 
 /* 포켓몬풍 대화창 + 메뉴 */
 .px-bottom {
@@ -948,6 +911,12 @@ button {
   line-height: 1.65;
   white-space: pre-line;
   word-break: keep-all;
+}
+.px-dialog-live {
+  margin: 2px 0 0;
+  font-size: 15px;
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
 }
 .px-more {
   position: absolute;
@@ -1493,6 +1462,11 @@ kbd {
 .res-empty {
   background: #ffd2c8;
   animation: blink 1.2s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.55;
+  }
 }
 .status-panel {
   padding: 12px 14px;

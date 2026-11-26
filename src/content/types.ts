@@ -26,7 +26,10 @@ export type RoomId =
   | 'kitchen'
   | 'infirmary'
   | 'storage'
-  | 'lifeboat';
+  | 'lifeboat'
+  | 'lounge'
+  | 'engine'
+  | 'bridge';
 export const ROOM_IDS: RoomId[] = [
   'my_cabin',
   'next_cabin',
@@ -36,6 +39,9 @@ export const ROOM_IDS: RoomId[] = [
   'infirmary',
   'storage',
   'lifeboat',
+  'lounge',
+  'engine',
+  'bridge',
 ];
 
 export type ItemTag =

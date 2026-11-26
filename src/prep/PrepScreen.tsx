@@ -5,7 +5,7 @@ import { isMuted, play, setMuted } from '../core/sfx';
 import { fixJosa } from '../survival/journal';
 import { type MenuKey, type PrepUi, createPrepGame } from './PrepScene';
 import { BAG_SIZE, type Dir, PREP_SECONDS, PrepSim, type PrepResult } from './prepSim';
-import { CONTAINERS, ROOM_NAMES } from './shipGen';
+import { CONTAINERS, DECK_NAMES } from './shipGen';
 
 interface Props {
   seed: string;
@@ -30,6 +30,8 @@ interface Menu {
   id: string;
   title: string;
   prompt: string;
+  /** 매 프레임 바뀌는 값(남은 시간 등). 타자기 효과 없이 따로 보인다 */
+  live?: string;
   items: MenuItem[];
   onCancel?: () => void;
   /** 결과 화면처럼 메뉴 상자를 따로 그리는 경우 */
@@ -46,31 +48,42 @@ function itemDesc(id: string, known: boolean): string {
 
 /** 한 글자씩 찍히는 글 */
 function useTypewriter(text: string, cps = 60): string {
-  const [n, setN] = useState(0);
+  const [st, setSt] = useState({ text, n: 0 });
+  // 글이 바뀌면 렌더 중에 바로 처음부터 (이전 글 길이만큼 새 글이 번쩍이지 않게)
+  if (st.text !== text) setSt({ text, n: 0 });
   useEffect(() => {
-    setN(0);
     if (!text) return;
+    let n = 0;
     const id = window.setInterval(() => {
-      setN((v) => {
-        if (v >= text.length) {
-          window.clearInterval(id);
-          return v;
-        }
-        return v + 1;
-      });
+      n += 1;
+      setSt({ text, n });
+      if (n >= text.length) window.clearInterval(id);
     }, 1000 / cps);
     return () => window.clearInterval(id);
   }, [text, cps]);
-  return text.slice(0, n);
+  return st.text === text ? text.slice(0, st.n) : '';
 }
 
-function DialogBox({ title, text, progress, more }: { title?: string; text: string; progress?: number; more?: boolean }) {
+interface Dialog {
+  /** 대화창 정체성. 이것이 바뀔 때만 새 대화창으로 다시 그린다 */
+  id: string;
+  title?: string;
+  /** 한 글자씩 찍히는 본문. 자주 바뀌는 숫자는 넣지 말 것 */
+  text: string;
+  /** 타자기 효과 없이 바로 보이는 줄 (남은 시간처럼 계속 바뀌는 값) */
+  live?: string;
+  progress?: number;
+  more?: boolean;
+}
+
+function DialogBox({ title, text, live, progress, more }: Omit<Dialog, 'id'>) {
   const shown = useTypewriter(text);
   const done = shown.length >= text.length;
   return (
     <div className="px-dialog" aria-live="polite">
       {title && <div className="px-dialog-title">{title}</div>}
       <p className="px-dialog-text">{shown}</p>
+      {live && <p className="px-dialog-live">{live}</p>}
       {progress !== undefined && (
         <div className="px-progress">
           <div style={{ width: `${Math.round(progress * 100)}%` }} />
@@ -141,7 +154,8 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
     menu = {
       id: 'board',
       title: '🛟 구명보트',
-      prompt: `구명보트에 탈까?\n남은 시간 ${timeLeft.toFixed(1)}초 · 가방 ${sim.bag.length}/${BAG_SIZE}칸`,
+      prompt: '구명보트에 탈까?',
+      live: `남은 시간 ${timeLeft.toFixed(1)}초 · 가방 ${sim.bag.length}/${BAG_SIZE}칸`,
       items: [
         { key: 'yes', label: '탄다!', onPick: () => sim.board() },
         { key: 'no', label: '더 챙긴다', onPick: () => sim.cancelBoard() },
@@ -214,8 +228,10 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const cursorRef = useRef(cur);
   menuRef.current = menu;
   cursorRef.current = cur;
+  const bottomRef = useRef<HTMLDivElement>(null);
   const uiRef = useRef<PrepUi>({
     menuOpen: () => !!menuRef.current,
+    bottomInset: () => (bottomRef.current ? bottomRef.current.offsetHeight + 16 : 0),
     menuKey: (k: MenuKey) => {
       const m = menuRef.current;
       if (!m) return;
@@ -259,26 +275,31 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
 
   // ── 대화창 내용 ──
   const ctxAction = sim.contextAction();
-  let dialog: { title?: string; text: string; progress?: number; more?: boolean } | null = null;
+  let dialog: Dialog | null = null;
   if (menu && !menu.hideBox) {
     const hl = menu.items[cur]?.desc;
-    dialog = { title: menu.title, text: hl ?? menu.prompt };
+    dialog = { id: `menu:${menu.id}`, title: menu.title, text: hl ?? menu.prompt, live: hl ? undefined : menu.live };
   } else if (sim.phase === 'peek') {
     dialog = {
+      id: 'peek',
       title: `선내 둘러보기 · ${Math.ceil(sim.peekLeft)}초`,
-      text: '방 위치와 물건을 기억해 두자. 시작하면 가 보지 않은 방은 어둡다. 서랍·침대 밑에는 숨은 물건이 있다.\nⒶ 버튼을 누르면 바로 시작!',
+      text: '방 위치와 물건을 기억해 두자. 시작하면 가 보지 않은 방은 어둡다. 서랍·침대 밑에는 숨은 물건이 있다.\n60초 안에 맨 위 갑판의 🛟구명보트에 타면 된다. 층 사이는 사다리로! Ⓐ 버튼을 누르면 바로 시작!',
       more: true,
     };
   } else if (sim.searching) {
     const f = sim.layout.furniture.find((x) => x.fid === sim.searching!.fid);
-    dialog = { text: fixJosa(`${f ? CONTAINERS[f.kind].name : ''}을(를) 뒤지는 중…`), progress: sim.searchProgress() };
+    dialog = {
+      id: 'search',
+      text: fixJosa(`${f ? CONTAINERS[f.kind].name : ''}을(를) 뒤지는 중…`),
+      progress: sim.searchProgress(),
+    };
   } else if (sim.toast) {
-    dialog = { text: sim.toast.text };
+    dialog = { id: 'toast', text: sim.toast.text };
   } else if (ctxAction.kind !== 'none') {
-    dialog = { text: `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : '  —  Ⓐ'}` };
+    dialog = { id: 'ctx', text: `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : '  —  Ⓐ'}` };
   }
 
-  const room = sim.currentRoom();
+  const room = sim.currentRoom() ?? sim.lastRoom;
   const pressA = () => {
     if (menuRef.current) uiRef.current.menuKey('a');
     else if (sim.phase === 'peek') sim.startRun();
@@ -299,7 +320,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const secs = sim.phase === 'peek' ? Math.ceil(sim.peekLeft) : timeLeft;
 
   return (
-    <div className={`prep-screen stage-${sim.stage} ${danger ? 'danger' : ''}`}>
+    <div className={`prep-screen ${danger ? 'danger' : ''}`}>
       <header className="prep-top">
         <div className={`clock ${danger ? 'danger' : ''} ${sim.phase === 'peek' ? 'peek' : ''}`}>
           <span className="clock-bell l" aria-hidden />
@@ -312,11 +333,6 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
         <div className="prep-top-mid">
           <div className="timer-bar">
             <div className="timer-fill" style={{ width: `${sim.phase === 'peek' ? 100 : (timeLeft / PREP_SECONDS) * 100}%` }} />
-            {[15, 30, 45].map((t, i) => (
-              <div key={t} className={`timer-mark ${sim.stage >= i + 1 ? 'passed' : ''}`} style={{ left: `${100 - (t / PREP_SECONDS) * 100}%` }}>
-                <span>🌊</span>
-              </div>
-            ))}
           </div>
           <div className="prep-announce">
             <span className="announce-tag">선내 방송</span>
@@ -343,11 +359,10 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       <div className="prep-stage">
         <div className="prep-canvas" ref={host} />
         {!ready && <div className="prep-loading">배가 기울고 있다…</div>}
-        {sim.stage > 0 && sim.phase === 'run' && <div className="flood-badge">침수 {sim.stage}단계</div>}
-        {room && sim.phase === 'run' && <div className="px-sign">{ROOM_NAMES[room]}</div>}
+        {room && sim.phase === 'run' && <div className="px-sign">{room.deck === 0 ? room.name : `${DECK_NAMES[room.deck]} · ${room.name}`}</div>}
 
-        <div className="px-bottom">
-          {dialog && <DialogBox key={dialog.title ?? ''} {...dialog} />}
+        <div className="px-bottom" ref={bottomRef}>
+          {dialog && <DialogBox key={dialog.id} {...dialog} />}
           {menu && !menu.hideBox && <MenuBox menu={menu} cursor={cur} setCursor={setCursor} />}
         </div>
 
@@ -382,7 +397,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
                 })}
               </div>
               <p className="muted small">
-                뒤진 곳 {sim.result.searchedCount}군데 · 물에 잠긴 물건 {sim.result.floodLost}개
+                뒤진 곳 {sim.result.searchedCount}군데 · 들어가 본 방 {sim.result.roomsVisited}/{sim.result.roomsTotal}
               </p>
               <button className="btn btn-primary btn-big" onClick={() => onDone(sim.result!)}>
                 섬으로 → <span className="key-hint">Ⓐ</span>
@@ -449,7 +464,10 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
         </div>
         <div className="keys-help">
           <span>
-            <kbd>←↑↓→</kbd> 이동
+            <kbd>←→</kbd> 이동
+          </span>
+          <span>
+            <kbd>↑↓</kbd> 사다리
           </span>
           <span>
             <kbd>Space</kbd>

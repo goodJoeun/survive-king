@@ -106,8 +106,8 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
           </section>
 
           <div className="howto">
-            <b>조작</b> 방향키/WASD 또는 화면 탭으로 이동 · Space/E 또는 [행동] 버튼으로 뒤지기·줍기 · 60초 안에 맨 위 🛟구명보트에 타야 한다. 15초마다 배가
-            기울고 아래층부터 잠긴다.
+            <b>조작</b> ←→/AD 또는 화면 탭으로 이동 · ↑↓/WS로 사다리 오르내리기 · Space/E 또는 Ⓐ 버튼으로 뒤지기·줍기 · 60초 안에 맨 위 갑판의
+            🛟구명보트에 타면 된다. 잠기는 방은 없으니 어느 방이든 들어갈 수 있다.
           </div>
 
           <button

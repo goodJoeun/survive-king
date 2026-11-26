@@ -1,7 +1,7 @@
 # 물건 40종 + 반려동물 2종 (기획안 '물건 목록' 탭)
 # rooms: 주로 나오는 곳 — 확률이 높은 방일 뿐 다른 방에서도 나온다.
-#   my_cabin 내 선실 / next_cabin 옆 선실 / corridor 복도 / dining 식당 / kitchen 주방
-#   infirmary 의무실 / storage 갑판 창고 / lifeboat 구명보트 승강장
+#   my_cabin 내 선실 / next_cabin 옆 선실(배에 3개) / corridor 층마다 있는 계단 복도 / dining 식당 / kitchen 주방
+#   infirmary 의무실 / storage 창고·화물칸(2개) / lifeboat 구명보트 갑판 / lounge 라운지 / engine 기관실 / bridge 조타실
 # heavy: 가방에 넣으면 이동이 느려진다.
 # charges: 사용 횟수 범위 (판마다 무작위, 플레이어에겐 숨김)
 
@@ -48,7 +48,7 @@
   name: 초콜릿 바
   emoji: "🍫"
   tag: food
-  rooms: [my_cabin, dining]
+  rooms: [my_cabin, dining, lounge]
   use: 2일치 식량, 멘탈 크게 회복
   hidden: 강아지에게 주면 탈이 난다
   luck: 더위에 녹아 1일치로 줄 확률
@@ -86,7 +86,7 @@
   name: 빈 대형 물통
   emoji: "🪣"
   tag: water
-  rooms: [storage]
+  rooms: [storage, engine]
   use: 빗물 저장량 2배
   hidden: 뗏목 부력 (항해 성공률 증가)
   luck: 폭풍에 날아갈 확률
@@ -96,7 +96,7 @@
   name: 라이터
   emoji: "🔥"
   tag: fire
-  rooms: [my_cabin, dining]
+  rooms: [my_cabin, dining, lounge]
   use: 모닥불, 짐승 쫓기
   hidden: 냄비와 함께 바닷물 증류
   luck: 남은 연료 10~20회 무작위
@@ -136,7 +136,7 @@
   emoji: "🪓"
   tag: tool
   heavy: true
-  rooms: [storage, corridor]
+  rooms: [storage, corridor, engine]
   use: 벌목, 거점 건설 속도 증가
   hidden: 맹수 대응, 보물상자 부수기
   luck: 자루가 부러질 확률
@@ -173,7 +173,7 @@
   name: 청테이프
   emoji: "🧻"
   tag: tool
-  rooms: [corridor, storage]
+  rooms: [corridor, storage, engine]
   use: 물건·시설 수리 (3회)
   hidden: 상처 응급 봉합 (멘탈 감소)
   luck: 가끔 기적처럼 잘 붙어 1회 추가
@@ -192,7 +192,7 @@
   name: 손전등
   emoji: "🔦"
   tag: tool
-  rooms: [my_cabin, corridor]
+  rooms: [my_cabin, corridor, engine]
   use: 밤·동굴 탐험
   hidden: 모스 부호 신호
   luck: 남은 배터리 무작위
@@ -232,7 +232,7 @@
   name: 조명탄 3발
   emoji: "🎆"
   tag: signal
-  rooms: [lifeboat]
+  rooms: [lifeboat, bridge]
   use: 배·비행기에 신호 (1발씩 사용)
   hidden: 맹수·상어 퇴치
   luck: 발마다 불발 10%
@@ -242,7 +242,7 @@
   name: 휴대용 무전기
   emoji: "📻"
   tag: signal
-  rooms: [lifeboat, corridor]
+  rooms: [lifeboat, corridor, bridge]
   use: 구조 요청 (배터리 3회)
   hidden: 다른 생존자 무리와 교신
   luck: 주파수 맞추기 판정
@@ -312,7 +312,7 @@
   emoji: "🎸"
   tag: mental
   heavy: true
-  rooms: [dining]
+  rooms: [dining, lounge]
   use: 동료 멘탈 회복
   hidden: 공동체 축제 효과 2배
   luck: 줄이 끊어질 확률
@@ -321,7 +321,7 @@
   name: 카드 한 벌
   emoji: "🃏"
   tag: mental
-  rooms: [dining, next_cabin]
+  rooms: [dining, next_cabin, lounge]
   use: 동료와 놀이 (멘탈 회복)
   hidden: 카드 도박 사건
   luck: 도박 결과는 순수한 운
@@ -359,7 +359,7 @@
   name: 바다 지도
   emoji: "🗺️"
   tag: knowledge
-  rooms: [lifeboat, corridor]
+  rooms: [lifeboat, corridor, bridge]
   use: 탐험 성공률 증가
   hidden: 뗏목 항해·무전 좌표 성공률 증가
   luck: 젖으면 일부가 지워질 확률

@@ -1,23 +1,25 @@
 /**
- * 준비 단계 렌더러 (Phaser 4). 도트 타일맵 + 주인공을 따라가는 카메라.
+ * 준비 단계 렌더러 (Phaser 4). 옆에서 자른 배 단면 + 주인공을 따라가는 카메라.
  * 게임 규칙은 PrepSim에 있고, 여기서는 그리기와 입력 전달만 한다.
  * 메뉴(가구 열기·가방 교체·탑승 확인 등)가 열려 있으면 키 입력을 React 쪽 메뉴로 넘긴다.
  */
 import Phaser from 'phaser';
 import type { Dir, PrepSim } from './prepSim';
-import { ART, drawBoat, drawBubble, drawFurniture, drawPlayerFrames, drawSeaTile, drawShipBase } from './pixelArt';
-import { CONTAINERS, type ContainerKind, FLOOD_ROWS, H, ROOM_NAMES, W, idx } from './shipGen';
+import { ART, PLAYER_H, drawBoat, drawBubble, drawFurniture, drawPlayerFrames, drawShipBase } from './pixelArt';
+import { CONTAINERS, type ContainerKind, H, W, WATERLINE, idx } from './shipGen';
 
 export const TILE = 32;
 const SCALE = TILE / ART;
-/** 둘러보기 때 아래 대화창이 가리는 높이(px) */
-const OVERVIEW_DIALOG = 130;
+/** 따라가기 중 아래 대화창이 가릴 수 있는 높이 어림값(px) */
+const DIALOG_ESTIMATE = 150;
 
 export type MenuKey = 'up' | 'down' | 'a' | 'b';
 
 /** React HUD와 주고받는 통로 */
 export interface PrepUi {
   menuOpen(): boolean;
+  /** 화면 아래에서 대화창·메뉴가 덮고 있는 높이(px) */
+  bottomInset(): number;
   menuKey(k: MenuKey): void;
 }
 
@@ -27,31 +29,43 @@ const PIXEL_FONT_SMALL = 'Galmuri9, Galmuri11, "Malgun Gothic", sans-serif';
 
 const KINDS = Object.keys(CONTAINERS).filter((k) => k !== 'boat') as Exclude<ContainerKind, 'boat'>[];
 
+/** 노을 하늘 (위 → 수평선) */
+const SKY = [0x2b2a5a, 0x3a3874, 0x51428a, 0x6e4a98, 0x9a5294, 0xc25a86, 0xe0706e, 0xf28f5e, 0xfab463, 0xffd88a];
+/** 바다 (수면 → 깊은 곳) */
+const SEA = [0x2a6496, 0x225886, 0x1b4b75, 0x153e63, 0x103251];
+
+/** 화면 밖 여유 (칸) */
+const PAD_X = 8;
+const PAD_TOP = 10;
+const PAD_BOTTOM = 6;
+
 export class PrepScene extends Phaser.Scene {
   private sim: PrepSim;
   private ui: PrepUi;
+  private bg!: Phaser.GameObjects.Graphics;
+  private sky!: Phaser.GameObjects.Graphics;
   private dyn!: Phaser.GameObjects.Graphics;
-  private water!: Phaser.GameObjects.Graphics;
   private fog!: Phaser.GameObjects.Graphics;
   private top!: Phaser.GameObjects.Graphics;
   private marker!: Phaser.GameObjects.Graphics;
-  private seaBg!: Phaser.GameObjects.TileSprite;
   private furnSprites = new Map<number, Phaser.GameObjects.Image>();
   private furnLabels = new Map<number, Phaser.GameObjects.Text>();
   private bubbles = new Map<number, Phaser.GameObjects.Image>();
   private itemTexts = new Map<number, Phaser.GameObjects.Text>();
+  private roomLabels = new Map<string, Phaser.GameObjects.Text>();
   private player!: Phaser.GameObjects.Image;
   private mini!: Phaser.Cameras.Scene2D.Camera;
-  private minimapOnly: Phaser.GameObjects.GameObject[] = [];
-  private mainOnly: Phaser.GameObjects.GameObject[] = [];
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private lastDir: Dir | null = null;
-  private lastStage = 0;
   private angle = 0;
   private time0 = 0;
   private following = false;
   private stepCount = 0;
   private lastTile = '';
+  private lastAlarm = 99;
+  /** 둘러보기 화면을 끌어서 옮길 때 */
+  private drag: { x: number; scroll: number } | null = null;
+  private manualPanUntil = 0;
 
   constructor(sim: PrepSim, ui: PrepUi) {
     super({ key: 'prep' });
@@ -67,68 +81,55 @@ export class PrepScene extends Phaser.Scene {
   create() {
     const sim = this.sim;
     this.addTex('ship-base', drawShipBase(sim.layout));
-    this.addTex('sea', drawSeaTile());
     this.addTex('bubble', drawBubble());
-    for (const k of KINDS) this.addTex(`furn-${k}`, drawFurniture(k));
+    this.addTex('boat', drawBoat());
+    for (const k of KINDS) this.addTex(`furn-${k}`, drawFurniture(k, CONTAINERS[k].w, CONTAINERS[k].h));
     const frames = drawPlayerFrames();
-    for (const dir of ['down', 'up', 'right'] as const) frames[dir].forEach((c, i) => this.addTex(`pl-${dir}-${i}`, c));
+    frames.side.forEach((c, i) => this.addTex(`pl-side-${i}`, c));
+    this.addTex('pl-climb', frames.climb);
 
-    // 바깥 바다
-    const span = Math.max(W, H) * TILE * 3;
-    this.seaBg = this.add
-      .tileSprite((W * TILE) / 2, (H * TILE) / 2, span, span, 'sea')
-      .setTileScale(SCALE)
-      .setDepth(-1);
+    // 하늘·해·바다 (배 뒤 배경)
+    this.bg = this.add.graphics().setDepth(-3);
+    this.drawBackdrop();
+    this.sky = this.add.graphics().setDepth(-2);
     this.add.image(0, 0, 'ship-base').setOrigin(0).setScale(SCALE).setDepth(0);
 
     // 가구
     for (const f of sim.layout.furniture) {
-      if (f.kind === 'boat') {
-        this.addTex(`boat-${f.w}`, drawBoat(f.w));
-        const img = this.add.image(f.x * TILE, f.y * TILE, `boat-${f.w}`).setOrigin(0).setScale(SCALE).setDepth(2);
-        this.furnSprites.set(f.fid, img);
-        const lbl = this.pixelText((f.x + f.w / 2) * TILE, f.y * TILE + TILE + 2, '구명보트', 9, '#ffffff', PIXEL_FONT_SMALL).setOrigin(0.5, 0);
-        this.furnLabels.set(f.fid, lbl);
-        continue;
-      }
+      const tex = f.kind === 'boat' ? 'boat' : `furn-${f.kind}`;
+      const topY = (f.y - f.h + 1) * TILE;
       const img = this.add
-        .image(f.x * TILE, f.y * TILE, `furn-${f.kind}`)
+        .image(f.x * TILE, topY, tex)
         .setOrigin(0)
         .setScale(SCALE)
-        .setDepth(2 + f.y * 0.01);
+        .setDepth(2 + f.x * 0.0001);
       this.furnSprites.set(f.fid, img);
-      const lbl = this.pixelText(f.x * TILE + TILE / 2, f.y * TILE + TILE - 4, CONTAINERS[f.kind].label, 9, '#fff6dc', PIXEL_FONT_SMALL).setOrigin(
-        0.5,
-        0,
-      );
+      const label = f.kind === 'boat' ? '🛟 구명보트' : CONTAINERS[f.kind].label;
+      const lbl = this.pixelText((f.x + f.w / 2) * TILE, topY - 1, label, f.kind === 'boat' ? 11 : 9, '#fff6dc', f.kind === 'boat' ? PIXEL_FONT : PIXEL_FONT_SMALL).setOrigin(0.5, 1);
+      if (f.kind === 'boat') lbl.setY(topY + 2);
       this.furnLabels.set(f.fid, lbl);
-      const b = this.add
-        .image(f.x * TILE + TILE - 6, f.y * TILE - 4, 'bubble')
-        .setScale(SCALE)
-        .setDepth(8.5)
-        .setVisible(false);
-      this.bubbles.set(f.fid, b);
+      if (f.kind !== 'boat') {
+        const b = this.add
+          .image((f.x + f.w) * TILE - 8, topY - 6, 'bubble')
+          .setScale(SCALE)
+          .setDepth(8.5)
+          .setVisible(false);
+        this.bubbles.set(f.fid, b);
+      }
     }
 
-    this.dyn = this.add.graphics().setDepth(1);
-    this.player = this.add.image(0, 0, 'pl-up-0').setScale(SCALE).setOrigin(0.5, 0.78);
-    this.water = this.add.graphics().setDepth(5);
+    this.dyn = this.add.graphics().setDepth(3);
+    this.player = this.add.image(0, 0, 'pl-side-0').setScale(SCALE).setOrigin(0.5, 1).setDepth(7.5);
     this.fog = this.add.graphics().setDepth(7);
     this.top = this.add.graphics().setDepth(9);
 
     for (const r of sim.layout.rooms) {
-      if (r.id === 'corridor') continue;
-      const y = r.id === 'lifeboat' ? (r.y1 + 1) * TILE - 16 : r.y0 * TILE + 3;
-      const t = this.pixelText(r.x0 * TILE + 4, y, ROOM_NAMES[r.id], 11, '#ffffff', PIXEL_FONT).setDepth(8);
-      this.mainOnly.push(t);
+      const t = this.pixelText(r.x0 * TILE + 6, r.y0 * TILE + 6, r.name, 11, '#ffffff', PIXEL_FONT).setDepth(8);
+      this.roomLabels.set(r.key, t);
     }
 
-    // 미니맵 전용: 테두리와 내 위치 표시
-    const frame = this.add.graphics().setDepth(20);
-    frame.lineStyle(TILE * 0.6, 0x231d17, 1);
-    frame.strokeRect(-TILE * 0.3, -TILE * 0.3, W * TILE + TILE * 0.6, H * TILE + TILE * 0.6);
+    // 미니맵 전용: 내 위치 표시
     this.marker = this.add.graphics().setDepth(21);
-    this.minimapOnly.push(frame, this.marker);
 
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E,ENTER,Z,X,P,ESC,BACKSPACE') as Record<string, Phaser.Input.Keyboard.Key>;
@@ -136,25 +137,44 @@ export class PrepScene extends Phaser.Scene {
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.ui.menuOpen()) return;
-      if (this.mini.visible && this.mini.worldView && p.x >= this.mini.x && p.y >= this.mini.y && p.x <= this.mini.x + this.mini.width && p.y <= this.mini.y + this.mini.height) return;
+      if (this.mini.visible && p.x >= this.mini.x && p.y >= this.mini.y && p.x <= this.mini.x + this.mini.width && p.y <= this.mini.y + this.mini.height) return;
+      if (this.sim.phase === 'peek') {
+        this.drag = { x: p.x, scroll: this.cameras.main.scrollX };
+        return;
+      }
       const wp = this.cameras.main.getWorldPoint(p.x, p.y);
       this.sim.tapTile(Math.floor(wp.x / TILE), Math.floor(wp.y / TILE));
     });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!this.drag || !p.isDown) return;
+      const cam = this.cameras.main;
+      cam.scrollX = this.drag.scroll - (p.x - this.drag.x) / cam.zoom;
+      this.manualPanUntil = this.time0 + 5000;
+    });
+    this.input.on('pointerup', () => (this.drag = null));
 
     const cam = this.cameras.main;
-    cam.setBackgroundColor('#245f93');
-    cam.setBounds(-TILE * 2, -TILE * 2, (W + 4) * TILE, (H + 4) * TILE);
+    cam.setBackgroundColor(SKY[0]);
+    // 따라가기 카메라는 배 밑바닥보다 조금 아래까지만 (맨 아래층에서도 주인공이 대화창 위에 오도록 여유를 둔다)
+    cam.setBounds(-PAD_X * TILE, -PAD_TOP * TILE, (W + PAD_X * 2) * TILE, (H + PAD_TOP + 3) * TILE);
     cam.useBounds = false;
     cam.setRoundPixels(true);
-    cam.ignore(this.minimapOnly);
+    cam.ignore(this.marker);
 
     this.mini = this.cameras.add(0, 0, 100, 100).setName('mini');
-    this.mini.setBackgroundColor('rgba(10,20,30,0.85)');
-    this.mini.ignore([...this.mainOnly, ...this.furnLabels.values(), ...this.bubbles.values(), this.seaBg]);
+    this.mini.setBackgroundColor('rgba(16,20,34,0.88)');
+    this.mini.ignore([
+      this.bg,
+      this.sky,
+      this.top,
+      ...this.roomLabels.values(),
+      ...this.furnLabels.values(),
+      ...this.bubbles.values(),
+    ]);
 
     this.layoutCameras();
     cam.setZoom(this.overviewZoom());
-    this.centerOverview();
+    this.centerOverview(0);
     this.scale.on('resize', () => this.layoutCameras());
   }
 
@@ -171,31 +191,81 @@ export class PrepScene extends Phaser.Scene {
       .setDepth(8);
   }
 
-  /** 픽셀이 고르게 보이도록 0.5 단위로 맞춘 따라가기 배율 */
+  /** 노을 하늘 띠, 해, 바다 (정적인 부분) */
+  private drawBackdrop() {
+    const g = this.bg;
+    const x0 = -PAD_X * 2 * TILE;
+    const w = (W + PAD_X * 4) * TILE;
+    const top = -PAD_TOP * 2 * TILE;
+    const horizon = WATERLINE * TILE;
+    const band = (horizon - top) / SKY.length;
+    SKY.forEach((c, i) => {
+      g.fillStyle(c, 1);
+      g.fillRect(x0, Math.round(top + i * band), w, Math.ceil(band) + 1);
+    });
+    // 수평선에 걸린 해 (뱃머리 너머)
+    const sx = (W + 5) * TILE;
+    const sy = horizon - TILE * 0.5;
+    const R = TILE * 3.2;
+    for (let y = -R; y < 0; y += 4) {
+      const half = Math.sqrt(R * R - y * y);
+      g.fillStyle(y < -R * 0.6 ? 0xffe9a8 : 0xfff2c4, 1);
+      g.fillRect(Math.round(sx - half), Math.round(sy + y), Math.round(half * 2), 4);
+    }
+    const deep = (H + PAD_BOTTOM * 2) * TILE - horizon;
+    const sb = deep / SEA.length;
+    SEA.forEach((c, i) => {
+      g.fillStyle(c, 1);
+      g.fillRect(x0, Math.round(horizon + i * sb), w, Math.ceil(sb) + 1);
+    });
+  }
+
+  /** 따라가기 배율: 위아래로 층 두 개 반쯤 보이게. 0.5 단위로 맞춘다 */
   private followZoom(): number {
     const { width, height } = this.scale;
-    const z = Math.min(height / (10.5 * TILE), width / (12 * TILE));
+    const z = Math.min(height / (10 * TILE), width / (14 * TILE));
     return Math.max(1, Math.floor(z * 2) / 2);
   }
 
-  /** 둘러보기: 배 전체가 대화창 위로 보이게 */
+  /** 둘러보기: 넓은 화면이면 배 전체, 좁은 화면이면 높이에 맞추고 좌우로 훑는다 */
   private overviewZoom(): number {
     const { width, height } = this.scale;
-    return Math.min(width / ((W + 1) * TILE), (height - OVERVIEW_DIALOG) / ((H + 0.6) * TILE));
+    const availH = Math.max(120, height - this.ui.bottomInset());
+    const fitH = availH / ((H + 3) * TILE);
+    const fitAll = Math.min(width / ((W + 2) * TILE), fitH);
+    return fitAll >= fitH * 0.6 ? fitAll : Math.min(fitH, 0.6);
   }
 
-  private centerOverview() {
+  private centerOverview(time: number) {
     const cam = this.cameras.main;
-    cam.centerOn((W * TILE) / 2, (H * TILE) / 2 + OVERVIEW_DIALOG / 2 / cam.zoom);
+    const viewW = this.scale.width / cam.zoom;
+    const spare = W * TILE + TILE * 2 - viewW;
+    const cy = (H * TILE) / 2 + this.ui.bottomInset() / 2 / cam.zoom - TILE;
+    if (spare <= 0) {
+      cam.centerOn((W * TILE) / 2, cy);
+      return;
+    }
+    if (this.drag || time < this.manualPanUntil) {
+      // 끌어서 보는 중: 배 밖으로 너무 나가지 않게만
+      const min = -TILE;
+      const max = W * TILE + TILE - viewW;
+      cam.scrollX = Phaser.Math.Clamp(cam.scrollX, min, max);
+      cam.centerOnY(cy);
+      return;
+    }
+    // 고물 → 이물 → 고물 천천히 왕복
+    const k = (1 - Math.cos((time / 1000) * 0.45)) / 2;
+    cam.scrollX = -TILE + spare * k;
+    cam.centerOnY(cy);
   }
 
   private layoutCameras() {
     const { width, height } = this.scale;
-    const mw = Math.round(Math.max(84, Math.min(150, width * 0.16)));
-    const mh = Math.round((mw * H) / W);
+    const mw = Math.round(Math.max(120, Math.min(260, width * 0.24)));
+    const mh = Math.round((mw * (H + 2)) / (W + 2));
     const margin = 10;
     this.mini.setViewport(width - mw - margin, margin, mw, Math.min(mh, height - margin * 2));
-    this.mini.setZoom(mw / ((W + 0.6) * TILE));
+    this.mini.setZoom(mw / ((W + 2) * TILE));
     this.mini.centerOn((W * TILE) / 2, (H * TILE) / 2);
   }
 
@@ -255,9 +325,41 @@ export class PrepScene extends Phaser.Scene {
     const t = this.time0 / 1000;
     g.clear();
 
+    // 움직이는 배경: 구름, 물결, 굴뚝 연기
+    const s = this.sky;
+    s.clear();
+    s.fillStyle(0xffe3c8, 0.55);
+    for (let i = 0; i < 6; i++) {
+      const span = (W + PAD_X * 4) * TILE;
+      const cx = ((i * 397 + t * (6 + i)) % span) - PAD_X * 2 * TILE;
+      const cy = (-6 + i * 2.1) * TILE;
+      const cw = TILE * (3 + (i % 3));
+      s.fillRect(Math.round(cx), Math.round(cy), Math.round(cw), 8);
+      s.fillRect(Math.round(cx + cw * 0.2), Math.round(cy - 6), Math.round(cw * 0.5), 6);
+    }
+    s.fillStyle(0xbfe4f7, 0.85);
+    const wy = WATERLINE * TILE;
+    for (let x = -PAD_X * 2 * TILE; x < (W + PAD_X * 2) * TILE; x += 12) {
+      const yy = wy + Math.round(Math.sin(t * 2 + x * 0.05) * 2) * 2;
+      s.fillRect(x, yy, 7, 2);
+    }
+    s.fillStyle(0xfff2c4, 0.6);
+    for (let i = 0; i < 6; i++) {
+      const yy = wy + 8 + i * 10;
+      const ww = TILE * (3 - i * 0.4) + Math.sin(t * 3 + i) * 6;
+      s.fillRect(Math.round((W + 5) * TILE - ww / 2), yy, Math.round(ww), 3);
+    }
+    const fx = (sim.layout.funnelX + 1.5) * TILE;
+    for (let i = 0; i < 5; i++) {
+      const k = (t * 0.35 + i / 5) % 1;
+      const rr = 6 + k * 18;
+      s.fillStyle(0x4a4450, 0.55 * (1 - k));
+      s.fillCircle(fx - k * TILE * 3, -k * TILE * 3, rr);
+    }
+
     // 가구 상태
     const ctxAction = sim.contextAction();
-    const target = ctxAction.kind !== 'none' && ctxAction.kind !== 'pickup' ? sim.adjacentFurniture() : undefined;
+    const target = ctxAction.kind !== 'none' && ctxAction.kind !== 'pickup' && ctxAction.kind !== 'climb' ? sim.adjacentFurniture() : undefined;
     for (const f of sim.layout.furniture) {
       const img = this.furnSprites.get(f.fid);
       const visible = sim.isRoomVisible(f.room);
@@ -270,31 +372,32 @@ export class PrepScene extends Phaser.Scene {
       const b = this.bubbles.get(f.fid);
       if (b) {
         b.setVisible(visible && f.searched && f.contents.length > 0);
-        b.y = f.y * TILE - 4 + Math.round(Math.sin(t * 5 + f.fid) * 2);
+        b.y = (f.y - f.h + 1) * TILE - 6 + Math.round(Math.sin(t * 5 + f.fid) * 2);
       }
     }
     if (target) {
       // 깜빡이는 모서리 괄호
       const x0 = target.x * TILE;
-      const y0 = target.y * TILE;
+      const y0 = (target.y - target.h + 1) * TILE;
       const w = target.w * TILE;
+      const h = target.h * TILE;
       const o = Math.round(1 + Math.sin(t * 9) * 2);
       const L = 8;
       g.fillStyle(0xffffff, 1);
       for (const [cx, cy, sx, sy] of [
         [x0 - o, y0 - o, 1, 1],
         [x0 + w + o, y0 - o, -1, 1],
-        [x0 - o, y0 + TILE + o, 1, -1],
-        [x0 + w + o, y0 + TILE + o, -1, -1],
+        [x0 - o, y0 + h + o, 1, -1],
+        [x0 + w + o, y0 + h + o, -1, -1],
       ]) {
         g.fillRect(sx > 0 ? cx : cx - L, sy > 0 ? cy : cy - 3, L, 3);
         g.fillRect(sx > 0 ? cx : cx - 3, sy > 0 ? cy : cy - L, 3, L);
       }
     }
 
-    // 이동 경로 (네모 발자국)
-    g.fillStyle(0xffffff, 0.7);
-    for (const p of sim.path) g.fillRect(p.x * TILE + TILE / 2 - 3, p.y * TILE + TILE / 2 - 3, 6, 6);
+    // 이동 경로 (발자국)
+    g.fillStyle(0xffffff, 0.75);
+    for (const p of sim.path) g.fillRect(p.x * TILE + TILE / 2 - 3, (p.y + 1) * TILE - 8, 6, 4);
 
     // 바닥 물건
     const alive = new Set<number>();
@@ -304,23 +407,23 @@ export class PrepScene extends Phaser.Scene {
       if (!txt) {
         txt = this.add
           .text(0, 0, this.emojiFor(it.id), { fontFamily: EMOJI_FONT, fontSize: '20px', resolution: 3 })
-          .setOrigin(0.5);
+          .setOrigin(0.5, 1)
+          .setDepth(4);
         txt.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
         this.itemTexts.set(it.uid, txt);
       }
-      txt.setDepth(2 + it.y * 0.01 + 0.004);
-      txt.setPosition(it.x * TILE + TILE / 2, it.y * TILE + TILE / 2 - 2 + Math.round(Math.sin(t * 3 + it.uid) * 1.5));
+      const baseY = (it.y + 1) * TILE - 3;
+      txt.setPosition(it.x * TILE + TILE / 2, baseY - Math.round(Math.abs(Math.sin(t * 3 + it.uid)) * 3));
       const room = sim.layout.roomOf[idx(it.x, it.y)];
       const vis = !room || sim.isRoomVisible(room);
       txt.setVisible(vis);
       if (vis) {
-        g.fillStyle(0x000000, 0.25);
-        g.fillEllipse(it.x * TILE + TILE / 2, it.y * TILE + TILE - 6, 18, 6);
-        // 반짝임
+        g.fillStyle(0x000000, 0.3);
+        g.fillEllipse(it.x * TILE + TILE / 2, baseY, 18, 5);
         const tw = (t * 1.5 + it.uid * 0.37) % 1;
         if (tw < 0.25) {
           const sx = it.x * TILE + TILE - 7;
-          const sy = it.y * TILE + 5;
+          const sy = it.y * TILE + 6;
           g.fillStyle(0xffffff, 1 - tw * 4);
           g.fillRect(sx - 1, sy - 4, 2, 8);
           g.fillRect(sx - 4, sy - 1, 8, 2);
@@ -334,63 +437,57 @@ export class PrepScene extends Phaser.Scene {
       }
     }
 
-    // 물
-    const w = this.water;
-    w.clear();
-    const row = FLOOD_ROWS[sim.stage];
-    if (sim.stage > 0) {
-      w.fillStyle(0x2f7fc0, 0.62);
-      w.fillRect(-TILE * 3, row * TILE, (W + 6) * TILE, (H - row + 3) * TILE);
-      w.fillStyle(0xbfe4f7, 0.8);
-      for (let x = -TILE * 3; x < (W + 3) * TILE; x += 8) {
-        const yy = row * TILE + Math.round(Math.sin(t * 4 + x * 0.08) * 2) * 2;
-        w.fillRect(x, yy, 6, 2);
-      }
-    }
-    if (sim.warnStage > sim.stage && sim.phase === 'run') {
-      const wrow = FLOOD_ROWS[sim.warnStage];
-      w.fillStyle(0xe4472f, 0.12 + 0.12 * Math.sin(t * 10));
-      w.fillRect(0, wrow * TILE, W * TILE, (row - wrow) * TILE);
-    }
-
     // 주인공
     const pos = sim.renderPos();
     const cx = pos.x * TILE + TILE / 2;
-    const cy = pos.y * TILE + TILE / 2;
+    const feet = (pos.y + 1) * TILE;
     const tileKey = `${sim.px},${sim.py}`;
     if (tileKey !== this.lastTile) {
       this.lastTile = tileKey;
       this.stepCount++;
     }
     const moving = sim.stepT < 1;
-    const frame = moving ? 1 + (this.stepCount % 2) : 0;
-    const dir = sim.facing === 'left' ? 'right' : sim.facing;
-    this.player.setTexture(`pl-${dir}-${frame}`);
-    this.player.setFlipX(sim.facing === 'left');
-    this.player.setDepth(2 + sim.py * 0.01 + 0.006);
-    const shake = sim.stun > 0 ? Math.round(Math.sin(t * 40) * 2) : 0;
-    this.player.setPosition(Math.round(cx) + shake, Math.round(cy + TILE * 0.28) - (moving && frame ? 2 : 0));
-    g.fillStyle(0x000000, 0.28);
-    g.fillEllipse(cx, cy + TILE * 0.3, 20, 7);
+    const vertical = sim.fromY !== sim.py && moving;
+    const climbing = sim.onLadder() || vertical;
+    if (climbing) {
+      this.player.setTexture('pl-climb');
+      this.player.setFlipX(this.stepCount % 2 === 1);
+    } else {
+      const frame = moving ? 1 + (this.stepCount % 2) : 0;
+      this.player.setTexture(`pl-side-${frame}`);
+      this.player.setFlipX(sim.side === 'left');
+    }
+    this.player.setPosition(Math.round(cx), Math.round(feet) - (moving && !climbing && this.stepCount % 2 ? 2 : 0));
+    if (!climbing) {
+      g.fillStyle(0x000000, 0.3);
+      g.fillEllipse(cx, feet, 22, 6);
+    }
 
     // 미니맵 위치 점
     const m = this.marker;
     m.clear();
+    const my = feet - (PLAYER_H * SCALE) / 2;
     m.fillStyle(0xffd84d, 0.5 + 0.5 * Math.abs(Math.sin(t * 4)));
-    m.fillCircle(cx, cy, TILE * 0.9);
-    m.lineStyle(TILE * 0.25, 0x231d17, 1);
-    m.strokeCircle(cx, cy, TILE * 0.9);
+    m.fillCircle(cx, my, TILE * 1.1);
+    m.lineStyle(TILE * 0.3, 0x231d17, 1);
+    m.strokeCircle(cx, my, TILE * 1.1);
 
-    // 어둠 (가 본 적 없는 방)
+    // 어둠 (가 본 적 없는 방) + 방 이름표
     const f = this.fog;
     f.clear();
     for (const r of sim.layout.rooms) {
-      if (sim.isRoomVisible(r.id)) continue;
-      f.fillStyle(0x0b0f16, 0.86);
-      f.fillRect(r.x0 * TILE, r.y0 * TILE, (r.x1 - r.x0 + 1) * TILE, (r.y1 - r.y0 + 1) * TILE);
-      // 물음표 무늬
-      f.fillStyle(0xffffff, 0.08);
-      for (let yy = r.y0; yy <= r.y1; yy += 2) for (let xx = r.x0 + (yy % 4 ? 1 : 0); xx <= r.x1; xx += 3) f.fillRect(xx * TILE + 14, yy * TILE + 14, 4, 4);
+      const visible = sim.isRoomVisible(r.key);
+      const lbl = this.roomLabels.get(r.key);
+      lbl?.setVisible(sim.phase === 'peek' || !visible);
+      if (visible) continue;
+      const rx = r.x0 * TILE;
+      const ry = r.y0 * TILE;
+      const rw = (r.x1 - r.x0 + 1) * TILE;
+      const rh = (r.y1 - r.y0 + 1) * TILE;
+      f.fillStyle(0x0b0f16, 0.88);
+      f.fillRect(rx, ry, rw, rh);
+      f.fillStyle(0xffffff, 0.07);
+      for (let yy = r.y0; yy <= r.y1; yy++) for (let xx = r.x0 + (yy % 2); xx <= r.x1; xx += 2) f.fillRect(xx * TILE + 14, yy * TILE + 14, 4, 4);
     }
 
     // 뒤지기 진행 막대
@@ -399,7 +496,7 @@ export class PrepScene extends Phaser.Scene {
     if (sim.searching) {
       const p = sim.searchProgress();
       const bx = Math.round(cx - 20);
-      const by = Math.round(cy - TILE - 6);
+      const by = Math.round(feet - PLAYER_H * SCALE - 14);
       tp.fillStyle(0x231d17, 1);
       tp.fillRect(bx - 2, by - 2, 44, 10);
       tp.fillStyle(0xfff6dc, 1);
@@ -416,21 +513,28 @@ export class PrepScene extends Phaser.Scene {
     cam.setZoom(Math.abs(want - z) < 0.01 ? want : z);
     if (!peek && !this.following) {
       cam.useBounds = true;
-      cam.startFollow(this.player, true, 0.18, 0.18);
+      cam.startFollow(this.player, true, 0.16, 0.16);
       this.following = true;
     }
-    if (peek) this.centerOverview();
+    // 주인공 발이 화면 높이 62% 쯤에 오게: 위층이 더 보이고, 아래 대화창에 가리지 않는다.
+    // 대화창이 뜰 때마다 카메라가 출렁이지 않도록 실제 높이 대신 어림값을 쓴다.
+    if (this.following) {
+      const sh = this.scale.height;
+      const feetY = Math.min(sh * 0.62, sh - DIALOG_ESTIMATE);
+      cam.setFollowOffset(0, (feetY - sh / 2) / cam.zoom);
+    }
+    if (peek) this.centerOverview(this.time0);
     this.mini.setVisible(!peek);
 
-    // 기울기·흔들림
-    if (sim.stage !== this.lastStage) {
-      this.lastStage = sim.stage;
-      cam.shake(450, 0.008);
-    }
-    const targetAngle = sim.stage * 0.028 + (sim.stage > 0 ? Math.sin(t * 0.9) * 0.006 : 0);
+    // 종료 직전 경보: 화면 흔들림
+    const left = Math.ceil(sim.timeLeft);
+    if (sim.phase === 'run' && left !== this.lastAlarm && (left === 10 || left === 5)) cam.shake(350, 0.004);
+    this.lastAlarm = left;
+
+    // 가라앉는 배: 살짝 기운 채 출렁인다
+    const targetAngle = 0.012 + Math.sin(t * 0.8) * 0.006;
     this.angle += (targetAngle - this.angle) * 0.05;
     cam.setRotation(this.angle);
-    this.seaBg.tilePositionX = (t * 3) % (ART * 2);
   }
 
   private emojiFor(id: string): string {
@@ -449,7 +553,7 @@ export function createPrepGame(parent: HTMLElement, sim: PrepSim, emoji: Record<
     parent,
     width: parent.clientWidth || 800,
     height: parent.clientHeight || 600,
-    backgroundColor: '#245f93',
+    backgroundColor: '#2b2a5a',
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.RESIZE },
