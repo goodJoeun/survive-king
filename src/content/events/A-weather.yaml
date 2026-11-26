@@ -1,0 +1,309 @@
+# A. 날씨·자연 (10장)
+# 스키마는 src/content/types.ts 의 EventDef 참고. 효과 키 목록은 README의 '사건 작성법' 참고.
+
+- id: A1
+  cat: A
+  title: 폭풍우
+  text: 하늘이 검게 변하더니 바람이 섬을 통째로 흔든다. 야자나무가 절을 한다. 나도 따라 엎드렸다.
+  tone: bad
+  when: { weather: [storm] }
+  priority: true
+  repeat: 1
+  choices:
+    - label: 쉼터에서 버틴다
+      need: { facilityAny: [shelter, hut] }
+      check:
+        base: 55
+        kind: luck
+        mods:
+          - { facility: hut, add: 30 }
+          - { has: [tent, tarp], add: 25 }
+          - { has: tarp, add: 10 }
+          - { flag: typhoonReady, add: 20 }
+      ok:
+        text: 쉼터가 밤새 삐걱거렸지만 버텼다. 나도 삐걱거렸다.
+        fx:
+          - { mental: -3 }
+          - { if: { has: [tent, tarp] }, fx: [{ found: tent }] }
+      fail:
+        text: 지붕이 날아갔다. 지붕이 있던 자리에서 밤새 비를 맞았다.
+        fx: [{ breakFacility: shelter }, { hp: -8 }, { lose: random }, { unflag: sos }]
+    - label: 로프로 짐을 묶는다
+      need: { has: rope }
+      out:
+        text: 짐을 전부 야자나무에 묶었다. 아침에 보니 짐은 무사했다. 나도 묶을 걸 그랬다.
+        fx: [{ hp: -5 }, { mental: -2 }, { found: rope }, { unflag: sos }]
+    - label: 낚싯줄로 쉼터를 꿰맨다
+      need: { has: fishing_rod, facility: shelter }
+      out:
+        text: 찢어지는 족족 낚싯줄로 꿰맸다. 밤새 바느질을 했다. 솜씨가 늘었다.
+        fx: [{ hp: -3 }, { found: fishing_rod }, { unflag: sos }]
+    - label: 동굴로 대피한다
+      need: { zone: cave }
+      check: { base: 70, kind: physical, mods: [{ has: flashlight, add: 15 }] }
+      ok:
+        text: 동굴은 습했지만 지붕만큼은 확실했다.
+        fx: [{ mental: -2 }, { unflag: sos }]
+      fail:
+        text: 동굴로 가는 길에 미끄러졌다. 폭풍은 내 사정을 봐주지 않는다.
+        fx: [{ status: injury }, { hp: -5 }, { unflag: sos }]
+    - label: 맨몸으로 견딘다
+      check: { base: 40, kind: physical }
+      ok:
+        text: 흠뻑 젖었지만 살았다. 섬이 나를 씻겨줬다고 생각하기로 했다.
+        fx: [{ hp: -6 }, { res: { rice: -2 } }, { unflag: sos }]
+      fail:
+        text: 바람에 짐이 날아갔다. 짐을 쫓다가 나도 날아갈 뻔했다.
+        fx: [{ hp: -12 }, { lose: random }, { res: { wood: -2, rice: -3 } }, { unflag: sos }]
+
+- id: A2
+  cat: A
+  title: 무더위
+  text: 아침부터 모래가 프라이팬처럼 달궈졌다. 그늘마저 땀을 흘린다.
+  tone: bad
+  time: morning
+  when: { weather: [hot] }
+  priority: true
+  repeat: 1
+  choices:
+    - label: 그대로 일한다
+      check: { base: 60, kind: physical, mods: [{ res: { water: 3 }, add: 10 }] }
+      ok:
+        text: 땀을 바가지로 흘리며 일했다. 물은 두 배로 마셨다.
+        fx: [{ thirst: -15 }]
+      fail:
+        text: 눈앞이 하얘지더니 모래에 얼굴을 박았다. 일사병이다.
+        fx: [{ thirst: -15 }, { status: heatstroke }]
+    - label: 그늘에서 쉰다
+      out:
+        text: 오늘은 야자나무 그늘이 내 사무실이다. 업무는 낮잠.
+        fx: [{ actions: -1 }, { hp: 4 }, { mental: 2 }]
+    - label: 선크림을 바른다
+      need: { has: sunscreen }
+      use: sunscreen
+      out:
+        text: 선크림을 두껍게 바르고 일했다. 하얀 유령이 섬을 돌아다녔다.
+        fx: [{ thirst: -8 }, { mental: 2 }]
+
+- id: A3
+  cat: A
+  title: 가뭄
+  text: 닷새째 비가 오지 않는다. 빗물받이 바닥에 도마뱀이 누워 있다. 도마뱀도 목말라 보인다.
+  tone: bad
+  time: morning
+  when: { flagMin: { dryDays: 5 } }
+  repeat: 6
+  choices:
+    - label: 정수 알약으로 웅덩이 물을 마신다
+      need: { has: purifier }
+      use: purifier
+      out:
+        text: 고인 물에 알약을 넣었다. 알약 맛이 났다. 안전한 맛이다.
+        fx: [{ res: { water: 2 } }, { found: purifier }]
+    - label: 바닷물을 증류한다
+      need: { has: pot, facility: campfire }
+      cost: { wood: 2 }
+      out:
+        text: 냄비 뚜껑에 맺힌 물방울을 모았다. 한 시간에 한 모금. 장인 정신이 생겼다.
+        fx: [{ res: { water: 3 } }, { found: lighter }]
+    - label: 민물 샘을 찾아 나선다
+      need: { noFlag: spring }
+      check: { base: 35, kind: physical, mods: [{ zone: jungle, add: 15 }, { has: sea_map, add: 10 }] }
+      ok:
+        text: 바위 틈에서 물소리가 들렸다!
+        fx: [{ actions: -1 }, { chain: B8, delay: 0 }]
+      fail:
+        text: 하루 종일 헤맸다. 찾은 것은 더 큰 갈증이었다.
+        fx: [{ actions: -1 }, { thirst: -10 }, { hp: -5 }]
+    - label: 비를 기다린다
+      out:
+        text: 하늘을 보며 기우제를 지냈다. 하늘은 읽씹했다.
+        fx: [{ mental: -5 }]
+
+- id: A4
+  cat: A
+  title: 단비
+  text: 후드득. 비다! 입을 벌리고 하늘을 봤다. 생각보다 조준이 어렵다.
+  tone: good
+  when: { weather: [rain] }
+  weight: 3
+  repeat: 2
+  choices:
+    - label: 있는 그릇을 전부 꺼내 물을 받는다
+      out:
+        text: 빗물을 모았다. 오늘만큼은 물 부자다.
+        fx:
+          - { res: { water: 1 } }
+          - { if: { facility: rain_catcher }, fx: [{ res: { water: 2 } }] }
+          - { if: { has: water_jug }, fx: [{ res: { water: 2 } }] }
+          - { if: { has: pot }, fx: [{ res: { water: 1 } }, { found: pot }] }
+          - { if: { has: tarp }, fx: [{ res: { water: 1 } }, { found: tarp }] }
+    - label: 빗속에서 춤춘다
+      out:
+        text: 아무도 보지 않으니 마음껏 췄다. 원숭이가 봤다.
+        fx: [{ mental: 10 }, { hp: -2 }, { res: { water: 1 } }]
+
+- id: A5
+  cat: A
+  title: 짙은 안개
+  text: 아침에 눈을 뜨니 세상이 우유에 잠겼다. 손을 뻗으면 손이 사라진다.
+  tone: neutral
+  time: morning
+  when: { weather: [fog] }
+  priority: true
+  repeat: 1
+  choices:
+    - label: 탐험을 강행한다
+      check:
+        base: 45
+        kind: physical
+        mods:
+          - { has: whistle, add: 20 }
+          - { has: flashlight, add: 10 }
+          - { has: sea_map, add: 5 }
+      ok:
+        text: 안개 속에서 길을 찾았다. 안개 덕에 섬이 조금 덜 무섭다.
+        fx: [{ mental: 3 }, { if: { has: whistle }, fx: [{ found: whistle }] }, { res: { materials: 2 } }]
+      fail:
+        text: 같은 야자나무를 세 번 지나쳤다. 반나절을 잃었다.
+        fx: [{ actions: -1 }, { hp: -6 }]
+    - label: 오늘은 쉰다
+      out:
+        text: 안개 낀 날엔 쉬는 것도 전략이다. 라고 생각하며 잤다.
+        fx: [{ actions: -1 }, { hp: 8 }, { mental: 3 }]
+
+- id: A6
+  cat: A
+  title: 지진
+  text: 땅이 흔들렸다. 섬이 나를 털어내려는 것 같았다. 버텼다. 섬도 버텼다.
+  tone: bad
+  when: { dayMin: 5, chance: 0.05 }
+  choices:
+    - label: 거점을 붙잡고 버틴다
+      check: { base: 55, kind: luck, mods: [{ facility: hut, add: 15 }] }
+      ok:
+        pick:
+          - w: 1
+            text: 거점은 무사했다. 그런데 동굴 쪽에서 김이 피어오른다.
+            fx: [{ chain: B12, delay: 1 }]
+          - w: 2
+            text: 기둥을 끌어안고 버텼다. 거점도 나도 멀쩡하다.
+            fx: [{ mental: -2 }]
+      fail:
+        text: 무언가 무너지는 소리가 났다. 내가 지은 것이었다.
+        fx: [{ breakFacility: random }, { hp: -5 }]
+    - label: 높은 곳으로 피한다
+      out:
+        pick:
+          - w: 1
+            text: 언덕에서 내려다보니 땅이 갈라진 자리에서 김이 올라온다.
+            fx: [{ chain: B12, delay: 1 }, { mental: -2 }]
+          - w: 2
+            text: 무사히 피했다. 돌아와 보니 모닥불 재가 사방에 흩어져 있었다.
+            fx: [{ mental: -3 }, { res: { wood: -1 } }]
+
+- id: A7
+  cat: A
+  title: 썰물
+  text: 물이 크게 빠지자 난파선까지 모래 길이 드러났다. 하루 한정 개통이다.
+  tone: good
+  time: morning
+  when: { dayMin: 2, chance: 0.5 }
+  repeat: 8
+  choices:
+    - label: 걸어서 다녀온다 (행동 1회)
+      check: { base: 70, kind: physical, mods: [{ has: sea_map, add: 10 }] }
+      ok:
+        text: 난파선에서 쓸 만한 것을 건져 왔다. 밀물이 발뒤꿈치를 쫓아왔다.
+        fx: [{ actions: -1 }, { discoverZone: wreck }, { gain: wreck }, { res: { materials: 3 } }]
+      fail:
+        text: 밀물에 갇혔다. 헤엄쳐서 돌아왔다. 가져온 건 바닷물 반 리터.
+        fx: [{ actions: -1 }, { discoverZone: wreck }, { hp: -10 }]
+    - label: 구경만 한다
+      out:
+        text: 바다가 길을 내주는 광경은 장관이었다. 걸어가진 않았다.
+        fx: [{ mental: 3 }]
+
+- id: A8
+  cat: A
+  title: 유성우
+  text: 밤하늘에서 별이 비처럼 쏟아진다. 이런 건 육지에서 본 적이 없다.
+  tone: good
+  when: { weather: [sunny, cloudy], chance: 0.4 }
+  choices:
+    - label: 소원을 빈다
+      out:
+        text: '"구조되게 해주세요." 별이 하나 더 떨어졌다. 접수된 걸로 하자.'
+        fx:
+          - { mental: 10 }
+          - { if: { has: charm }, fx: [{ blessing: 3 }, { found: charm }] }
+    - label: 그냥 잔다
+      out:
+        text: 별은 내일도 있다. 잠은 지금 필요하다.
+        fx: [{ hp: 4 }]
+
+- id: A9
+  cat: A
+  title: 떨어지는 코코넛
+  text: 야자나무 아래를 지나는데 위에서 뭔가 휙 떨어졌다.
+  tone: neutral
+  when: { today: [gather:palm, explore:palm] }
+  repeat: 4
+  choices:
+    - label: 받는다
+      check: { base: 50, kind: luck }
+      ok:
+        text: 받았다! 손바닥이 얼얼하지만 코코넛은 내 것이다.
+        fx: [{ res: { food: 2, water: 1 } }]
+      fail:
+        text: 머리로 받았다. 코코넛은 멀쩡했다.
+        fx: [{ status: injury }, { hp: -8 }]
+      fumble:
+        text: 머리로 받고, 그 코코넛을 먹었다. 둘 다 했다.
+        fx: [{ status: injury }, { hp: -8 }, { res: { food: 2, water: 1 } }]
+    - label: 피한다
+      out:
+        text: 코코넛이 모래에 박혔다. 나도 박힐 뻔했다.
+        fx: [{ res: { food: 1 } }]
+
+- id: A10
+  cat: A
+  title: 태풍 경보
+  text: 치직… "남쪽 해상에 대형 태풍… 내일 새벽…" 전파가 끊겼다. 내일이 문제다.
+  tone: bad
+  time: morning
+  when: { dayMin: 20, hasAny: [radio, smartphone], chance: 0.3 }
+  choices:
+    - label: 대비한다 (행동 2회)
+      out:
+        text: 짐을 묶고 쉼터를 보강했다. 하루가 통째로 갔다. 내일은 덜 무섭다.
+        fx: [{ actions: -2 }, { flag: typhoonReady }, { weatherNext: storm }]
+    - label: 무시한다
+      out:
+        text: 일기예보는 원래 잘 틀린다. 라고 믿고 싶다.
+        fx: [{ weatherNext: storm }, { chain: A1S, delay: 1 }]
+
+- id: A1S
+  cat: X
+  title: 대형 폭풍
+  text: 어제 들은 그 태풍이다. 무시한 대가로 하늘이 무너진다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 쉼터에 매달린다
+      need: { facilityAny: [shelter, hut] }
+      check: { base: 35, kind: luck, mods: [{ facility: hut, add: 25 }, { has: [tent, tarp], add: 20 }] }
+      ok:
+        text: 쉼터와 함께 밤새 흔들렸다. 아침에 둘 다 서 있었다.
+        fx: [{ hp: -8 }, { mental: -5 }]
+      fail:
+        text: 쉼터가 바다로 이사 갔다. 짐 일부도 따라갔다.
+        fx: [{ breakFacility: random }, { lose: random }, { lose: random }, { hp: -15 }, { unflag: sos }]
+    - label: 바위 틈에 몸을 숨긴다
+      check: { base: 45, kind: physical }
+      ok:
+        text: 바위 틈은 좁았지만 바람은 들어오지 못했다.
+        fx: [{ hp: -10 }, { unflag: sos }]
+      fail:
+        text: 날아온 야자잎에 맞았다. 야자잎이 이렇게 아플 줄은 몰랐다.
+        fx: [{ status: injury }, { hp: -15 }, { lose: random }, { unflag: sos }]

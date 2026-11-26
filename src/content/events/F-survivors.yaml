@@ -1,0 +1,297 @@
+# F. 다른 생존자 (10장)
+# 생존자의 성향(성실·게으름·도둑·거짓말쟁이)은 합류할 때 무작위로 정해지고 숨겨져 있다.
+# actor: 사건의 주인공이 될 동료. any / prefer:<성향> / <성향>(그 성향이 있어야 등장)
+
+- id: F1
+  cat: F
+  title: 해변의 생존자
+  text: 해변에 사람이 쓰러져 있다. 같은 배 승객이다. 손에 칫솔을 꼭 쥐고 있다. 칫솔을 챙겼구나.
+  tone: neutral
+  when: { dayMin: 3, peopleMax: 4 }
+  weight: 2
+  choices:
+    - label: 받아들인다
+      out:
+        text: 물을 먹이고 그늘에 눕혔다. 눈을 뜨자마자 "칫솔 있어요?"라고 물었다. 일행이 생겼다.
+        fx: [{ join: generic }, { mental: 8 }]
+    - label: 거절한다
+      out:
+        text: 식량이 빠듯하다. 미안하다고 했다. 그 사람은 아무 말 없이 정글로 걸어갔다.
+        fx: [{ mental: -8 }, { chain: F1R, delay: [4, 7] }]
+    - label: 먹을 것만 준다 (식량 1)
+      need: { res: { food: 1 } }
+      cost: { food: 1 }
+      out:
+        text: 식량을 나눠 주고 보냈다. 그 사람은 고개를 숙이고 떠났다. 언젠가 다시 만날 것 같다.
+        fx: [{ mental: 2 }, { flag: fedStranger }, { chain: F1R, delay: [4, 7] }]
+
+- id: F1R
+  cat: X
+  title: 돌아온 생존자
+  text: 그때 그 사람이 돌아왔다. 손에는 칫솔 대신 뾰족한 막대기가 들려 있다.
+  tone: neutral
+  trigger: true
+  choices:
+    - label: 사과하고 받아준다
+      out:
+        cases:
+          - when: { flag: fedStranger }
+            text: '"그때 식량 고마웠어요." 막대기는 사실 낚시용이었다. 일행이 생겼다.'
+            fx: [{ join: generic }, { res: { food: 2 } }, { mental: 6 }]
+          - text: 한참 노려보더니 막대기를 내려놓았다. 일행이 생겼다. 어색하다.
+            fx: [{ join: generic }, { trust: -10 }]
+    - label: 맞선다
+      check: { base: 50, kind: physical }
+      ok:
+        text: 막대기를 빼앗았다. 그 사람은 다시 정글로 사라졌다. 이번엔 정말로.
+        fx: [{ mental: -5 }]
+      fail:
+        text: 막대기에 맞았다. 그 사람은 식량을 챙겨 사라졌다.
+        fx: [{ hp: -12 }, { res: { food: -3 } }]
+
+- id: F2
+  cat: F
+  title: 부상당한 승무원
+  text: 난파선 근처 바위에 제복 입은 승무원이 기대 앉아 있다. 다리에서 피가 난다. "손님, 괜찮으십니까?"
+  tone: neutral
+  when: { any: [{ today: [explore:wreck, gather:wreck] }, { zone: wreck, dayMin: 5 }], peopleMax: 4 }
+  choices:
+    - label: 구급상자로 치료한다
+      need: { has: first_aid }
+      use: first_aid
+      out:
+        text: 붕대를 감아 주자 승무원이 경례를 했다. 배를 잘 아는 사람이 합류했다.
+        fx: [{ join: crew }, { flag: crewJoined }, { found: first_aid }]
+    - label: 업고 온다
+      check: { base: 40, kind: physical }
+      ok:
+        text: 캠프까지 업고 왔다. 승무원은 고맙다며 난파선 구조도를 그려 줬다.
+        fx: [{ join: crew }, { flag: crewJoined }, { hp: -6 }]
+      fail:
+        text: 승무원은 캠프에 닿기 전에 숨을 거뒀다. 마지막까지 내 안전을 물었다.
+        fx: [{ mental: -12 }, { hp: -6 }]
+    - label: 두고 간다
+      out:
+        text: 그는 나에게 구명조끼 입는 법을 설명해 줬다. 마지막까지 승무원이었다.
+        fx: [{ mental: -12 }]
+
+- id: F3
+  cat: F
+  title: 요리사 생존자
+  text: 냄비 대신 프라이팬을 든 남자가 다가온다. "저는 요리사입니다. 식재료 있습니까?"
+  tone: good
+  when: { today: [explore:beach, explore:palm, explore:jungle, gather:palm, gather:jungle], dayMin: 5, peopleMax: 4 }
+  choices:
+    - label: 받아들인다
+      out:
+        text: 요리사가 합류했다. 첫마디는 "컵라면은 음식이 아닙니다"였다. 앞날이 걱정된다.
+        fx: [{ join: cook }]
+    - label: 거절한다
+      out:
+        text: 요리사는 프라이팬을 어깨에 메고 떠났다. 뒷모습이 셰프 같았다.
+
+- id: F4
+  cat: F
+  title: 자칭 생존 전문가
+  text: '"유튜브에서 이런 거 많이 봤습니다." 남자가 자신만만하게 말한다. 맨발에 넥타이를 맸다.'
+  tone: neutral
+  when: { today: [explore:beach, explore:palm, explore:jungle, explore:cave, explore:peak], dayMin: 4, peopleMax: 4 }
+  choices:
+    - label: 받아들인다
+      out:
+        text: 전문가가 합류했다. 매일 조언을 해 주겠다고 한다. 벌써 불안하다.
+        fx: [{ join: expert }]
+    - label: 거절한다
+      out:
+        text: 남자는 "후회할 겁니다"라고 말하고 반대 방향으로 갔다. 그쪽은 바다다.
+
+- id: F5
+  cat: F
+  title: 생존자끼리의 다툼
+  text: 동료들이 말린 생선 한 마리를 두고 언성을 높인다. 생선은 이미 반쯤 뜯겼다.
+  tone: bad
+  when: { people: 3, dayMin: 6 }
+  repeat: 6
+  choices:
+    - label: 한쪽 편을 든다
+      out:
+        text: 한쪽 편을 들었다. 다른 한쪽이 나를 기억할 것이다.
+        fx: [{ trust: -6 }, { compMental: -5 }]
+    - label: 중재한다
+      check:
+        base: 50
+        kind: social
+        mods: [{ rule: ration, add: 15 }]
+      ok:
+        text: 생선을 정확히 반으로 갈랐다. 솔로몬도 울고 갈 판결이었다.
+        fx: [{ trust: 6 }, { compMental: 5 }]
+      fail:
+        text: 중재하려다 셋이 같이 싸웠다. 생선은 갈매기가 가져갔다.
+        fx: [{ trust: -10 }, { compMental: -5 }]
+    - label: 모른 척한다
+      out:
+        text: 못 들은 척했다. 둘 다 나를 못 믿게 됐다.
+        fx: [{ trust: -10 }]
+
+- id: F6
+  cat: F
+  title: 숨겨둔 식량
+  text: 덤불 속에서 누군가 몰래 모아 둔 식량을 발견했다. 나뭇잎으로 정성껏 덮여 있다.
+  tone: neutral
+  when: { people: 2, dayMin: 5 }
+  actor: prefer:thief
+  choices:
+    - label: 몰수한다
+      out:
+        text: 식량을 공동 창고로 옮겼다. 그날 저녁, {actor}의 눈치가 이상했다.
+        fx: [{ res: { food: 3 } }, { trust: -6 }, { reveal: actor }]
+    - label: 모른 척한다
+      out:
+        text: 못 본 걸로 했다. 사람은 누구나 비상식량이 필요하다. 나도.
+        fx: [{ mental: -3 }]
+    - label: 규칙대로 처리한다
+      need: { rulesMin: 1 }
+      out:
+        text: 모두를 불러 모았다. 범인은 {actor}였다. 재판이 열린다.
+        fx: [{ res: { food: 3 } }, { reveal: actor }, { flag: trialActor }, { chain: G6, delay: 0 }]
+
+- id: F7
+  cat: F
+  title: 반란
+  text: 동료들이 모닥불 앞에 모여 수군거린다. 내가 다가가자 조용해졌다. "얘기 좀 하죠."
+  tone: bad
+  when: { people: 3, dayMin: 8, noRule: ration, any: [{ rulesMax: 0 }, { flagMin: { unfair: 2 } }] }
+  choices:
+    - label: 리더 자리를 내준다
+      out:
+        text: 리더 자리를 내려놓았다. 어깨가 가벼워졌다. 발언권도 가벼워졌다.
+        fx: [{ trust: 15 }, { mental: -5 }, { unflag: unfair }]
+    - label: 설득한다
+      check: { base: 45, kind: social, mods: [{ rulesMin: 2, add: 15 }] }
+      ok:
+        text: 앞으로 배급을 공평하게 하겠다고 약속했다. 박수가 나왔다. 한 명은 안 쳤다.
+        fx: [{ trust: 10 }, { rule: ration }, { unflag: unfair }]
+      fail:
+        text: 설득은 실패했다. 오늘부터 나는 '전 리더'다.
+        fx: [{ trust: -10 }, { mental: -10 }]
+    - label: 버틴다
+      check: { base: 40, kind: social }
+      ok:
+        text: 눈싸움 끝에 동료들이 먼저 눈을 피했다. 당분간은 내가 리더다.
+        fx: [{ trust: -5 }]
+      fail:
+        text: 투표 결과, 추방. 내가 지은 캠프에서 내가 쫓겨났다.
+        fx: [{ ending: base_lost }]
+
+- id: F8
+  cat: F
+  title: 섬 반대편의 무리
+  text: 섬 반대편에서 연기가 오른다. 가 보니 다른 조난자 무리가 있다. 우리보다 사람이 많다.
+  tone: neutral
+  when: { dayMin: 15 }
+  choices:
+    - label: 교역한다 (식량 2)
+      need: { res: { food: 2 } }
+      cost: { food: 2 }
+      out:
+        text: 식량을 주고 물과 물건 하나를 받았다. 섬에 시장이 생겼다.
+        fx: [{ res: { water: 3 } }, { gain: random }, { flag: metGroup }]
+    - label: 선크림을 판다
+      need: { has: sunscreen }
+      out:
+        text: 다 타 버린 무리에게 선크림은 금이었다. 물과 식량을 듬뿍 받았다.
+        fx: [{ lose: sunscreen }, { res: { water: 4, food: 4 } }, { found: sunscreen }, { flag: metGroup }]
+    - label: 합친다
+      need: { peopleMax: 4 }
+      out:
+        text: 두 무리가 하나가 됐다. 사람이 늘었다. 입도 늘었다.
+        fx: [{ join: generic, count: 2 }, { flag: metGroup }]
+    - label: 적대한다
+      out:
+        text: 경계하며 돌아왔다. 그날 밤, 그쪽에서도 우리를 보고 있었다.
+        fx: [{ flag: metGroup }, { chain: F8R, delay: 3 }]
+
+- id: F8R
+  cat: X
+  title: 식량 약탈
+  text: 새벽에 반대편 무리가 몰려왔다. 목표는 우리 식량이다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 막아선다
+      check: { base: 45, kind: physical, mods: [{ people: 3, add: 15 }, { pet: dog, add: 10 }, { rule: watch, add: 10 }] }
+      ok:
+        text: 막아 냈다. 그쪽도 배가 고팠을 뿐이다. 그래서 더 씁쓸했다.
+        fx: [{ mental: -3 }]
+      fail:
+        text: 식량을 대부분 빼앗겼다. 그쪽은 배부르게 웃으며 돌아갔다.
+        fx: [{ res: { food: -6, water: -3 } }, { hp: -8 }]
+    - label: 식량을 나눠 준다
+      out:
+        text: 싸우는 대신 나눴다. 반대편 무리는 머쓱해하며 물 몇 통을 두고 갔다.
+        fx: [{ res: { food: -3, water: 2 } }, { mental: 5 }]
+
+- id: F9
+  cat: F
+  title: 생존자의 비밀
+  text: '{actor}가 밤마다 몰래 어딘가로 간다. 오늘 밤도 슬그머니 일어났다.'
+  tone: neutral
+  when: { people: 2, dayMin: 8 }
+  actor: any
+  choices:
+    - label: 미행한다
+      out:
+        cases:
+          - when: { actorTrait: liar }
+            text: '{actor}는 해변에서 손전등으로 바다에 신호를 보내고 있었다. 해적의 끄나풀이었다!'
+            fx: [{ reveal: actor }, { chain: D3, delay: 1 }, { trust: -10 }]
+          - text: '{actor}는 바위 틈에 숨겨 둔 무전기로 가족 이름을 부르고 있었다. 사실 무전기를 숨기고 있었다.'
+            fx: [{ reveal: actor }, { gain: radio }, { chain: D5, delay: 0 }]
+    - label: 모른 척한다
+      out:
+        text: 사람마다 사정이 있다. 나도 배구공에게 말을 거는 걸 숨긴다.
+
+- id: F10
+  cat: F
+  title: 떠나겠다는 동료
+  text: '{actor}가 직접 엮은 통나무 뗏목을 끌고 왔다. "저는 갑니다. 같이 가실래요?"'
+  tone: neutral
+  when: { people: 2, dayMin: 20 }
+  actor: any
+  choices:
+    - label: 보내준다
+      out:
+        text: '{actor}의 뗏목이 수평선 너머로 사라졌다. 잘 가라.'
+        fx: [{ leave: actor }, { mental: -5 }]
+    - label: 물건을 나눠 주고 보낸다 (물·식량 2)
+      need: { res: { food: 2, water: 2 } }
+      cost: { food: 2, water: 2 }
+      out:
+        pick:
+          - w: 4
+            text: '{actor}는 고맙다며 떠났다. 무사히 도착하길.'
+            fx: [{ leave: actor }]
+          - w: 1
+            text: '{actor}는 떠나면서 약속했다. "꼭 사람을 데려올게요." 닷새 뒤, 정말로 배가 왔다.'
+            fx: [{ leave: actor }, { chain: D8, delay: 5 }]
+    - label: 막는다
+      out:
+        text: 뗏목을 붙잡았다. {actor}는 그날부터 나와 눈을 마주치지 않는다.
+        fx: [{ trust: -12 }]
+    - label: 따라간다
+      check:
+        base: 30
+        kind: luck
+        mods:
+          - { has: sea_map, add: 20 }
+          - { has: water_jug, add: 10 }
+          - { res: { water: 4, food: 4 }, add: 10 }
+      crit:
+        text: 사흘 만에 어선을 만났다. 두 사람은 뱃전에서 부둥켜안고 울었다.
+        fx: [{ ending: raft_home }]
+      ok:
+        text: 통나무 뗏목은 생각보다 튼튼했다. 그리고 생각보다 엉뚱한 곳에 닿았다.
+        fx: [{ ending: raft_other_island }]
+      fail:
+        text: 이틀째, 통나무가 하나씩 풀리기 시작했다.
+        fx: [{ ending: raft_lost }]

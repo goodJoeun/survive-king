@@ -1,0 +1,413 @@
+# 물건 40종 + 반려동물 2종 (기획안 '물건 목록' 탭)
+# rooms: 주로 나오는 곳 — 확률이 높은 방일 뿐 다른 방에서도 나온다.
+#   my_cabin 내 선실 / next_cabin 옆 선실 / corridor 복도 / dining 식당 / kitchen 주방
+#   infirmary 의무실 / storage 갑판 창고 / lifeboat 구명보트 승강장
+# heavy: 가방에 넣으면 이동이 느려진다.
+# charges: 사용 횟수 범위 (판마다 무작위, 플레이어에겐 숨김)
+
+# ── 식량 6 ─────────────────────────────
+- id: ramen
+  name: 컵라면 한 박스
+  emoji: "🍜"
+  tag: food
+  heavy: true
+  rooms: [kitchen, storage]
+  use: 7일치 식량, 먹으면 멘탈 회복
+  hidden: 다른 생존자·해적과의 거래 화폐
+  luck: 원숭이 도둑의 단골 표적
+
+- id: canned
+  name: 통조림 꾸러미
+  emoji: "🥫"
+  tag: food
+  rooms: [kitchen]
+  use: 5일치 식량
+  hidden: 빈 캔을 엮으면 원숭이·도둑 경보 장치
+  luck: 10% 확률로 상한 캔 (식중독)
+
+- id: rice
+  name: 쌀 10kg
+  emoji: "🍚"
+  tag: food
+  heavy: true
+  rooms: [storage]
+  use: 12일치 식량. 모닥불이 있어야 먹는다
+  hidden: 정착 후 술 담그기 (축제 멘탈 회복)
+  luck: 비에 젖으면 일부 손실
+
+- id: seeds
+  name: 씨앗 한 봉지
+  emoji: "🌱"
+  tag: food
+  rooms: [next_cabin, storage]
+  use: 텃밭 (2주 뒤부터 수확)
+  hidden: 정착 엔딩의 핵심
+  luck: 수확량 무작위
+
+- id: chocolate
+  name: 초콜릿 바
+  emoji: "🍫"
+  tag: food
+  rooms: [my_cabin, dining]
+  use: 2일치 식량, 멘탈 크게 회복
+  hidden: 강아지에게 주면 탈이 난다
+  luck: 더위에 녹아 1일치로 줄 확률
+
+- id: salt
+  name: 소금 한 통
+  emoji: "🧂"
+  tag: food
+  rooms: [kitchen]
+  use: 생선·고기 보존 (썩지 않는다)
+  hidden: 상처 소독 (아프다, 멘탈 감소)
+  luck: 습기에 굳어 절반만 쓸 확률
+
+# ── 물 3 ───────────────────────────────
+- id: bottled_water
+  name: 생수 6병
+  emoji: "💧"
+  tag: water
+  rooms: [dining, kitchen, my_cabin]
+  use: 6일치 물
+  hidden: 빈 병으로 편지병 신호
+  luck: 편지병이 구조대에 닿을 확률 (낮음)
+
+- id: purifier
+  name: 정수 알약
+  emoji: "🧪"
+  tag: water
+  rooms: [infirmary]
+  use: 오염된 물 정화 (20회)
+  hidden: 가장 가벼운 물 대책 — 샘물을 안전하게
+  luck: 샘물 오염 여부는 마셔봐야 안다
+  charges: [20, 20]
+
+- id: water_jug
+  name: 빈 대형 물통
+  emoji: "🪣"
+  tag: water
+  rooms: [storage]
+  use: 빗물 저장량 2배
+  hidden: 뗏목 부력 (항해 성공률 증가)
+  luck: 폭풍에 날아갈 확률
+
+# ── 불 3 ───────────────────────────────
+- id: lighter
+  name: 라이터
+  emoji: "🔥"
+  tag: fire
+  rooms: [my_cabin, dining]
+  use: 모닥불, 짐승 쫓기
+  hidden: 냄비와 함께 바닷물 증류
+  luck: 남은 연료 10~20회 무작위
+  charges: [10, 20]
+
+- id: matches
+  name: 성냥 한 갑
+  emoji: "🕯️"
+  tag: fire
+  rooms: [kitchen]
+  use: 모닥불
+  hidden: 동굴 탐험용 횃불
+  luck: 비 오는 날 불붙이기 실패 확률
+  charges: [12, 20]
+
+- id: magnifier
+  name: 돋보기
+  emoji: "🔍"
+  tag: fire
+  rooms: [next_cabin]
+  use: 맑은 날에만 불
+  hidden: 개미 관찰 (휴식 때 멘탈 회복)
+  luck: 날씨에 달렸다
+
+# ── 도구 8 ─────────────────────────────
+- id: knife
+  name: 다용도 칼
+  emoji: "🔪"
+  tag: tool
+  rooms: [my_cabin, kitchen]
+  use: 채집·손질 (수확 증가)
+  hidden: 지팡이·물주머니 등 대부분 제작의 재료
+  luck: 날이 무뎌져 수확이 줄 확률
+
+- id: axe
+  name: 도끼
+  emoji: "🪓"
+  tag: tool
+  heavy: true
+  rooms: [storage, corridor]
+  use: 벌목, 거점 건설 속도 증가
+  hidden: 맹수 대응, 보물상자 부수기
+  luck: 자루가 부러질 확률
+
+- id: shovel
+  name: 삽
+  emoji: "⛏️"
+  tag: tool
+  heavy: true
+  rooms: [storage]
+  use: 우물 파기, 텃밭
+  hidden: 보물 파기
+  luck: 땅을 파면 무작위 발견물
+
+- id: pot
+  name: 냄비
+  emoji: "🍲"
+  tag: tool
+  rooms: [kitchen]
+  use: 조리
+  hidden: 빗물받이, 두드려서 신호
+  luck: 원숭이가 훔쳐 가기 좋아한다
+
+- id: rope
+  name: 로프
+  emoji: "🪢"
+  tag: tool
+  rooms: [storage, lifeboat]
+  use: 절벽·동굴 탐험 성공률 증가
+  hidden: 뗏목, 폭풍에 짐 묶기
+  luck: 오래 쓸수록 끊어질 확률 증가
+
+- id: duct_tape
+  name: 청테이프
+  emoji: "🧻"
+  tag: tool
+  rooms: [corridor, storage]
+  use: 물건·시설 수리 (3회)
+  hidden: 상처 응급 봉합 (멘탈 감소)
+  luck: 가끔 기적처럼 잘 붙어 1회 추가
+  charges: [3, 3]
+
+- id: fishing_rod
+  name: 낚싯대
+  emoji: "🎣"
+  tag: tool
+  rooms: [storage]
+  use: 낚시 (식량)
+  hidden: 낚싯줄로 찢어진 쉼터 꿰매기
+  luck: 하루 수확 0~5마리, 가끔 장화
+
+- id: flashlight
+  name: 손전등
+  emoji: "🔦"
+  tag: tool
+  rooms: [my_cabin, corridor]
+  use: 밤·동굴 탐험
+  hidden: 모스 부호 신호
+  luck: 남은 배터리 무작위
+  charges: [3, 8]
+
+# ── 은신 3 ─────────────────────────────
+- id: tent
+  name: 텐트
+  emoji: "⛺"
+  tag: shelter
+  heavy: true
+  rooms: [next_cabin]
+  use: 첫날부터 쉼터
+  hidden: 방수포와 함께면 폭풍에도 안전
+  luck: 폭풍에 찢어질 확률
+
+- id: tarp
+  name: 방수포
+  emoji: "🟦"
+  tag: shelter
+  rooms: [storage]
+  use: 쉼터 지붕 (폭풍 방어)
+  hidden: 빗물 집수, 뗏목 돛
+  luck: 로프로 고정하지 않으면 날아갈 확률
+
+- id: sleeping_bag
+  name: 침낭
+  emoji: "🛌"
+  tag: shelter
+  rooms: [my_cabin, next_cabin]
+  use: 밤사이 체력 회복 증가
+  hidden: 추운 밤에 동료에게 양보 (신뢰 증가)
+  luck: 벌레가 들어갈 확률 (멘탈 감소)
+
+# ── 신호 4 ─────────────────────────────
+- id: flare
+  name: 조명탄 3발
+  emoji: "🎆"
+  tag: signal
+  rooms: [lifeboat]
+  use: 배·비행기에 신호 (1발씩 사용)
+  hidden: 맹수·상어 퇴치
+  luck: 발마다 불발 10%
+  charges: [3, 3]
+
+- id: radio
+  name: 휴대용 무전기
+  emoji: "📻"
+  tag: signal
+  rooms: [lifeboat, corridor]
+  use: 구조 요청 (배터리 3회)
+  hidden: 다른 생존자 무리와 교신
+  luck: 주파수 맞추기 판정
+  charges: [3, 3]
+
+- id: mirror
+  name: 손거울
+  emoji: "🪞"
+  tag: signal
+  rooms: [my_cabin, next_cabin]
+  use: 햇빛 반사 신호
+  hidden: 상처 확인 (치료 성공률 증가)
+  luck: 깨지면 7일간 불운
+
+- id: whistle
+  name: 호루라기
+  emoji: "📯"
+  tag: signal
+  rooms: [lifeboat]
+  use: 동료 부르기, 짐승 쫓기
+  hidden: 안개 속 길 찾기
+  luck: 원숭이를 오히려 불러올 확률
+
+# ── 의료 3 ─────────────────────────────
+- id: first_aid
+  name: 구급상자
+  emoji: "⛑️"
+  tag: medical
+  rooms: [infirmary]
+  use: 부상 치료 (5회)
+  hidden: 부상당한 승무원 합류 조건
+  luck: 열어보면 내용물이 절반일 확률
+  charges: [5, 5]
+
+- id: antibiotics
+  name: 항생제
+  emoji: "💊"
+  tag: medical
+  rooms: [infirmary]
+  use: 감염 치료 (2회)
+  hidden: 반려동물 치료
+  luck: 복통 부작용 확률
+  charges: [2, 2]
+
+- id: sunscreen
+  name: 선크림
+  emoji: "🧴"
+  tag: medical
+  rooms: [my_cabin, next_cabin]
+  use: 일사병 예방
+  hidden: 생존자 무리와의 거래품
+  luck: 유통기한이 지나 효과가 절반일 확률
+  charges: [3, 5]
+
+# ── 정신 5 ─────────────────────────────
+- id: volleyball
+  name: 배구공
+  emoji: "🏐"
+  tag: mental
+  rooms: [storage]
+  use: 말동무 삼아 멘탈 회복 (혼자일 때 더)
+  hidden: 부표 (뗏목 항해 성공률 증가)
+  luck: 멘탈이 낮으면 말을 건다
+
+- id: guitar
+  name: 기타
+  emoji: "🎸"
+  tag: mental
+  heavy: true
+  rooms: [dining]
+  use: 동료 멘탈 회복
+  hidden: 공동체 축제 효과 2배
+  luck: 줄이 끊어질 확률
+
+- id: cards
+  name: 카드 한 벌
+  emoji: "🃏"
+  tag: mental
+  rooms: [dining, next_cabin]
+  use: 동료와 놀이 (멘탈 회복)
+  hidden: 카드 도박 사건
+  luck: 도박 결과는 순수한 운
+
+- id: diary
+  name: 일기장과 펜
+  emoji: "📔"
+  tag: mental
+  rooms: [my_cabin]
+  use: 멘탈 회복, 일지에 보너스 문장
+  hidden: 구조 후 '회고록 출간' 특수 엔딩
+  luck: 비에 젖어 며칠치가 지워질 확률
+
+- id: charm
+  name: 행운의 부적
+  emoji: "🧿"
+  tag: mental
+  rooms: [my_cabin]
+  use: 효과 없음 (멘탈 조금 회복)
+  hidden: 대실패 확률 소폭 감소 (믿거나 말거나)
+  luck: 잃어버리면 멘탈 하락
+
+# ── 지식 2 ─────────────────────────────
+- id: encyclopedia
+  name: 생존 백과사전
+  emoji: "📚"
+  tag: knowledge
+  heavy: true
+  rooms: [next_cabin, dining]
+  use: 선택지 힌트, 성공 확률을 숫자로 표시
+  hidden: 급하면 땔감 (멘탈 감소)
+  luck: 힌트가 한 번 틀릴 확률 (낮음)
+
+- id: sea_map
+  name: 바다 지도
+  emoji: "🗺️"
+  tag: knowledge
+  rooms: [lifeboat, corridor]
+  use: 탐험 성공률 증가
+  hidden: 뗏목 항해·무전 좌표 성공률 증가
+  luck: 젖으면 일부가 지워질 확률
+
+# ── 잡화 3 ─────────────────────────────
+- id: smartphone
+  name: 스마트폰
+  emoji: "📱"
+  tag: misc
+  rooms: [my_cabin]
+  use: 손전등, 사진 (멘탈 회복)
+  hidden: 태양광 충전기와 함께면 '무인도 방송' 연쇄
+  luck: 신호가 잡힐 확률 매일 10%
+  charges: [2, 4]
+
+- id: solar_charger
+  name: 태양광 충전기
+  emoji: "🔋"
+  tag: misc
+  rooms: [next_cabin]
+  use: 스마트폰·손전등·무전기 충전 (맑은 날)
+  hidden: 뗏목 위 동력원
+  luck: 맑은 날에만 작동
+
+- id: handbag
+  name: 명품 핸드백
+  emoji: "👜"
+  tag: misc
+  rooms: [next_cabin]
+  use: 쓸모없음
+  hidden: 해적·생존자와 거래하면 아주 비싸게 팔린다, 가죽은 물주머니로
+  luck: 진품일 확률 50% (가짜면 거래 실패)
+
+# ── 반려동물 2 (가방 한 칸 차지, 판마다 둘 중 하나만 배에 나온다) ──
+- id: dog
+  name: 강아지
+  emoji: "🐕"
+  tag: pet
+  rooms: [my_cabin, corridor]
+  use: 사냥·경계, 멘탈 회복
+  hidden: 가끔 뭔가를 물고 돌아온다
+  luck: 겁먹고 숨으면 찾느라 시간을 날린다. 섬에서 실종 사건
+
+- id: cat
+  name: 고양이
+  emoji: "🐈"
+  tag: pet
+  rooms: [my_cabin, next_cabin, dining, kitchen, infirmary, storage]
+  use: 쥐를 잡아 식량 손실을 막고, 멘탈을 크게 회복
+  hidden: 이상한 것을 물어온다 (열쇠일 때도 있다)
+  luck: 불러도 오지 않을 확률이 높다

@@ -1,0 +1,178 @@
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { content } from './content';
+import type { Difficulty, JobId } from './content/types';
+import { Rng, dailySeed, randomSeed } from './core/rng';
+import { type Meta, type RunRecordDiff, loadMeta, loadRun, recordRun, saveMeta, saveRun } from './core/save';
+import type { PrepResult } from './prep/prepSim';
+import { createRun } from './survival/engine';
+import type { RunState } from './survival/state';
+import Codex from './ui/screens/Codex';
+import Ending from './ui/screens/Ending';
+import Island from './ui/screens/Island';
+import Setup from './ui/screens/Setup';
+import Title from './ui/screens/Title';
+
+const PrepScreen = lazy(() => import('./prep/PrepScreen'));
+
+export type Screen = 'title' | 'setup' | 'prep' | 'island' | 'ending' | 'codex';
+
+export interface SetupChoice {
+  seed: string;
+  job: JobId;
+  difficulty: Difficulty;
+  daily: boolean;
+  skipPrep: boolean;
+}
+
+function seedFromUrl(): string | null {
+  try {
+    const s = new URLSearchParams(window.location.search).get('seed');
+    return s && /^[A-Za-z0-9-]{3,32}$/.test(s) ? s.toUpperCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 테스트용: 준비 단계를 건너뛰고 무작위 가방 */
+function randomBag(seed: string): string[] {
+  const rng = new Rng(`${seed}:quickbag`);
+  const pool = rng.shuffle(content.items.filter((i) => i.tag !== 'pet').map((i) => i.id));
+  const bag = pool.slice(0, 5);
+  if (rng.chance(0.35)) bag[4] = rng.chance(0.5) ? 'dog' : 'cat';
+  return bag;
+}
+
+export default function App() {
+  const [meta, setMeta] = useState<Meta>(loadMeta);
+  const [run, setRun] = useState<RunState | null>(loadRun);
+  const [screen, setScreen] = useState<Screen>('title');
+  const [setup, setSetup] = useState<SetupChoice | null>(null);
+  const [lastDiff, setLastDiff] = useState<RunRecordDiff | null>(null);
+  const challengeSeed = useMemo(seedFromUrl, []);
+
+  useEffect(() => {
+    saveRun(run && run.phase !== 'ended' ? run : null);
+  }, [run]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen]);
+
+  const startSetup = (daily: boolean) => {
+    setSetup({
+      seed: daily ? dailySeed() : challengeSeed ?? randomSeed(),
+      job: 'office',
+      difficulty: 'normal',
+      daily,
+      skipPrep: false,
+    });
+    setScreen('setup');
+  };
+
+  const beginPrep = (choice: SetupChoice) => {
+    setSetup(choice);
+    if (choice.skipPrep) {
+      const r = createRun({
+        seed: choice.seed,
+        job: choice.job,
+        difficulty: choice.difficulty,
+        bag: randomBag(choice.seed),
+        lostItems: [],
+        drifted: false,
+        prepTimeLeft: 0,
+      });
+      setRun(r);
+      setScreen('island');
+      return;
+    }
+    setScreen('prep');
+  };
+
+  const finishPrep = (res: PrepResult) => {
+    if (!setup) return;
+    const r = createRun({
+      seed: setup.seed,
+      job: setup.job,
+      difficulty: setup.difficulty,
+      bag: res.bag,
+      lostItems: res.lost,
+      drifted: !res.boarded,
+      prepTimeLeft: res.timeLeft,
+    });
+    setRun(r);
+    setScreen('island');
+  };
+
+  const onRunChange = (r: RunState) => {
+    setRun(r);
+    if (r.phase === 'ended' && r.ending) {
+      const { meta: m, diff } = recordRun(meta, r);
+      setMeta(m);
+      saveMeta(m);
+      setLastDiff(diff);
+      setScreen('ending');
+    }
+  };
+
+  const abandonRun = () => {
+    setRun(null);
+    setScreen('title');
+  };
+
+  return (
+    <div className="app">
+      {screen === 'title' && (
+        <Title
+          meta={meta}
+          hasRun={!!run && run.phase !== 'ended'}
+          challengeSeed={challengeSeed}
+          onNew={() => startSetup(false)}
+          onDaily={() => startSetup(true)}
+          onContinue={() => setScreen('island')}
+          onCodex={() => setScreen('codex')}
+        />
+      )}
+      {screen === 'setup' && setup && (
+        <Setup initial={setup} meta={meta} onBack={() => setScreen('title')} onStart={beginPrep} />
+      )}
+      {screen === 'prep' && setup && (
+        <Suspense fallback={<div className="loading">배가 기울고 있다…</div>}>
+          <PrepScreen
+            key={setup.seed + setup.difficulty}
+            seed={setup.seed}
+            difficulty={setup.difficulty}
+            knownHidden={meta.hiddenFound}
+            onDone={finishPrep}
+            onQuit={() => setScreen('title')}
+          />
+        </Suspense>
+      )}
+      {screen === 'island' && run && (
+        <Island run={run} meta={meta} onChange={onRunChange} onQuit={() => setScreen('title')} onAbandon={abandonRun} />
+      )}
+      {screen === 'ending' && run?.ending && (
+        <Ending
+          run={run}
+          meta={meta}
+          diff={lastDiff}
+          onRetry={() => {
+            setRun(null);
+            startSetup(false);
+          }}
+          onSameSeed={() => {
+            const seed = run.seed;
+            setRun(null);
+            setSetup({ seed, job: run.job, difficulty: run.difficulty, daily: false, skipPrep: false });
+            setScreen('setup');
+          }}
+          onTitle={() => {
+            setRun(null);
+            setScreen('title');
+          }}
+          onCodex={() => setScreen('codex')}
+        />
+      )}
+      {screen === 'codex' && <Codex meta={meta} onBack={() => setScreen(run?.phase === 'ended' ? 'ending' : 'title')} />}
+    </div>
+  );
+}

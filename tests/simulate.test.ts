@@ -1,0 +1,141 @@
+/**
+ * 엔진 스모크 테스트 + 간단한 밸런스 리포트.
+ * 무작위(조금 똑똑한) 정책으로 수백 판을 끝까지 돌려 크래시 없이 엔딩에 도달하는지 본다.
+ * `npm run sim` 으로 엔딩 분포와 평균 생존 일수를 출력한다.
+ */
+import { describe, expect, it } from 'vitest';
+import { content } from '../src/content';
+import { Rng } from '../src/core/rng';
+import { listActions, performAction } from '../src/survival/actions';
+import {
+  applyAllocation,
+  chooseOption,
+  continueEvent,
+  createRun,
+  defaultAllocation,
+  endActions,
+  eventView,
+  nextDay,
+} from '../src/survival/engine';
+import type { RunState } from '../src/survival/state';
+import { player } from '../src/survival/state';
+
+const NON_PET = content.items.filter((i) => i.tag !== 'pet').map((i) => i.id);
+
+function randomBag(rng: Rng): string[] {
+  const pool = [...NON_PET];
+  rng.shuffle(pool);
+  const n = rng.int(2, 5);
+  const bag = pool.slice(0, n);
+  if (rng.chance(0.3)) bag[bag.length - 1] = rng.chance(0.5) ? 'dog' : 'cat';
+  return bag;
+}
+
+function smartAction(s: RunState, rng: Rng): { kind: string; arg?: string } | null {
+  const groups = listActions(s);
+  const options = groups.flatMap((g) => g.options).filter((o) => !o.disabled);
+  if (options.length === 0) return null;
+  const p = player(s);
+  const find = (kind: string, arg?: string) => options.find((o) => o.kind === kind && (arg === undefined || o.arg === arg));
+  if (p.health < 30 && find('rest') && rng.chance(0.7)) return find('rest')!;
+  if (s.res.water < 2) {
+    const o = find('gather', 'palm') ?? find('distill') ?? find('gather', 'jungle');
+    if (o) return o;
+  }
+  if (s.res.food + s.res.ramen < 2) {
+    const o = find('fish') ?? find('gather', 'beach') ?? find('gather', 'palm');
+    if (o) return o;
+  }
+  const builds = options.filter((o) => o.kind === 'build');
+  if (builds.length && rng.chance(0.45)) return rng.pick(builds);
+  const voyage = find('voyage');
+  if (voyage && s.res.water >= s.people.length * 3 && rng.chance(0.5)) return voyage;
+  const nonVoyage = options.filter((o) => o.kind !== 'voyage');
+  return rng.pick(nonVoyage.length ? nonVoyage : options);
+}
+
+export function playRun(seed: string): RunState {
+  const rng = new Rng(seed + ':policy');
+  const drifted = rng.chance(0.2);
+  const bag = randomBag(rng);
+  const lost = drifted ? bag.filter((b) => b !== 'dog' && b !== 'cat').slice(0, 2) : [];
+  let s = createRun({
+    seed,
+    job: rng.pick(['office', 'chef', 'reservist'] as const),
+    difficulty: 'normal',
+    bag: bag.filter((b) => !lost.includes(b)),
+    lostItems: lost,
+    drifted,
+    prepTimeLeft: drifted ? 0 : rng.int(0, 20),
+  });
+  for (let step = 0; step < 5000; step++) {
+    switch (s.phase) {
+      case 'allocate':
+        s = applyAllocation(s, defaultAllocation(s));
+        break;
+      case 'morning':
+      case 'evening': {
+        if (!s.current) throw new Error(`no current event in ${s.phase}`);
+        if (s.current.resolved) s = continueEvent(s);
+        else {
+          const v = eventView(s)!;
+          const enabled = v.choices.filter((c) => !c.disabled);
+          const pick = enabled.length ? rng.pick(enabled) : v.choices[0];
+          s = chooseOption(s, pick.index);
+        }
+        break;
+      }
+      case 'actions': {
+        if (s.actionsLeft <= 0 || s.pendingEnding) {
+          s = endActions(s);
+          break;
+        }
+        const a = smartAction(s, rng);
+        if (!a) {
+          s = endActions(s);
+          break;
+        }
+        s = performAction(s, a.kind as never, a.arg).state;
+        break;
+      }
+      case 'journal':
+        s = nextDay(s);
+        break;
+      case 'ended':
+        return s;
+    }
+  }
+  throw new Error(`run ${seed} did not end (day ${s.day}, phase ${s.phase})`);
+}
+
+describe('생존 엔진 시뮬레이션', () => {
+  it('300판이 모두 크래시 없이 엔딩에 도달한다', () => {
+    const endings: Record<string, number> = {};
+    const days: number[] = [];
+    const seenEvents = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      const s = playRun(`SIM${i}`);
+      expect(s.ending, `SIM${i}`).toBeDefined();
+      expect(content.endingMap[s.ending!.id], `엔딩 id ${s.ending!.id}`).toBeDefined();
+      endings[s.ending!.id] = (endings[s.ending!.id] ?? 0) + 1;
+      days.push(s.ending!.day);
+      for (const id of Object.keys(s.seen)) seenEvents.add(id);
+    }
+    const avg = days.reduce((a, b) => a + b, 0) / days.length;
+    const sorted = [...days].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const neverSeen = content.events.filter((e) => !seenEvents.has(e.id)).map((e) => e.id);
+    console.log('\n[시뮬레이션] 엔딩 분포:', Object.entries(endings).sort((a, b) => b[1] - a[1]));
+    console.log(`[시뮬레이션] 생존 일수 평균 ${avg.toFixed(1)}, 중앙값 ${median}, 최소 ${sorted[0]}, 최대 ${sorted[sorted.length - 1]}`);
+    console.log(`[시뮬레이션] 등장한 사건 ${seenEvents.size}/${content.events.length}, 안 나온 사건: ${neverSeen.join(', ')}`);
+    expect(avg).toBeGreaterThan(5);
+  }, 120_000);
+
+  it('같은 시드 + 같은 선택이면 같은 결과 (시드 재현성)', () => {
+    const a = playRun('SAME-SEED');
+    const b = playRun('SAME-SEED');
+    expect(a.ending).toEqual(b.ending);
+    expect(a.day).toBe(b.day);
+    expect(a.res).toEqual(b.res);
+  });
+});

@@ -1,0 +1,190 @@
+import { useEffect, useMemo, useState } from 'react';
+import { content } from '../../content';
+import type { Meta, RunRecordDiff } from '../../core/save';
+import { luckHighlights } from '../../survival/engine';
+import type { RunState } from '../../survival/state';
+import { TITLES, titleName } from '../../survival/titles';
+import { BRANCH_NAME, GRADE_NAME, itemLabel } from '../format';
+import { challengeUrl, drawShareCard } from '../shareCard';
+
+interface Props {
+  run: RunState;
+  meta: Meta;
+  diff: RunRecordDiff | null;
+  onRetry: () => void;
+  onSameSeed: () => void;
+  onTitle: () => void;
+  onCodex: () => void;
+}
+
+export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, onCodex }: Props) {
+  const ending = content.endingMap[run.ending!.id];
+  const [img, setImg] = useState<string>('');
+  const [copied, setCopied] = useState('');
+  const luck = useMemo(() => luckHighlights(run), [run]);
+
+  useEffect(() => {
+    // 웹폰트가 늦게 오면 카드 글꼴이 바뀌므로 한 번 기다린다
+    let alive = true;
+    const draw = () => alive && setImg(drawShareCard(run).toDataURL('image/png'));
+    if (document.fonts?.ready) void document.fonts.ready.then(draw);
+    else draw();
+    return () => {
+      alive = false;
+    };
+  }, [run]);
+
+  const share = async () => {
+    const url = challengeUrl(run.seed);
+    const text = `[무인도 서바이벌] ${ending.name} — ${run.ending!.day}일 생존. 챙긴 것: ${run.bagItems.map((id) => content.itemMap[id]?.name).join(', ') || '없음'}. 이 배에서 살아남아 봐!`;
+    try {
+      const blob = await (await fetch(img)).blob();
+      const file = new File([blob], `island-${run.seed}.png`, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text, url });
+        return;
+      }
+      if (navigator.share) {
+        await navigator.share({ text, url });
+        return;
+      }
+    } catch {
+      /* 공유 취소 등 */
+    }
+    try {
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      setCopied('공유 문구를 복사했다');
+    } catch {
+      setCopied(url);
+    }
+  };
+
+  const copyChallenge = async () => {
+    const url = challengeUrl(run.seed);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied('도전장 링크를 복사했다');
+    } catch {
+      setCopied(url);
+    }
+  };
+
+  return (
+    <div className={`screen ending-screen grade-${ending.grade}`}>
+      <div className="ending-stamp">{GRADE_NAME[ending.grade]}</div>
+      <p className="muted small center">{BRANCH_NAME[ending.branch]} 엔딩</p>
+      <h1 className="ending-name">{ending.name}</h1>
+      <p className="ending-text">{ending.text}</p>
+
+      <div className="ending-stats">
+        <div>
+          <b>{run.ending!.day}</b>
+          <small>일 생존</small>
+        </div>
+        <div>
+          <b>{run.stats.explored}</b>
+          <small>구역 발견</small>
+        </div>
+        <div>
+          <b>{run.facilities.length}</b>
+          <small>시설</small>
+        </div>
+        <div>
+          <b>{run.people.length - 1}</b>
+          <small>남은 동료</small>
+        </div>
+      </div>
+
+      <section>
+        <h3 className="section-title">{run.drifted ? '챙긴 것 (표류 후)' : '챙긴 다섯 가지'}</h3>
+        <div className="ending-bag">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <span key={i} className={`bag-slot ${run.bagItems[i] ? '' : 'empty'}`}>
+              <span>{run.bagItems[i] ? content.itemMap[run.bagItems[i]]?.emoji : ''}</span>
+              <small>{run.bagItems[i] ? content.itemMap[run.bagItems[i]]?.name : '빈 칸'}</small>
+            </span>
+          ))}
+        </div>
+        {run.lostItems.length > 0 && <p className="muted small center">끝내 못 찾은 물건: {run.lostItems.map(itemLabel).join(', ')}</p>}
+      </section>
+
+      {run.ending!.titles.length > 0 && (
+        <section>
+          <h3 className="section-title">칭호</h3>
+          <div className="chips center">
+            {run.ending!.titles.map((t, i) => (
+              <span key={t} className={`chip ${i === 0 ? 'chip-title' : ''}`} title={TITLES.find((x) => x.id === t)?.desc}>
+                「{titleName(t)}」{diff?.newTitles.includes(t) && <b className="new">NEW</b>}
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {luck.length > 0 && (
+        <section>
+          <h3 className="section-title">이번 판의 행운·불운 순간</h3>
+          <ul className="luck-list">
+            {luck.map((m, i) => (
+              <li key={i} className={m.good ? 'good' : 'bad'}>
+                {m.good ? '🍀' : '🌑'} {m.day}일째 — {m.text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {diff && (diff.newEnding || diff.newHidden.length > 0 || diff.newEvents > 0) && (
+        <section className="codex-new">
+          <h3 className="section-title">📖 도감에 새로 기록</h3>
+          {diff.newEnding && <p>🏁 새 엔딩: {ending.name}</p>}
+          {diff.newHidden.map((id) => (
+            <p key={id}>
+              💡 {itemLabel(id)} — {content.itemMap[id]?.hidden} <span className="muted small">(다음 판부터 배에서 힌트로 보인다)</span>
+            </p>
+          ))}
+          {diff.newEvents > 0 && <p>🃏 처음 본 사건 {diff.newEvents}장</p>}
+          <p className="muted small">
+            엔딩 {Object.keys(meta.endings).length}/{content.endings.length} · 숨은 용도 {meta.hiddenFound.length}/{content.items.length}
+          </p>
+        </section>
+      )}
+
+      <section>
+        <h3 className="section-title">결과 카드</h3>
+        {img ? <img className="share-img" src={img} alt={`${ending.name} 결과 카드`} /> : <p className="muted">카드를 그리는 중…</p>}
+        <div className="row wrap">
+          {img && (
+            <a className="btn" href={img} download={`island-${run.seed}.png`}>
+              이미지 저장
+            </a>
+          )}
+          <button className="btn" onClick={share}>
+            공유하기
+          </button>
+          <button className="btn" onClick={copyChallenge}>
+            📨 도전장 링크
+          </button>
+        </div>
+        {copied && <p className="muted small center">{copied}</p>}
+      </section>
+
+      <div className="ending-buttons">
+        <button className="btn btn-primary btn-big" onClick={onRetry}>
+          한 판 더
+        </button>
+        <button className="btn btn-big" onClick={onSameSeed}>
+          같은 섬 다시 (섬 {run.seed})
+        </button>
+        <div className="row">
+          <button className="btn" onClick={onCodex}>
+            📖 도감
+          </button>
+          <button className="btn" onClick={onTitle}>
+            타이틀
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

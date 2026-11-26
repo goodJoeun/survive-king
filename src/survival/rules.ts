@@ -1,0 +1,626 @@
+/**
+ * 사건 데이터(YAML)의 조건·효과·판정을 해석하는 작은 인터프리터.
+ * 모든 함수는 ctx.s(RunState 사본)를 직접 고친다 — 엔진이 매 단계마다 사본을 만들어 넘긴다.
+ */
+import { content } from '../content';
+import type { CheckDef, CheckKind, Cond, Effect, Outcome, ResId, StatusId, Weather, ZoneId } from '../content/types';
+import { RES_IDS, ZONE_IDS } from '../content/types';
+import { fixJosa } from './journal';
+import { Rng } from '../core/rng';
+import {
+  BALANCE,
+  type CheckResult,
+  type Person,
+  type RunState,
+  RES_INFO,
+  STATUS_INFO,
+  TRAIT_INFO,
+  ZONE_NAMES,
+  baseStage,
+  clamp,
+  companions,
+  getItem,
+  hasItem,
+  player,
+} from './state';
+
+export interface Ctx {
+  s: RunState;
+  rng: Rng;
+  actor?: Person;
+  /** 결과 텍스트 뒤에 붙는 부가 문장 (물건 획득 등) */
+  notes: string[];
+  /** 이번 해결에서 생긴 수치 변화 (결과 화면 표시용) */
+  deltas: Record<string, number>;
+  /** 대성공·대실패 때 수치 배율 */
+  scalePos?: number;
+  scaleNeg?: number;
+  good?: boolean;
+  /** 지금 처리 중인 큐 (연쇄 delay 0 삽입 위치) */
+  queue?: 'morning' | 'evening';
+}
+
+export function makeCtx(s: RunState, extra: Partial<Ctx> = {}): Ctx {
+  const rng = new Rng(0);
+  rng.state = s.rng;
+  return { s, rng, notes: [], deltas: {}, ...extra };
+}
+
+/** ctx 사용이 끝나면 난수 상태를 저장 */
+export function commit(ctx: Ctx): void {
+  ctx.s.rng = ctx.rng.state;
+}
+
+const arr = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+
+export function petPresent(s: RunState): boolean {
+  return !!s.pet && s.pet.alive && !s.pet.missing;
+}
+
+function flagValue(s: RunState, name: string): number {
+  if (name === 'hasLost') return s.lostItems.length > 0 ? 1 : 0;
+  return s.flags[name] ?? 0;
+}
+
+export function evalCond(ctx: Ctx, c: Cond | undefined): boolean {
+  if (!c) return true;
+  const s = ctx.s;
+  const p = player(s);
+  if (c.dayMin !== undefined && s.day < c.dayMin) return false;
+  if (c.dayMax !== undefined && s.day > c.dayMax) return false;
+  if (c.weather && !c.weather.includes(s.weather)) return false;
+  for (const id of arr(c.has)) if (!hasItem(s, id)) return false;
+  if (c.hasAny && !c.hasAny.some((id) => hasItem(s, id))) return false;
+  for (const id of arr(c.lacks)) if (hasItem(s, id)) return false;
+  for (const f of arr(c.facility)) if (!s.facilities.includes(f)) return false;
+  if (c.facilityAny && !c.facilityAny.some((f) => s.facilities.includes(f))) return false;
+  for (const f of arr(c.noFacility)) if (s.facilities.includes(f)) return false;
+  for (const z of arr(c.zone)) if (!s.zones[z].found) return false;
+  if (c.noZone && s.zones[c.noZone].found) return false;
+  if (c.today !== undefined && !arr(c.today).some((t) => s.today.includes(t))) return false;
+  if (c.people !== undefined && s.people.length < c.people) return false;
+  if (c.peopleMax !== undefined && s.people.length > c.peopleMax) return false;
+  if (c.pet) {
+    if (!petPresent(s)) return false;
+    if (c.pet !== 'any' && s.pet!.kind !== c.pet) return false;
+  }
+  if (c.noPet && petPresent(s)) return false;
+  if (c.status && !p.statuses.some((st) => st.id === c.status)) return false;
+  if (c.noStatus && p.statuses.some((st) => st.id === c.noStatus)) return false;
+  if (c.mentalMax !== undefined && p.mental > c.mentalMax) return false;
+  if (c.mentalMin !== undefined && p.mental < c.mentalMin) return false;
+  if (c.hpMax !== undefined && p.health > c.hpMax) return false;
+  if (c.hpMin !== undefined && p.health < c.hpMin) return false;
+  for (const [k, v] of Object.entries(c.res ?? {})) if (s.res[k as ResId] < (v ?? 0)) return false;
+  for (const [k, v] of Object.entries(c.resMax ?? {})) if (s.res[k as ResId] > (v ?? 0)) return false;
+  for (const f of arr(c.flag)) if (flagValue(s, f) <= 0) return false;
+  for (const f of arr(c.noFlag)) if (flagValue(s, f) > 0) return false;
+  for (const [k, v] of Object.entries(c.flagMin ?? {})) if (flagValue(s, k) < v) return false;
+  if (c.timer && (s.flags[c.timer] ?? -1) < s.day) return false;
+  if (c.noTimer && (s.flags[c.noTimer] ?? -1) >= s.day) return false;
+  if (c.rule && !s.rules.includes(c.rule)) return false;
+  if (c.noRule && s.rules.includes(c.noRule)) return false;
+  if (c.rulesMin !== undefined && s.rules.length < c.rulesMin) return false;
+  if (c.rulesMax !== undefined && s.rules.length > c.rulesMax) return false;
+  if (c.trait && !companions(s).some((m) => m.trait === c.trait)) return false;
+  if (c.actorTrait && ctx.actor?.trait !== c.actorTrait) return false;
+  if (c.drifted !== undefined && s.drifted !== c.drifted) return false;
+  if (c.stage !== undefined && baseStage(s) < c.stage) return false;
+  if (c.path && s.path !== c.path) return false;
+  if (c.job && s.job !== c.job) return false;
+  if (c.any && !c.any.some((sub) => evalCond(ctx, sub))) return false;
+  if (c.not && evalCond(ctx, c.not)) return false;
+  // 무작위 관문은 맨 마지막에 (다른 조건이 맞을 때만 난수를 소비)
+  if (c.chance !== undefined && !ctx.rng.chance(c.chance)) return false;
+  return true;
+}
+
+// ─────────────── 수치 변화 ───────────────
+
+export function addDelta(ctx: Ctx, key: string, n: number): void {
+  if (!n) return;
+  ctx.deltas[key] = (ctx.deltas[key] ?? 0) + n;
+  ctx.s.page.deltas[key] = (ctx.s.page.deltas[key] ?? 0) + n;
+}
+
+function scaled(ctx: Ctx, n: number): number {
+  if (n > 0 && ctx.scalePos) return Math.ceil(n * ctx.scalePos);
+  if (n < 0 && ctx.scaleNeg) return Math.floor(n * ctx.scaleNeg);
+  return n;
+}
+
+export function changeRes(ctx: Ctx, key: ResId, n: number): void {
+  const before = ctx.s.res[key];
+  ctx.s.res[key] = Math.max(0, before + n);
+  addDelta(ctx, key, ctx.s.res[key] - before);
+}
+
+export function changeGauge(
+  ctx: Ctx,
+  person: Person,
+  gauge: 'health' | 'mental' | 'hunger' | 'thirst',
+  n: number,
+): void {
+  const before = person[gauge];
+  person[gauge] = clamp(before + n);
+  if (person.isPlayer) addDelta(ctx, gauge, person[gauge] - before);
+}
+
+export function addStatus(ctx: Ctx, person: Person, id: StatusId): void {
+  const existing = person.statuses.find((st) => st.id === id);
+  if (existing) existing.days = 0;
+  else {
+    person.statuses.push({ id, days: 0 });
+    if (person.isPlayer) ctx.notes.push(`${STATUS_INFO[id].emoji} ${STATUS_INFO[id].name} 상태가 되었다.`);
+  }
+  if (id === 'heatstroke' && person.isPlayer) ctx.s.skipNext = Math.max(ctx.s.skipNext, 2);
+  if (id === 'injury' && person.isPlayer) ctx.s.flags.injuryDays = 0;
+}
+
+export function cureStatus(ctx: Ctx, person: Person, id: StatusId): void {
+  const before = person.statuses.length;
+  person.statuses = person.statuses.filter((st) => st.id !== id);
+  if (person.isPlayer && before !== person.statuses.length) {
+    ctx.notes.push(`${STATUS_INFO[id].name}이(가) 나았다.`);
+    if (id === 'injury') ctx.s.flags.injuryDays = 0;
+  }
+}
+
+// ─────────────── 물건 ───────────────
+
+export function itemName(id: string): string {
+  const def = content.itemMap[id];
+  return def ? `${def.emoji} ${def.name}` : id;
+}
+
+function josa(word: string, withBatchim: string, without: string): string {
+  const last = word.charCodeAt(word.length - 1);
+  if (last < 0xac00 || last > 0xd7a3) return withBatchim;
+  return (last - 0xac00) % 28 === 0 ? without : withBatchim;
+}
+
+export function eul(word: string): string {
+  return word + josa(word, '을', '를');
+}
+
+export function addItem(ctx: Ctx, id: string, fromBag = false): void {
+  const def = content.itemMap[id];
+  if (!def) return;
+  const s = ctx.s;
+  const existing = s.items.find((it) => it.id === id);
+  if (existing && existing.charges !== undefined && def.charges) {
+    existing.charges += ctx.rng.int(def.charges[0], def.charges[1]);
+    return;
+  }
+  if (existing) return; // 같은 물건 중복 소유는 하지 않는다
+  const item = { uid: s.nextUid++, id, fromBag, charges: undefined as number | undefined, secret: undefined as number | undefined };
+  if (def.charges) item.charges = ctx.rng.int(def.charges[0], def.charges[1]);
+  if (id === 'handbag') item.secret = ctx.rng.chance(0.5) ? 1 : 0;
+  s.items.push(item);
+}
+
+function randomItemId(ctx: Ctx, mode: 'random' | 'wreck'): string | undefined {
+  const owned = new Set(ctx.s.items.map((i) => i.id));
+  const pool = content.items.filter((i) => i.tag !== 'pet' && !owned.has(i.id) && !['seeds'].includes(i.id));
+  return ctx.rng.weighted(pool, (i) => {
+    if (mode === 'wreck' && ['tool', 'signal', 'medical', 'shelter'].includes(i.tag)) return 3;
+    if (i.tag === 'food' || i.tag === 'water') return 0.6; // 식량·물 물건은 자원으로 바뀌므로 덜 나오게
+    return 1;
+  })?.id;
+}
+
+export function gainItem(ctx: Ctx, what: string): void {
+  const s = ctx.s;
+  let id: string | undefined = what;
+  if (what === 'lost') {
+    if (s.lostItems.length === 0) id = randomItemId(ctx, 'random');
+    else {
+      id = ctx.rng.pick(s.lostItems);
+      s.lostItems = s.lostItems.filter((x) => x !== id);
+    }
+  } else if (what === 'random' || what === 'wreck') {
+    id = randomItemId(ctx, what);
+  }
+  if (!id) {
+    changeRes(ctx, 'materials', 3);
+    ctx.notes.push('쓸 만한 물건 대신 자재를 챙겼다.');
+    return;
+  }
+  // 식량·물 물건은 바로 자원으로
+  const converted = convertConsumable(ctx, id);
+  if (!converted) addItem(ctx, id);
+  ctx.notes.push(`${eul(itemName(id))} 얻었다.`);
+}
+
+/** 식량·물 물건은 상륙/획득 시 자원으로 바뀐다. 바뀌었으면 true */
+export function convertConsumable(ctx: Ctx, id: string): boolean {
+  const s = ctx.s;
+  switch (id) {
+    case 'ramen':
+      changeRes(ctx, 'ramen', 7);
+      return true;
+    case 'canned':
+      changeRes(ctx, 'food', 5);
+      s.flags.cans = 1;
+      if (ctx.rng.chance(0.1)) s.chains.push({ id: 'H1', day: s.day + 1 });
+      return true;
+    case 'rice':
+      changeRes(ctx, 'rice', 12);
+      return true;
+    case 'chocolate': {
+      const melted = ctx.rng.chance(0.3);
+      changeRes(ctx, 'food', melted ? 1 : 2);
+      changeGauge(ctx, player(s), 'mental', 12);
+      if (melted) ctx.notes.push('초콜릿이 녹아서 반쯤 흘러내렸다.');
+      return true;
+    }
+    case 'bottled_water':
+      changeRes(ctx, 'water', 6);
+      s.flags.bottles = (s.flags.bottles ?? 0) + 6;
+      return true;
+    default:
+      return false;
+  }
+}
+
+export function loseItem(ctx: Ctx, what: string): void {
+  const s = ctx.s;
+  let target = what === 'random' ? undefined : s.items.find((it) => it.id === what);
+  if (what === 'random') {
+    if (s.items.length === 0) {
+      // 잃을 물건이 없으면 자원을 잃는다
+      const k = ctx.rng.pick<ResId>(['food', 'water', 'materials', 'wood']);
+      changeRes(ctx, k, -2);
+      return;
+    }
+    target = ctx.rng.pick(s.items);
+  }
+  if (!target) return;
+  s.items = s.items.filter((it) => it.uid !== target!.uid);
+  ctx.notes.push(`${eul(itemName(target.id))} 잃었다.`);
+}
+
+export function useItemCharge(ctx: Ctx, id: string, n = 1): void {
+  const it = getItem(ctx.s, id);
+  if (!it || it.charges === undefined) return;
+  it.charges = Math.max(0, it.charges - n);
+  if (it.charges === 0) {
+    if (id === 'lighter') ctx.s.chains.push({ id: 'I4', day: ctx.s.day });
+    else ctx.notes.push(`${itemName(id)}: 다 썼다.`);
+  }
+}
+
+// ─────────────── 동료 ───────────────
+
+const NAMES = ['민수', '지영', '박 씨', '김 과장', '레오', '순자 할머니', '태호', '유진', '마이크', '하루', '도윤', '서연', '봉구', '미란'];
+const EMOJIS = ['🧑', '👩', '🧔', '👵', '👨‍🦱', '👱', '🧑‍🦰', '👨‍🦳'];
+
+export function makeCompanion(ctx: Ctx, template: string): Person {
+  const s = ctx.s;
+  const used = new Set(s.people.map((p) => p.name));
+  const free = NAMES.filter((n) => !used.has(n));
+  let name = free.length ? ctx.rng.pick(free) : `생존자${s.people.length}`;
+  let emoji = ctx.rng.pick(EMOJIS);
+  if (template === 'cook') {
+    name = `요리사 ${name}`;
+    emoji = '🧑‍🍳';
+  } else if (template === 'crew') {
+    name = `승무원 ${name}`;
+    emoji = '👮';
+  } else if (template === 'expert') {
+    name = `전문가 ${name}`;
+    emoji = '🤓';
+  } else if (template === 'hermit') {
+    name = '먼저 온 노인';
+    emoji = '🧙';
+  }
+  const trait = template === 'hermit'
+    ? 'diligent'
+    : ctx.rng.weighted(['diligent', 'lazy', 'thief', 'liar'] as const, (t) => ({ diligent: 35, lazy: 25, thief: 20, liar: 20 })[t])!;
+  return {
+    id: `c${s.nextUid++}`,
+    name,
+    emoji,
+    hunger: 45,
+    thirst: 45,
+    health: template === 'crew' ? 45 : 70,
+    mental: 55,
+    statuses: [],
+    trait,
+    traitRevealed: false,
+    trust: 50,
+    template: template as Person['template'],
+    joinedDay: s.day,
+    zeroMentalDays: 0,
+  };
+}
+
+function removeCompanion(ctx: Ctx, who: Person | undefined, reason: string): void {
+  if (!who || who.isPlayer) return;
+  ctx.s.people = ctx.s.people.filter((p) => p.id !== who.id);
+  ctx.notes.push(fixJosa(reason.replace('{name}', who.name)));
+}
+
+// ─────────────── 효과 적용 ───────────────
+
+export function fmt(ctx: Ctx, text: string): string {
+  return fixJosa(
+    text.replace(/\{actor\}/g, ctx.actor?.name ?? '누군가').replace(/\{pet\}/g, ctx.s.pet?.name ?? '녀석'),
+  );
+}
+
+function scheduleChain(ctx: Ctx, id: string, delayRaw: unknown): void {
+  const s = ctx.s;
+  let delay = 1;
+  if (Array.isArray(delayRaw)) delay = ctx.rng.int(Number(delayRaw[0]), Number(delayRaw[1]));
+  else if (typeof delayRaw === 'number') delay = delayRaw;
+  if (delay <= 0) {
+    const def = content.eventMap[id];
+    if (ctx.queue === 'morning' && def?.time === 'morning') s.morningQueue.unshift(id);
+    else s.eveningQueue.unshift(id);
+    if (ctx.actor) s.queueActors[id] = ctx.actor.id;
+    return;
+  }
+  s.chains.push({ id, day: s.day + delay, actorId: ctx.actor?.id });
+}
+
+export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
+  if (!fx) return;
+  const s = ctx.s;
+  const p = player(s);
+  for (const e of fx) {
+    if ('if' in e) {
+      if (evalCond(ctx, e.if as Cond)) applyEffects(ctx, e.fx as Effect[]);
+      else applyEffects(ctx, e.else as Effect[]);
+      continue;
+    }
+    if ('res' in e) {
+      for (const [k, v] of Object.entries(e.res as Record<string, number>)) {
+        if (RES_IDS.includes(k as ResId)) changeRes(ctx, k as ResId, scaled(ctx, v));
+      }
+    } else if ('hp' in e) changeGauge(ctx, p, 'health', scaled(ctx, e.hp as number));
+    else if ('mental' in e) changeGauge(ctx, p, 'mental', scaled(ctx, e.mental as number));
+    else if ('hunger' in e) changeGauge(ctx, p, 'hunger', scaled(ctx, e.hunger as number));
+    else if ('thirst' in e) changeGauge(ctx, p, 'thirst', scaled(ctx, e.thirst as number));
+    else if ('allHp' in e) for (const m of s.people) changeGauge(ctx, m, 'health', scaled(ctx, e.allHp as number));
+    else if ('allMental' in e) for (const m of s.people) changeGauge(ctx, m, 'mental', scaled(ctx, e.allMental as number));
+    else if ('compMental' in e) for (const m of companions(s)) changeGauge(ctx, m, 'mental', e.compMental as number);
+    else if ('trust' in e) {
+      for (const m of companions(s)) m.trust = clamp(m.trust + (e.trust as number));
+      if (companions(s).length) addDelta(ctx, 'trust', e.trust as number);
+    } else if ('status' in e) addStatus(ctx, p, e.status as StatusId);
+    else if ('cure' in e) cureStatus(ctx, p, e.cure as StatusId);
+    else if ('gain' in e) gainItem(ctx, e.gain as string);
+    else if ('lose' in e) loseItem(ctx, e.lose as string);
+    else if ('use' in e) useItemCharge(ctx, e.use as string);
+    else if ('chain' in e) scheduleChain(ctx, e.chain as string, e.delay);
+    else if ('flag' in e) s.flags[e.flag as string] = (e.value as number | undefined) ?? 1;
+    else if ('inc' in e) s.flags[e.inc as string] = (s.flags[e.inc as string] ?? 0) + ((e.by as number | undefined) ?? 1);
+    else if ('unflag' in e) delete s.flags[e.unflag as string];
+    else if ('timer' in e) {
+      const until = s.day + ((e.days as number | undefined) ?? 1) - 1;
+      s.flags[e.timer as string] = Math.max(s.flags[e.timer as string] ?? -1, until);
+    } else if ('join' in e) {
+      const n = (e.count as number | undefined) ?? 1;
+      for (let i = 0; i < n; i++) {
+        const c = makeCompanion(ctx, e.join as string);
+        s.people.push(c);
+        ctx.notes.push(`${c.emoji} ${c.name}${josa(c.name, '이', '가')} 합류했다.`);
+      }
+    } else if ('leave' in e) {
+      const comps = companions(s);
+      const who = e.leave === 'actor'
+        ? ctx.actor
+        : e.leave === 'random'
+          ? comps.length ? ctx.rng.pick(comps) : undefined
+          : comps.find((m) => m.trait === e.leave);
+      removeCompanion(ctx, who, '{name}와(과) 헤어졌다.');
+      if (who && !who.isPlayer) s.stats.companionsLost++;
+    } else if ('reveal' in e) {
+      const who = ctx.actor;
+      if (who && who.trait && !who.traitRevealed) {
+        who.traitRevealed = true;
+        ctx.notes.push(`${who.name}의 성향이 드러났다: ${TRAIT_INFO[who.trait].emoji} ${TRAIT_INFO[who.trait].name}`);
+      }
+    } else if ('rule' in e) {
+      const r = e.rule as RunState['rules'][number];
+      if (!s.rules.includes(r)) {
+        s.rules.push(r);
+        ctx.notes.push(`📜 규칙 추가: ${content.ruleMap[r].name}`);
+      }
+    } else if ('discoverZone' in e) {
+      const zs: ZoneId[] = e.discoverZone === 'all' ? ZONE_IDS : [e.discoverZone as ZoneId];
+      const newly = zs.filter((z) => !s.zones[z].found);
+      for (const z of zs) s.zones[z].found = true;
+      if (newly.length) ctx.notes.push(`🗺️ 새 구역: ${newly.map((z) => ZONE_NAMES[z]).join(', ')}`);
+    } else if ('facility' in e) {
+      const f = e.facility as RunState['facilities'][number];
+      if (!s.facilities.includes(f)) s.facilities.push(f);
+    } else if ('breakFacility' in e) {
+      const breakable = s.facilities.filter((f) => !['raft', 'signal_tower', 'town_hall', 'storehouse', 'well', 'garden'].includes(f));
+      const target = e.breakFacility === 'random'
+        ? breakable.length ? ctx.rng.pick(breakable) : undefined
+        : s.facilities.includes(e.breakFacility as never) ? (e.breakFacility as RunState['facilities'][number]) : undefined;
+      if (target) {
+        s.facilities = s.facilities.filter((f) => f !== target);
+        delete s.buildProgress[target];
+        ctx.notes.push(`💥 ${content.facilityMap[target].name}${josa(content.facilityMap[target].name, '이', '가')} 부서졌다.`);
+      }
+    } else if ('pet' in e) {
+      const pet = s.pet;
+      if (pet) {
+        if (e.pet === 'lose') pet.missing = true;
+        else if (e.pet === 'return') pet.missing = false;
+        else if (e.pet === 'die') pet.alive = false;
+        else if (e.pet === 'hurt') pet.health = clamp(pet.health - 30);
+        else if (e.pet === 'heal') pet.health = 100;
+      }
+    } else if ('curse' in e) {
+      s.cursedUntil = Math.max(s.cursedUntil, s.day + (e.curse as number));
+      ctx.notes.push(`🌑 ${e.curse}일간 불운`);
+    } else if ('blessing' in e) {
+      s.blessedUntil = Math.max(s.blessedUntil, s.day + (e.blessing as number));
+      ctx.notes.push(`🍀 ${e.blessing}일간 대실패 없음 (아마도)`);
+    } else if ('skipActions' in e) s.skipNext += e.skipActions as number;
+    else if ('actions' in e) s.actionsLeft = Math.max(0, s.actionsLeft + (e.actions as number));
+    else if ('weatherNext' in e) s.forcedWeather = e.weatherNext as Weather;
+    else if ('ending' in e) s.pendingEnding = { id: resolveEndingId(s, e.ending as string) };
+    else if ('found' in e) markFound(ctx, e.found as string);
+    else if ('moment' in e) s.moments.push({ day: s.day, text: e.moment as string, good: !!ctx.good });
+    else if ('spring' in e) {
+      s.flags.spring = e.spring === 'safe' ? 1 : 2;
+    }
+  }
+}
+
+export function markFound(ctx: Ctx, itemId: string): void {
+  if (!ctx.s.discoveries.includes(itemId)) {
+    ctx.s.discoveries.push(itemId);
+    const def = content.itemMap[itemId];
+    if (def) ctx.notes.push(`💡 숨은 용도 발견 — ${def.name}: ${def.hidden}`);
+  }
+}
+
+export function resolveEndingId(s: RunState, id: string): string {
+  if (id !== 'rescue') return id;
+  if (hasItem(s, 'diary')) return 'memoir';
+  if (s.flags.radioRescue) return 'rescue_radio';
+  return 'rescue_ship';
+}
+
+// ─────────────── 판정 ───────────────
+
+export interface ChanceBreakdown {
+  chance: number;
+  parts: { why: string; add: number }[];
+}
+
+export function computeChance(ctx: Ctx, check: CheckDef): ChanceBreakdown {
+  const s = ctx.s;
+  const p = player(s);
+  const kind: CheckKind = check.kind ?? 'normal';
+  const parts: { why: string; add: number }[] = [];
+  let chance = check.base;
+  for (const m of check.mods ?? []) {
+    const { add, ...cond } = m;
+    // 보정 조건에는 무작위 관문을 쓰지 않는다
+    if (evalCond({ ...ctx, rng: new Rng(0) }, cond)) {
+      chance += add;
+      parts.push({ why: describeMod(cond), add });
+    }
+  }
+  if (kind === 'social' && s.rules.includes('lottery')) {
+    return { chance: 50, parts: [{ why: '제비뽑기 규칙', add: 0 }] };
+  }
+  if (kind !== 'luck') {
+    if (p.health <= 30) {
+      chance -= 15;
+      parts.push({ why: '체력 낮음', add: -15 });
+    }
+    if (kind === 'physical' && p.statuses.some((st) => st.id === 'injury')) {
+      chance -= 10;
+      parts.push({ why: '부상', add: -10 });
+    }
+    if (kind === 'physical' && s.job === 'reservist') {
+      chance += 10;
+      parts.push({ why: '군필 체력', add: 10 });
+    }
+    if (kind === 'physical' && s.weather === 'storm') {
+      chance -= 10;
+      parts.push({ why: '폭풍', add: -10 });
+    } else if (kind === 'physical' && s.weather === 'rain') {
+      chance -= 5;
+      parts.push({ why: '비', add: -5 });
+    }
+    if (kind === 'social' && s.rules.includes('vote')) {
+      chance += 10;
+      parts.push({ why: '다수결 규칙', add: 10 });
+    }
+    const advice = s.flags.adviceMod ?? 0;
+    if (advice) {
+      chance += advice;
+      parts.push({ why: '전문가의 조언', add: advice });
+    }
+  }
+  if (s.cursedUntil >= s.day) {
+    chance -= 10;
+    parts.push({ why: '불운', add: -10 });
+  }
+  return { chance: clamp(chance, BALANCE.checkMin, BALANCE.checkMax), parts };
+}
+
+function describeMod(c: Cond): string {
+  if (c.has) return arr(c.has).map((id) => content.itemMap[id]?.name ?? id).join('+');
+  if (c.hasAny) return c.hasAny.map((id) => content.itemMap[id]?.name ?? id).join('/');
+  if (c.facility) return arr(c.facility).map((f) => content.facilityMap[f]?.name ?? f).join('+');
+  if (c.weather) return c.weather.map((w) => ({ sunny: '맑음', cloudy: '흐림', rain: '비', storm: '폭풍', hot: '무더위', fog: '안개' })[w]).join('/');
+  if (c.pet) return '반려동물';
+  if (c.rule) return content.ruleMap[c.rule]?.name ?? c.rule;
+  if (c.flag) return arr(c.flag).map((f) => FLAG_NAMES[f] ?? f).join('+');
+  if (c.timer) return FLAG_NAMES[c.timer] ?? c.timer;
+  if (c.zone) return arr(c.zone).map((z) => ZONE_NAMES[z]).join('+');
+  if (c.people) return `생존자 ${c.people}명 이상`;
+  if (c.res) return Object.keys(c.res).map((k) => RES_INFO[k as ResId].name).join('·') + ' 넉넉함';
+  if (c.rulesMin) return `규칙 ${c.rulesMin}개 이상`;
+  return '상황';
+}
+
+const FLAG_NAMES: Record<string, string> = {
+  sos: '모래 위 SOS',
+  crewJoined: '승무원 동료',
+  typhoonReady: '태풍 대비',
+  shark: '상어 출몰',
+  shortcut: '지름길',
+};
+
+export function verbalChance(chance: number): string {
+  if (chance >= 80) return '거의 확실';
+  if (chance >= 60) return '해볼 만함';
+  if (chance >= 40) return '반반';
+  if (chance >= 15) return '무모함';
+  return '기적이 필요함';
+}
+
+export function rollCheck(ctx: Ctx, chance: number, label: string): CheckResult {
+  const s = ctx.s;
+  const roll = ctx.rng.int(0, 99);
+  let fumbleFrom: number = BALANCE.fumbleFrom;
+  const charm = hasItem(s, 'charm');
+  if (charm) fumbleFrom = BALANCE.charmFumbleFrom;
+  if (s.cursedUntil >= s.day) fumbleFrom = BALANCE.cursedFumbleFrom;
+  if (s.blessedUntil >= s.day) fumbleFrom = 100;
+  let result: CheckResult['result'];
+  if (roll < chance) result = roll < BALANCE.critRange ? 'crit' : 'ok';
+  else result = roll >= fumbleFrom ? 'fumble' : 'fail';
+  if (charm && result === 'fail' && roll >= BALANCE.fumbleFrom && roll < fumbleFrom) {
+    ctx.notes.push('🧿 부적 덕분인지 대실패는 면했다.');
+    markFound(ctx, 'charm');
+  }
+  s.stats.checks++;
+  if (result === 'crit') {
+    s.stats.crits++;
+    s.moments.push({ day: s.day, text: `${label} — 대성공`, good: true });
+  } else if (result === 'fumble') {
+    s.stats.fumbles++;
+    s.moments.push({ day: s.day, text: `${label} — 대실패`, good: false });
+  }
+  return { chance, roll, result };
+}
+
+/** pick/cases를 풀어 최종 결과를 적용하고 텍스트를 돌려준다 */
+export function resolveOutcome(ctx: Ctx, o: Outcome | undefined): string {
+  if (!o) return '';
+  let texts: string[] = [];
+  if (o.text) texts.push(fmt(ctx, o.text));
+  applyEffects(ctx, o.fx);
+  if (o.cases) {
+    const hit = o.cases.find((c) => !c.when || evalCond(ctx, c.when));
+    if (hit) texts.push(resolveOutcome(ctx, hit));
+  }
+  if (o.pick && o.pick.length) {
+    const chosen = ctx.rng.weighted(o.pick, (x) => x.w ?? 1);
+    if (chosen) texts.push(resolveOutcome(ctx, chosen));
+  }
+  texts = texts.filter(Boolean);
+  return texts.join(' ');
+}

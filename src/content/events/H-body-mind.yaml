@@ -1,0 +1,214 @@
+# H. 몸과 마음 (8장)
+
+- id: H1
+  cat: H
+  title: 식중독
+  text: 통조림 하나가 유난히 부풀어 있었다. 먹고 나서야 그 의미를 알았다.
+  tone: bad
+  trigger: true
+  fx: [{ status: poisoning }]
+  choices:
+    - label: 물을 많이 마시며 버틴다 (물 2)
+      need: { res: { water: 2 } }
+      cost: { water: 2 }
+      out:
+        text: 물을 들이붓고 누워 있었다. 하루면 낫겠다.
+        fx: [{ cure: poisoning }, { hp: -5 }]
+    - label: 그냥 버틴다
+      out:
+        text: 이틀간 화장실(정글)과 침실(모래)을 오갔다.
+        fx: [{ hp: -5 }]
+
+- id: H2
+  cat: H
+  title: 상처 감염
+  text: 상처 주변이 붉게 부어오르고 열이 난다. 이대로 두면 위험하다.
+  tone: bad
+  when: { status: injury, flagMin: { injuryDays: 2 } }
+  priority: true
+  repeat: 3
+  choices:
+    - label: 항생제로 치료한다
+      need: { has: antibiotics }
+      use: antibiotics
+      out:
+        text: 항생제를 삼켰다. 열이 내렸다. 문명에 감사한다.
+        fx: [{ cure: injury }, { cure: infection }]
+    - label: 구급상자로 소독한다
+      need: { has: first_aid }
+      use: first_aid
+      check: { base: 70, kind: normal, mods: [{ has: mirror, add: 20 }] }
+      ok:
+        text: 소독하고 새 붕대를 감았다. 이제 괜찮을 것이다.
+        fx: [{ cure: injury }, { if: { has: mirror }, fx: [{ found: mirror }] }]
+      fail:
+        text: 등 쪽 상처라 잘 보이지 않았다. 대충 감았다.
+        fx: [{ status: infection }]
+    - label: 소금으로 소독한다
+      need: { has: salt }
+      out:
+        text: 상처에 소금을 문질렀다. 섬 전체에 내 비명이 울렸다. 그래도 붓기는 가라앉았다.
+        fx: [{ cure: injury }, { mental: -10 }, { found: salt }]
+    - label: 청테이프로 봉합한다
+      need: { has: duct_tape }
+      use: duct_tape
+      out:
+        text: 청테이프로 상처를 꽉 붙였다. 청테이프는 모든 것을 고친다. 사람도.
+        fx: [{ cure: injury }, { mental: -6 }, { found: duct_tape }]
+    - label: 버틴다
+      out:
+        text: 버티기로 했다. 상처가 욱신거린다. 매일 더.
+        fx: [{ status: infection }]
+
+- id: H3
+  cat: H
+  title: 일사병
+  text: 머리가 핑 돈다. 해가 두 개로 보인다. 둘 다 나를 노려본다.
+  tone: bad
+  when: { weather: [hot], lacks: sunscreen, noStatus: heatstroke, chance: 0.5 }
+  choices:
+    - label: 그늘을 찾아 눕는다
+      check: { base: 60, kind: physical, mods: [{ facilityAny: [shelter, hut], add: 15 }, { res: { water: 2 }, add: 10 }] }
+      ok:
+        text: 그늘에서 물을 홀짝이며 버텼다. 해가 하나로 돌아왔다.
+        fx: [{ thirst: -5 }]
+      fail:
+        text: 그대로 쓰러졌다. 깨어 보니 저녁이었다.
+        fx: [{ status: heatstroke }]
+    - label: 바닷물을 뒤집어쓴다
+      check: { base: 45, kind: luck }
+      ok:
+        text: 바다에 뛰어들었다. 살 것 같다. 짜다.
+        fx: [{ mental: 3 }]
+      fail:
+        text: 바닷물은 미지근했다. 짜기만 했다.
+        fx: [{ status: heatstroke }]
+
+- id: H4
+  cat: H
+  title: 악몽
+  text: 꿈에서 배가 또 가라앉았다. 이번엔 가방이 한 칸이었다.
+  tone: bad
+  when: { mentalMax: 35 }
+  repeat: 4
+  choices:
+    - label: 일기를 쓴다
+      need: { has: diary }
+      out:
+        text: 꿈을 일기에 적었다. 적고 나니 그냥 꿈이 됐다.
+        fx: [{ mental: 12 }, { found: diary }]
+    - label: 반려동물을 안고 잔다
+      need: { pet: any }
+      out:
+        text: '{pet}의 숨소리를 들으며 다시 잠들었다. 따뜻했다.'
+        fx: [{ mental: 10 }]
+    - label: 동료를 깨워 이야기한다
+      need: { people: 2 }
+      out:
+        text: 동료도 같은 꿈을 꿨다고 했다. 둘이서 별을 보며 아침을 기다렸다.
+        fx: [{ mental: 8 }, { trust: 4 }]
+    - label: 뜬눈으로 지샌다
+      out:
+        text: 파도 소리를 세다 아침이 왔다. 1,204번째 파도에서 해가 떴다.
+        fx: [{ hp: -6 }, { mental: -3 }]
+
+- id: H5
+  cat: H
+  title: 배구공이 말을 건다
+  text: '"오늘 좀 피곤해 보이네." 배구공이 말했다. 분명히 말했다.'
+  tone: neutral
+  when: { mentalMax: 30, has: volleyball }
+  repeat: 5
+  choices:
+    - label: 대화한다
+      check: { base: 50, kind: luck }
+      ok:
+        text: 배구공은 좋은 청자였다. 오랜만에 속 얘기를 했다.
+        fx: [{ mental: 20 }, { flag: talkedBall }, { found: volleyball }]
+      fail:
+        text: 배구공과 처음으로 말다툼을 했다. 내가 졌다.
+        fx: [{ mental: -8 }, { flag: talkedBall }, { found: volleyball }]
+    - label: 배구공을 바다에 던진다
+      out:
+        text: 배구공을 힘껏 던졌다. 공이 파도를 타고 멀어진다.
+        fx: [{ lose: volleyball }, { chain: H5R, delay: 1 }]
+
+- id: H5R
+  cat: X
+  title: 후회
+  text: 아침에 일어나 습관처럼 배구공에게 인사하려다 멈췄다. 수평선 너머 작은 점이 보인다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 헤엄쳐 쫓아간다
+      check: { base: 30, kind: physical }
+      ok:
+        text: 붙잡았다! 배구공을 끌어안고 해변까지 헤엄쳐 왔다. 다시는 안 놓는다.
+        fx: [{ gain: volleyball }, { mental: 20 }, { hp: -8 }]
+      fail:
+        text: 점은 수평선 너머로 사라졌다. 우리는 좋은 친구였다.
+        fx: [{ hp: -10 }, { mental: -15 }]
+    - label: 보내 준다
+      out:
+        text: 잘 가라. 넌 좋은 공이었다.
+        fx: [{ mental: -12 }]
+
+- id: H6
+  cat: H
+  title: 고향 생각
+  text: 갑자기 집 냄새가 그리워졌다. 세탁 세제 냄새, 엄마 된장찌개 냄새.
+  tone: neutral
+  when: { dayMin: 15 }
+  choices:
+    - label: 스마트폰 사진을 본다
+      need: { has: smartphone }
+      use: smartphone
+      out:
+        text: 사진첩을 넘겼다. 대부분 음식 사진이었다. 더 배가 고파졌지만 기분은 나아졌다.
+        fx: [{ mental: 15 }]
+    - label: 모래에 편지를 쓴다
+      out:
+        text: '"잘 지내요. 여긴 날씨가 좋아요." 파도가 읽고 갔다.'
+        fx: [{ mental: 6 }]
+    - label: 생각을 접는다
+      out:
+        text: 지금은 살아남는 게 먼저다. 생각을 접었다. 가슴 한쪽이 접혔다.
+        fx: [{ mental: -3 }]
+
+- id: H7
+  cat: H
+  title: 발목 염좌
+  text: 바위 사이를 건너다 발목이 꺾였다. 뚝 소리가 났다. 소리가 제일 무서웠다.
+  tone: bad
+  when: { today: [explore:beach, explore:palm, explore:jungle, explore:cave, explore:peak, explore:wreck], chance: 0.25 }
+  repeat: 6
+  fx: [{ status: injury }]
+  choices:
+    - label: 칼로 나무 지팡이를 깎는다
+      need: { has: knife }
+      out:
+        text: 지팡이를 깎아 짚었다. 이틀이면 걸을 만할 것이다.
+        fx: [{ timer: sprain, days: 2 }, { found: knife }]
+    - label: 절뚝이며 버틴다
+      out:
+        text: 사흘은 탐험을 못 하겠다. 캠프에서 할 일을 찾아보자.
+        fx: [{ timer: sprain, days: 3 }]
+
+- id: H8
+  cat: H
+  title: 작은 성취
+  text: 해냈다. 섬에서 처음으로 무언가를 '만들었다'.
+  tone: good
+  trigger: true
+  choices:
+    - label: 자랑한다 (누구에게?)
+      out:
+        cases:
+          - when: { people: 2 }
+            text: 동료들에게 자랑했다. 박수를 받았다. 일지에 자랑스러운 한 줄을 남긴다.
+            fx: [{ allMental: 8 }]
+          - when: { has: volleyball }
+            text: 배구공에게 자랑했다. 배구공은 아무 말 없이 감동했다.
+            fx: [{ mental: 10 }]
+          - text: 파도에게 자랑했다. 파도는 박수 같은 소리를 냈다.
+            fx: [{ mental: 8 }]

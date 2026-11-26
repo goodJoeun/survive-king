@@ -1,0 +1,116 @@
+# 연쇄·상륙·물건 숨은 용도용 추가 카드 (MVP 80장 외)
+
+- id: L1
+  cat: L
+  title: 첫날 밤의 불빛
+  text: 첫날 밤. 수평선 너머로 작은 불빛이 깜빡인다. 배일까, 별일까.
+  tone: good
+  when: { dayMax: 1, has: flare }
+  priority: true
+  choices:
+    - label: 조명탄을 쏜다
+      use: flare
+      check: { base: 25, kind: luck }
+      ok:
+        text: 불빛이 멈칫했다. 그리고 천천히 이쪽으로 방향을 틀었다…?
+        fx: [{ chain: D2, delay: 2 }, { moment: 첫날 밤 쏜 조명탄에 불빛이 반응했다 }]
+      fail:
+        text: 조명탄은 예쁘게 터졌다. 불빛은 예쁘게 사라졌다. 별이었나 보다.
+        fx: [{ mental: -5 }]
+    - label: 아껴 둔다
+      out:
+        text: 조명탄을 끌어안고 잤다. 든든했다.
+        fx: [{ mental: 5 }]
+
+- id: X1
+  cat: X
+  title: 먼저 온 사람
+  text: 동굴 너머에서 연기가 오른다. 가 보니 수염이 무릎까지 오는 노인이 생선을 굽고 있다. "9년 만의 손님이군."
+  tone: good
+  trigger: true
+  choices:
+    - label: 함께 살자고 한다
+      out:
+        text: 노인이 합류했다. 섬의 모든 길을 안다. 9년 치 잔소리도 안다.
+        fx: [{ join: hermit }, { discoverZone: all }]
+    - label: 섬을 나가는 방법을 묻는다
+      out:
+        text: 노인이 동굴 안쪽에 숨겨 둔 카누를 보여 줬다. "난 늙어서 못 가. 자네가 쓰게."
+        fx: [{ flag: boat, value: 2 }, { mental: 10 }]
+    - label: 조용히 돌아온다
+      out:
+        text: 노인은 다시 생선을 뒤집었다. 9년이면 손님도 귀찮을 것이다.
+
+- id: X2
+  cat: X
+  title: 지도의 X 표시
+  text: 옛 지도의 X 표시는 해변의 갈라진 바위 옆을 가리킨다. 여기다.
+  tone: good
+  trigger: true
+  choices:
+    - label: 삽으로 판다
+      need: { has: shovel }
+      check: { base: 60, kind: luck }
+      ok:
+        text: 삽 끝에 무언가 딱딱한 것이 걸렸다…!
+        fx: [{ found: shovel }, { ending: treasure }]
+      fail:
+        text: 하루 종일 팠다. 나온 건 게 한 마리와 깊은 구덩이.
+        fx: [{ hp: -5 }, { res: { food: 1 } }, { chain: X2, delay: 3 }]
+    - label: 손으로 판다
+      check: { base: 25, kind: luck }
+      ok:
+        text: 손톱이 다 빠질 무렵, 손끝에 무언가 딱딱한 것이 걸렸다…!
+        fx: [{ ending: treasure }]
+      fail:
+        text: 모래는 파도 파도 모래였다.
+        fx: [{ hp: -6 }, { chain: X2, delay: 4 }]
+    - label: 나중에 한다
+      out:
+        text: 보물은 도망가지 않는다. 아마도.
+        fx: [{ chain: X2, delay: 5 }]
+
+- id: X3
+  cat: X
+  title: 추운 밤
+  text: 비 온 뒤라 밤바람이 매섭다. 동료가 덜덜 떨고 있다. 침낭은 하나다.
+  tone: neutral
+  when: { has: sleeping_bag, people: 2, weather: [rain, storm, cloudy] }
+  choices:
+    - label: 침낭을 양보한다
+      out:
+        text: 침낭을 내어 줬다. 나는 떨었지만 동료의 눈빛이 달라졌다.
+        fx: [{ trust: 15 }, { hp: -5 }, { found: sleeping_bag }]
+    - label: 침낭은 내 것이다
+      out:
+        text: 침낭 속은 따뜻했다. 마음은 조금 추웠다.
+        fx: [{ trust: -5 }]
+
+- id: X5
+  cat: X
+  title: 땔감이 떨어졌다
+  text: 모닥불이 꺼져 간다. 땔감은 없다. 무거운 책 한 권이 눈에 들어온다.
+  tone: bad
+  when: { facility: campfire, resMax: { wood: 0 }, has: encyclopedia }
+  choices:
+    - label: 백과사전을 찢어 태운다
+      out:
+        text: '"불 피우는 법" 챕터부터 태웠다. 아이러니했다. 따뜻했다.'
+        fx: [{ res: { wood: 3 } }, { mental: -6 }, { found: encyclopedia }]
+    - label: 불을 꺼뜨린다
+      out:
+        text: 어둠 속에서 밤을 보냈다. 무서웠지만 지식은 지켰다.
+        fx: [{ mental: -5 }]
+
+- id: X6
+  cat: X
+  title: 개가 사냥감을 물어왔다
+  text: '{pet}가 덤불에서 뭔가를 질질 끌고 나온다. 자기 몸만 한 새다.'
+  tone: good
+  when: { pet: dog, dayMin: 3, chance: 0.3 }
+  repeat: 5
+  choices:
+    - label: 칭찬하고 요리한다
+      out:
+        text: 오늘의 사냥왕은 {pet}다. 제일 좋은 부위는 녀석 몫이다.
+        fx: [{ res: { food: 3 } }, { mental: 5 }]

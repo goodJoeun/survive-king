@@ -1,0 +1,182 @@
+# C. 바다·표류물 (8장)
+
+- id: C1
+  cat: C
+  title: 떠밀려 온 짐
+  text: 파도에 낯익은 가방이 실려 온다. 조금만 더, 조금만 더…
+  tone: good
+  when: { dayMin: 2, any: [{ flag: hasLost }, { chance: 0.4 }] }
+  weight: 2
+  choices:
+    - label: 파도 속으로 뛰어들어 줍는다
+      check: { base: 70, kind: physical, mods: [{ weather: [storm, rain], add: -20 }] }
+      ok:
+        cases:
+          - when: { flag: hasLost }
+            text: 잡았다! 표류할 때 잃어버린 바로 그 물건이다.
+            fx: [{ gain: lost }, { moment: 잃어버린 물건이 파도에 실려 돌아왔다 }]
+          - text: 잡았다! 누군가의 짐이었다. 이제 내 짐이다.
+            fx: [{ gain: random }]
+      fail:
+        text: 파도에 휩쓸렸다. 짐도 휩쓸렸다. 우리는 반대 방향으로 갔다.
+        fx: [{ hp: -8 }]
+    - label: 파도가 잔잔해질 때까지 기다린다
+      out:
+        pick:
+          - w: 1
+            text: 기다렸더니 짐이 발밑까지 왔다. 인내는 쓰고 열매는 짰다.
+            fx: [{ gain: random }]
+          - w: 1
+            text: 기다리는 동안 짐은 먼 바다로 떠났다. 손을 흔들어 배웅했다.
+            fx: [{ mental: -3 }]
+
+- id: C2
+  cat: C
+  title: 병 속의 편지
+  text: 해변에 코르크 마개를 한 유리병이 굴러다닌다. 안에 종이가 들어 있다.
+  tone: neutral
+  when: { today: [explore:beach, gather:beach, fish] }
+  choices:
+    - label: 열어본다
+      out:
+        pick:
+          - w: 1
+            text: 보물 지도다! 해변 바위 옆에 X 표시가 있다.
+            fx: [{ flag: oldMap }, { chain: X2, delay: 1 }]
+          - w: 1
+            text: '"섬 반대편에 우리가 있습니다. 도와주세요." 다른 조난자다.'
+            fx: [{ chain: F8, delay: 2 }]
+          - w: 1
+            text: 피자집 광고 전단이다. 배달 가능 지역이 아니었다.
+            fx: [{ mental: -5 }]
+    - label: 다시 바다로 던진다
+      out:
+        text: 누군가에게 더 필요한 편지일 것이다. 착한 일을 했다.
+        fx: [{ mental: 3 }]
+
+- id: C3
+  cat: C
+  title: 고래 사체
+  text: 해변에 거대한 고래가 떠밀려 왔다. 슬프고, 냄새나고, 맛있어 보인다. 셋 다 사실이다.
+  tone: neutral
+  when: { today: [explore:beach, gather:beach, fish], dayMin: 4 }
+  choices:
+    - label: 고기를 챙긴다
+      out:
+        cases:
+          - when: { any: [{ has: salt }, { facility: smoker }] }
+            text: 고기를 잔뜩 챙겨 소금에 절이고 훈제했다. 한동안 배고플 일은 없다.
+            fx: [{ res: { food: 8 } }, { timer: shark, days: 3 }, { if: { has: salt }, fx: [{ found: salt }] }]
+          - text: 고기를 잔뜩 챙겼다. 보존할 방법이 없어 절반은 다음 날 썩었다.
+            fx: [{ res: { food: 4 } }, { timer: shark, days: 3 }, { if: { chance: 0.3 }, fx: [{ status: poisoning }] }]
+    - label: 그냥 둔다
+      out:
+        text: 경건하게 묵념했다. 냄새는 일주일 갔다.
+        fx: [{ mental: -2 }]
+
+- id: C4
+  cat: C
+  title: 상어 지느러미
+  text: 해안선을 따라 지느러미 하나가 천천히 돈다. 나를 기다리는 것 같다. 기분 탓이길.
+  tone: bad
+  when: { today: [fish, explore:wreck, gather:wreck], chance: 0.3 }
+  repeat: 6
+  choices:
+    - label: 조명탄으로 쫓는다
+      need: { has: flare }
+      use: flare
+      out:
+        text: 조명탄이 물에 떨어지자 지느러미가 사라졌다. 하루면 돌아올 것이다.
+        fx: [{ timer: shark, days: 1 }, { found: flare }]
+    - label: 바다를 피한다
+      out:
+        text: 사흘간 바다와 거리를 두기로 했다. 바다도 아쉬워하지 않는 눈치다.
+        fx: [{ timer: shark, days: 3 }]
+
+- id: C5
+  cat: C
+  title: 떠다니는 구명보트
+  text: 먼바다에서 주황색 구명보트가 떠내려온다. 우리 배의 것이다! 옆구리에 구멍이 났다.
+  tone: good
+  when: { dayMin: 15, today: [explore:beach, gather:beach, fish], noFlag: boat }
+  choices:
+    - label: 끌어와서 청테이프로 수리한다
+      need: { has: duct_tape, res: { materials: 3 } }
+      cost: { materials: 3 }
+      use: duct_tape
+      check: { base: 65, kind: physical }
+      ok:
+        text: 구멍을 청테이프로 일곱 겹 막았다. 뗏목보다 훨씬 그럴듯하다. 이제 떠날 수 있다.
+        fx: [{ flag: boat, value: 2 }, { mental: 10 }]
+      fail:
+        text: 끌어오다 놓쳤다. 보트는 바다를 택했다.
+        fx: [{ hp: -6 }]
+    - label: 구멍 난 채 끌어온다
+      check: { base: 65, kind: physical }
+      ok:
+        text: 끌어왔다. 물이 새지만 뜨기는 뜬다. 언젠가 타고 떠날 수 있을지도.
+        fx: [{ flag: boat, value: 1 }]
+      fail:
+        text: 끌어오다 놓쳤다. 보트는 바다를 택했다.
+        fx: [{ hp: -6 }]
+    - label: 보낸다
+      out:
+        text: 구명보트는 수평선 너머로 사라졌다. 저 보트가 나보다 먼저 구조될 것 같다.
+        fx: [{ mental: -3 }]
+
+- id: C6
+  cat: C
+  title: 기름 유출
+  text: 바다 위에 무지개빛 막이 번진다. 물고기들이 떠난다. 나도 떠나고 싶다.
+  tone: bad
+  when: { dayMin: 3, chance: 0.5 }
+  choices:
+    - label: 냄비로 기름을 걷어 모은다
+      need: { has: pot }
+      out:
+        text: 걷어 낸 기름으로 불이 잘 붙는다. 환경에는 미안하다.
+        fx: [{ res: { wood: 3 } }, { timer: oil, days: 3 }]
+    - label: 한숨을 쉰다
+      out:
+        text: 사흘은 낚시를 못 하겠다. 한숨이 바다보다 깊었다.
+        fx: [{ mental: -3 }, { timer: oil, days: 3 }]
+
+- id: C7
+  cat: C
+  title: 쓰레기 더미 섬
+  text: 파도가 해변 한쪽에 쓰레기를 산처럼 쌓아 놓았다. 인류의 흔적이다. 반갑다.
+  tone: good
+  when: { today: [explore:beach, gather:beach] }
+  choices:
+    - label: 뒤진다
+      out:
+        pick:
+          - w: 1
+            text: 판자와 밧줄 사이에서 쓸 만한 물건을 하나 찾았다!
+            fx: [{ res: { materials: 5 } }, { gain: random }]
+          - w: 3
+            text: 자재는 많았다. 쓸모없는 물건도 많았다. 짝 잃은 슬리퍼만 일곱 짝.
+            fx: [{ res: { materials: 5 } }]
+    - label: 그냥 둔다
+      out:
+        text: 쓰레기는 쓰레기다. 섬에서도 분리수거는 한다.
+
+- id: C8
+  cat: C
+  title: 해파리 떼
+  text: 바다가 투명한 우산으로 뒤덮였다. 예쁘다. 만지면 안 될 만큼 예쁘다.
+  tone: bad
+  when: { weather: [hot, sunny], today: [fish, gather:beach, explore:beach] }
+  choices:
+    - label: 무시하고 들어간다
+      check: { base: 30, kind: luck }
+      ok:
+        text: 해파리 사이를 요리조리 피해 조개를 캤다. 오늘의 나는 무적이다.
+        fx: [{ res: { food: 2 } }]
+      fail:
+        text: 쏘였다. 바다가 나를 공식적으로 거절했다.
+        fx: [{ hp: -10 }, { timer: jelly, days: 3 }]
+    - label: 피한다
+      out:
+        text: 사흘간 바다에 들어가지 않기로 했다. 해파리들의 바다다.
+        fx: [{ timer: jelly, days: 3 }]

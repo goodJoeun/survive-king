@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { content, MVP_EVENT_COUNTS, validateContent } from '../src/content';
+
+describe('콘텐츠 데이터', () => {
+  it('YAML 참조 오류가 없다 (물건·사건·엔딩·시설 id)', () => {
+    const errors = validateContent();
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  it('물건은 기획안대로 40종 + 반려동물 2종', () => {
+    const pets = content.items.filter((i) => i.tag === 'pet');
+    expect(content.items.length - pets.length).toBe(40);
+    expect(pets.map((p) => p.id).sort()).toEqual(['cat', 'dog']);
+    const byTag: Record<string, number> = {};
+    for (const it of content.items) byTag[it.tag] = (byTag[it.tag] ?? 0) + 1;
+    expect(byTag).toMatchObject({
+      food: 6, water: 3, fire: 3, tool: 8, shelter: 3, signal: 4, medical: 3, mental: 5, knowledge: 2, misc: 3,
+    });
+  });
+
+  it('사건 카드는 기획안 9개 분류 80장을 모두 포함한다', () => {
+    const counts: Record<string, number> = {};
+    for (const ev of content.events) counts[ev.cat] = (counts[ev.cat] ?? 0) + 1;
+    for (const [cat, n] of Object.entries(MVP_EVENT_COUNTS)) {
+      expect(counts[cat], `분류 ${cat}`).toBe(n);
+    }
+    const mvp = Object.values(MVP_EVENT_COUNTS).reduce((a, b) => a + b, 0);
+    expect(mvp).toBe(80);
+  });
+
+  it('사건마다 선택지가 1~6개 (숨은 선택지 포함)', () => {
+    for (const ev of content.events) {
+      expect(ev.choices.length, ev.id).toBeGreaterThanOrEqual(1);
+      expect(ev.choices.length, ev.id).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('엔딩은 10개 이상, 다섯 갈래를 모두 포함', () => {
+    expect(content.endings.length).toBeGreaterThanOrEqual(10);
+    const branches = new Set(content.endings.map((e) => e.branch));
+    for (const b of ['rescue', 'escape', 'settle', 'special', 'fail']) expect(branches.has(b as never)).toBe(true);
+  });
+
+  it('직업 3명, 시나리오 4개(크루즈만 열림)', () => {
+    expect(content.jobs.map((j) => j.id)).toEqual(['office', 'chef', 'reservist']);
+    expect(content.scenarios.filter((s) => !s.locked).map((s) => s.id)).toEqual(['cruise']);
+  });
+});

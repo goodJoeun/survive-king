@@ -1,0 +1,275 @@
+# E. 동물·반려동물 (8장)
+
+- id: E1
+  cat: E
+  title: 원숭이 도둑
+  text: 원숭이 한 마리가 캠프에서 뭔가를 낚아채 야자나무 위로 올라갔다. 나를 내려다보며 이를 드러낸다.
+  tone: bad
+  when: { zone: palm, dayMin: 3 }
+  repeat: 3
+  weight: 2
+  choices:
+    - label: 쫓아간다
+      check:
+        base: 50
+        kind: physical
+        mods:
+          - { pet: dog, add: 15 }
+          - { rule: watch, add: 10 }
+      ok:
+        text: 되찾았다. 원숭이가 나무 위에서 야유했다.
+        fx: [{ mental: 3 }]
+      fail:
+        text: 나무 아래에서 한 시간을 기다렸다. 원숭이는 내려오지 않았다.
+        fx: [{ lose: random }, { hp: -5 }]
+    - label: 바나나로 협상한다 (식량 1)
+      need: { res: { food: 1 } }
+      cost: { food: 1 }
+      out:
+        cases:
+          - when: { flagMin: { monkeyDeal: 2 } }
+            text: 원숭이가 물건을 내려놓고 고개를 숙였다. 뒤에서 원숭이들이 수군거린다. 뭔가 일이 커지고 있다.
+            fx: [{ inc: monkeyDeal }, { chain: E1K, delay: 1 }]
+          - text: 원숭이가 물건을 내려놓았다. 협상 성공. 이 섬에 외교가 생겼다.
+            fx: [{ inc: monkeyDeal }, { mental: 3 }]
+    - label: 빈 캔 경보를 단다
+      need: { flag: cans }
+      out:
+        text: 빈 캔을 줄줄이 엮어 캠프에 둘렀다. 원숭이가 소리에 놀라 물건을 떨어뜨렸다.
+        fx: [{ found: canned }, { mental: 4 }]
+    - label: 호루라기를 분다
+      need: { has: whistle }
+      check: { base: 50, kind: luck }
+      ok:
+        text: 삐익! 원숭이가 놀라 물건을 떨어뜨렸다.
+        fx: [{ mental: 3 }]
+      fail:
+        text: 삐익! 원숭이 친구들이 몰려왔다. 하나가 아니라 넷을 잃었다. 아니, 둘.
+        fx: [{ lose: random }, { lose: random }, { moment: 호루라기가 원숭이 떼를 불렀다 }]
+    - label: 포기한다
+      out:
+        text: 원숭이도 먹고 살아야지. 내 물건으로.
+        fx: [{ lose: random }]
+
+- id: E1K
+  cat: X
+  title: 원숭이들의 행렬
+  text: 아침에 눈을 뜨니 원숭이 수십 마리가 줄지어 앉아 있다. 맨 앞의 녀석이 코코넛 껍질 왕관을 내민다.
+  tone: neutral
+  trigger: true
+  choices:
+    - label: 왕관을 쓴다
+      out:
+        text: 왕관을 썼다. 원숭이들이 일제히 소리를 질렀다. 환호인 것 같다.
+        fx: [{ ending: monkey_king }]
+    - label: 정중히 사양한다
+      out:
+        text: 사양했다. 원숭이들은 실망한 얼굴로 흩어졌다. 그 뒤로 바나나가 하나씩 놓여 있다.
+        fx: [{ mental: 8 }, { res: { food: 3 } }]
+
+- id: E2
+  cat: E
+  title: 멧돼지 습격
+  text: 밤중에 덤불이 부서지는 소리. 멧돼지가 캠프를 들이받는다. 크다. 생각보다 훨씬.
+  tone: bad
+  when: { zone: jungle, dayMin: 4 }
+  repeat: 6
+  choices:
+    - label: 불·조명탄으로 쫓는다
+      need: { any: [{ facility: campfire }, { has: flare }, { has: lighter }] }
+      check: { base: 75, kind: physical }
+      ok:
+        text: 불을 휘두르자 멧돼지가 꽁무니를 뺐다. 불은 인류의 오랜 친구다.
+        fx: [{ mental: 3 }]
+      fail:
+        text: 멧돼지는 불을 무서워하지 않는 타입이었다.
+        fx: [{ hp: -10 }, { res: { food: -2 } }]
+    - label: 도끼로 맞선다
+      need: { has: axe }
+      check:
+        base: 45
+        kind: physical
+        mods: [{ pet: dog, add: 15 }]
+      crit:
+        text: 멧돼지를 쓰러뜨렸다! 고기가 산더미다. 오늘 밤은 잔치다.
+        fx: [{ res: { food: 10 } }, { mental: 10 }, { found: axe }]
+      ok:
+        text: 도끼를 휘두르자 멧돼지가 도망쳤다. 꼬리 한 토막을 남기고.
+        fx: [{ res: { food: 3 } }, { found: axe }]
+      fail:
+        text: 멧돼지가 도끼보다 빨랐다.
+        fx: [{ status: injury }, { hp: -15 }]
+    - label: 나무 위로 도망친다
+      out:
+        pick:
+          - w: 1
+            text: 나무 위에서 멧돼지가 짐을 뒤지는 걸 지켜봤다. 짐 하나를 물고 갔다.
+            fx: [{ lose: random }]
+          - w: 1
+            text: 멧돼지는 한참 킁킁거리다 돌아갔다. 나무에서 내려오는 데 한 시간 걸렸다.
+            fx: [{ mental: -3 }]
+
+- id: E3
+  cat: E
+  title: 바다거북 산란
+  text: 달빛 아래 바다거북이 모래를 파고 알을 낳는다. 눈물을 흘리고 있다. 원래 그렇다고 한다.
+  tone: neutral
+  when: { today: [explore:beach, gather:beach, fish] }
+  choices:
+    - label: 알을 먹는다
+      out:
+        text: 알을 챙겼다. 거북이 눈물을 흘렸다. 원래 그렇다고 했다. 그렇다고 했다.
+        fx: [{ res: { food: 3 } }, { mental: -3 }]
+    - label: 지켜준다
+      out:
+        text: 밤새 둥지 옆에서 갈매기를 쫓았다. 뿌듯하다.
+        fx: [{ mental: 8 }, { chain: E3B, delay: 4 }]
+
+- id: E3B
+  cat: X
+  title: 거북의 보답
+  text: 아침 해변에 새끼 거북들이 줄지어 바다로 간다. 그 뒤로 파도가 뭔가를 밀어 올렸다.
+  tone: good
+  trigger: true
+  choices:
+    - label: 받는다
+      out:
+        text: 거북의 보답인지 우연인지는 모르겠다. 고맙다고 해두자.
+        fx: [{ gain: random }, { mental: 5 }]
+
+- id: E4
+  cat: E
+  title: 게 떼
+  text: 해변에 게가 새까맣게 몰려나왔다. 옆으로 걷는 식량들이다.
+  tone: good
+  when: { today: [explore:beach, gather:beach, fish] }
+  repeat: 5
+  choices:
+    - label: 줍는다
+      check: { base: 90, kind: physical }
+      ok:
+        text: 게를 한 아름 주웠다. 오늘 저녁은 게 요리다.
+        fx: [{ res: { food: 2 } }]
+      fail:
+        text: 집게에 물렸다. 게는 사과하지 않았다.
+        fx: [{ hp: -5 }, { res: { food: 1 } }]
+    - label: 냄비로 한꺼번에 삶는다
+      need: { has: pot, facility: campfire }
+      out:
+        text: 냄비 가득 게를 삶았다. 섬에서 맡아 본 가장 좋은 냄새다.
+        fx: [{ res: { food: 5 } }, { mental: 5 }]
+
+- id: E5
+  cat: E
+  title: 강아지 실종
+  text: '{pet}가 아침부터 보이지 않는다. 밥그릇 대신 쓰던 코코넛 껍질이 비어 있다.'
+  tone: bad
+  when: { pet: dog, dayMin: 4 }
+  choices:
+    - label: 찾으러 간다 (내일 행동 1회)
+      check: { base: 70, kind: physical }
+      ok:
+        text: 덤불 속에서 찾았다. 꼬리를 흔들며 뭔가를 물고 있었다.
+        fx: [{ skipActions: 1 }, { gain: random }, { mental: 8 }]
+      fail:
+        text: 해가 질 때까지 불렀지만 대답이 없었다.
+        fx: [{ skipActions: 1 }, { pet: lose }, { mental: -10 }]
+    - label: 기다린다
+      out:
+        text: 돌아올 것이다. 개는 원래 돌아온다. 그렇게 믿기로 했다.
+        fx: [{ pet: lose }, { mental: -6 }]
+
+- id: E6
+  cat: E
+  title: 고양이의 선물
+  text: '{pet}가 뭔가를 물어와 발 앞에 내려놓았다. 칭찬을 기다리는 눈빛이다.'
+  tone: neutral
+  when: { pet: cat }
+  repeat: 4
+  choices:
+    - label: 확인한다
+      out:
+        pick:
+          - w: 3
+            text: 쥐다. 고양이는 칭찬을 기다린다. 칭찬해 줬다.
+            fx: [{ mental: -2 }]
+          - w: 1
+            text: 녹슨 열쇠다. 어디에 맞는 열쇠일까?
+            fx: [{ flag: catKey }, { found: cat }]
+          - w: 1
+            text: 살아 있는 뱀이다!
+            fx: [{ chain: E8, delay: 0 }]
+          - w: 2
+            text: 반짝이는 물건이다. 대체 어디서 가져온 거니.
+            fx: [{ gain: random }, { mental: 5 }]
+
+- id: E7
+  cat: E
+  title: 박쥐 떼
+  text: 해 질 녘, 동굴에서 박쥐 떼가 회오리처럼 솟아오른다. 하늘이 잠깐 까매졌다.
+  tone: bad
+  when: { zone: cave, today: [explore:cave, gather:cave] }
+  choices:
+    - label: 몸을 숙이고 피한다
+      check: { base: 60, kind: physical }
+      ok:
+        text: 박쥐들이 머리 위로 지나갔다. 머리카락이 바람에 날렸다.
+      fail:
+        text: 한 마리가 팔을 물고 갔다.
+        fx: [{ hp: -5 }, { if: { chance: 0.5 }, fx: [{ status: infection }] }]
+    - label: 연기로 쫓는다
+      need: { any: [{ facility: campfire }, { hasAny: [lighter, matches] }] }
+      out:
+        text: 연기를 피우자 박쥐들이 동굴을 비웠다. 이제 동굴은 우리 거다.
+        fx: [{ flag: batsGone }, { res: { materials: 2 } }]
+
+- id: E8
+  cat: E
+  title: 독사
+  text: 발밑에서 쉭 소리가 났다. 굵은 뱀이 고개를 들었다. 서로 놀랐다.
+  tone: bad
+  when: { today: [explore:jungle, gather:jungle] }
+  repeat: 5
+  choices:
+    - label: 천천히 물러선다
+      check: { base: 65, kind: physical }
+      ok:
+        text: 한 걸음, 또 한 걸음. 뱀도 한 걸음 물러섰다. 평화 협정 체결.
+      fail:
+        text: 물렸다. 상처가 부어오른다.
+        fx: [{ status: infection }, { hp: -5 }]
+    - label: 막대기로 쫓는다
+      check: { base: 50, kind: physical }
+      ok:
+        text: 뱀을 잡았다. 닭고기 맛이라고 우기기로 했다.
+        fx: [{ res: { food: 2 } }]
+      fail:
+        text: 뱀은 막대기를 무서워하지 않았다. 물렸다.
+        fx: [{ status: infection }, { hp: -8 }]
+    - label: 물린 척 구급상자부터 챙긴다
+      need: { has: first_aid }
+      out:
+        text: 구급상자를 꺼내는 사이 뱀은 질렸다는 듯 사라졌다. 준비성이 이겼다.
+        fx: [{ mental: 2 }]
+
+- id: X4
+  cat: X
+  title: 아픈 반려동물
+  text: '{pet}가 밥을 먹지 않는다. 코가 뜨겁고 숨이 가쁘다.'
+  tone: bad
+  when: { pet: any, dayMin: 6, chance: 0.4 }
+  choices:
+    - label: 항생제를 반 알 먹인다
+      need: { has: antibiotics }
+      use: antibiotics
+      out:
+        text: 다음 날 아침, 녀석이 내 얼굴을 핥아서 깼다.
+        fx: [{ found: antibiotics }, { mental: 6 }]
+    - label: 곁을 지킨다
+      check: { base: 55, kind: luck }
+      ok:
+        text: 밤새 쓰다듬었다. 아침에 녀석이 꼬리를 흔들었다.
+        fx: [{ mental: 4 }, { hp: -3 }]
+      fail:
+        text: 녀석은 아침을 맞지 못했다. 모래에 작은 무덤을 만들었다.
+        fx: [{ pet: die }, { mental: -25 }, { moment: 반려동물을 섬에 묻었다 }]

@@ -1,0 +1,290 @@
+# D. 구조·신호 (8장)
+# 신호탑이 있으면 D 사건이 자주 나오고 판정이 쉬워진다 (엔진에서 가중치 ×3).
+
+- id: D1
+  cat: D
+  title: 수평선의 연기
+  text: 멀리 배 연기가 보인다. 금방 지나갈 것 같다.
+  tone: good
+  when: { dayMin: 10, weather: [sunny, cloudy] }
+  repeat: 5
+  weight: 2
+  choices:
+    - label: 조명탄을 쏜다
+      need: { has: flare }
+      use: flare
+      check:
+        base: 70
+        kind: luck
+        mods: [{ facility: signal_tower, add: 15 }]
+      ok:
+        text: 붉은 빛이 하늘을 갈랐다. 배가 멈칫했다!
+        fx: [{ chain: D2, delay: 0 }]
+      fail:
+        text: 불발. 조명탄도 나를 버렸다.
+        fx: [{ mental: -8 }, { moment: 결정적인 순간에 조명탄 불발 }]
+    - label: 젖은 잎을 모닥불에 던져 연기를 올린다
+      need: { facility: campfire, res: { wood: 3 } }
+      cost: { wood: 3 }
+      check:
+        base: 45
+        kind: luck
+        mods: [{ facility: signal_tower, add: 20 }]
+      ok:
+        text: 검은 연기가 기둥처럼 솟았다. 배가 방향을 트는 것 같다!
+        fx: [{ chain: D2, delay: 0 }]
+      fail:
+        text: 연기는 바람을 타고 내 쪽으로 왔다. 콜록거리는 사이 배는 지나갔다.
+        fx: [{ mental: -6 }]
+    - label: 손을 흔든다
+      check: { base: 8, kind: luck, mods: [{ facility: signal_tower, add: 10 }] }
+      ok:
+        text: 믿을 수 없게도 배가 손을 봤다!
+        fx: [{ chain: D2, delay: 0 }, { moment: 손 흔들기로 배를 세웠다 }]
+      fail:
+        text: 배가 지나갔다. 손을 흔들었더니 선원도 손을 흔들어주었다. 그게 다였다.
+        fx: [{ mental: -8 }]
+    - label: 숨어서 지켜본다
+      out:
+        text: 덤불 뒤에서 지켜봤다. 깃발에 해골이 그려져 있었다. 내일이 걱정된다.
+        fx: [{ chain: D3, delay: 1 }]
+
+- id: D2
+  cat: D
+  title: 다가오는 배
+  text: 배가 이쪽으로 방향을 틀었다! 점점 커진다. 깃발은 아직 안 보인다.
+  tone: good
+  trigger: true
+  choices:
+    - label: 해변으로 달려나간다
+      check:
+        base: 50
+        kind: luck
+        mods:
+          - { facility: signal_tower, add: 20 }
+          - { flag: sos, add: 5 }
+      ok:
+        text: 하얀 선체에 빨간 십자가. 구조선이다!
+        fx: [{ chain: D8, delay: 0 }]
+      fail:
+        text: 깃발이 보였다. 해골이다.
+        fx: [{ chain: D3, delay: 0 }]
+
+- id: D3
+  cat: D
+  title: 해적선이었다
+  text: 해골 깃발. 상륙한 선원들이 웃고 있다. 좋은 웃음이 아니다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 숨는다
+      check:
+        base: 55
+        kind: luck
+        mods:
+          - { pet: dog, add: 10 }
+          - { rule: watch, add: 10 }
+      ok:
+        text: 들키지 않았다. 해적들은 코코넛만 털어 갔다.
+        fx: [{ res: { food: -2 } }]
+      fail:
+        text: 들켰다. 해적들은 친절하게 짐을 반으로 나눠 줬다. 큰 쪽을 가져갔다.
+        fx: [{ lose: random }, { lose: random }, { res: { food: -4, water: -3 } }]
+      fumble:
+        text: 해적들이 거점이 마음에 든다며 눌러앉았다. 집주인은 쫓겨났다.
+        fx: [{ ending: base_lost }]
+    - label: 명품 핸드백을 내민다
+      need: { has: handbag }
+      check: { base: 50, kind: luck }
+      ok:
+        text: 진품이었다! 해적 선장이 감격해서 물과 식량, 그리고 뭔가를 더 얹어 줬다.
+        fx: [{ lose: handbag }, { res: { food: 5, water: 5 } }, { gain: random }, { found: handbag }, { moment: 핸드백이 진품이었다 }]
+      fail:
+        text: 가짜였다. 해적들이 웃음을 멈췄다. 이번엔 진짜로 웃지 않았다.
+        fx: [{ lose: handbag }, { hp: -10 }, { lose: random }, { found: handbag }]
+    - label: 금화로 거래한다
+      need: { res: { gold: 3 } }
+      cost: { gold: 3 }
+      out:
+        text: 금화를 보자 해적들의 눈이 반짝였다. 물과 식량을 넉넉히 받았다. 이게 무역이다.
+        fx: [{ res: { food: 5, water: 5 } }]
+    - label: 컵라면으로 거래한다
+      need: { res: { ramen: 3 } }
+      cost: { ramen: 3 }
+      out:
+        text: 해적들도 바다 위에선 컵라면이 그리웠던 모양이다. 물과 물건 하나로 바꿨다.
+        fx: [{ res: { water: 4 } }, { gain: random }, { found: ramen }]
+    - label: 싸운다
+      need: { hasAny: [axe, flare] }
+      check:
+        base: 35
+        kind: physical
+        mods:
+          - { has: axe, add: 10 }
+          - { has: flare, add: 15 }
+          - { people: 3, add: 10 }
+      ok:
+        text: 조명탄과 고함에 해적들이 도망쳤다. 버리고 간 상자에 물건이 있었다.
+        fx: [{ gain: random }, { mental: 10 }, { if: { has: flare }, fx: [{ use: flare }, { found: flare }] }]
+      fail:
+        text: 영화처럼 되지 않았다. 해적들은 나를 때리고 짐을 가져갔다.
+        fx: [{ status: injury }, { hp: -20 }, { lose: random }]
+    - label: 해적이 되겠다고 한다
+      check: { base: 30, kind: social }
+      ok:
+        text: 선장이 나를 한참 보더니 웃었다. "갑판 청소부 자리가 비었지."
+        fx: [{ ending: pirate }]
+      fail:
+        text: 선장이 웃더니 나를 바다에 던졌다. 다행히 얕았다.
+        fx: [{ hp: -10 }, { mental: -5 }]
+
+- id: D4
+  cat: D
+  title: 정찰기 소리
+  text: 하늘 높이 작은 비행기가 지나간다. 엔진 소리가 점점 멀어진다.
+  tone: good
+  when: { dayMin: 6, weather: [sunny] }
+  repeat: 5
+  choices:
+    - label: 조명탄을 쏜다
+      need: { has: flare }
+      use: flare
+      check:
+        base: 45
+        kind: luck
+        mods:
+          - { flag: sos, add: 20 }
+          - { facility: signal_tower, add: 10 }
+      ok:
+        text: 비행기가 날개를 흔들었다! 몇 시간 뒤, 헬기 소리가 들려왔다.
+        fx: [{ ending: rescue_heli }]
+      fail:
+        text: 조명탄은 예쁘게 터졌다. 비행기는 예쁘게 사라졌다.
+        fx: [{ mental: -8 }, { moment: 조명탄이 하늘에서 혼자 빛났다 }]
+    - label: 손거울로 햇빛을 반사한다
+      need: { has: mirror, weather: [sunny] }
+      check:
+        base: 25
+        kind: luck
+        mods:
+          - { flag: sos, add: 20 }
+          - { facility: signal_tower, add: 10 }
+      ok:
+        text: 반짝, 반짝. 비행기가 선회했다! 헬기가 온다.
+        fx: [{ ending: rescue_heli }]
+      fail:
+        text: 열심히 반짝였지만 비행기는 갈 길을 갔다.
+        fx: [{ mental: -6 }, { if: { chance: 0.05 }, fx: [{ chain: I2, delay: 0 }] }]
+    - label: 손을 흔든다
+      check: { base: 5, kind: luck, mods: [{ flag: sos, add: 15 }] }
+      ok:
+        text: 이게 되네. 비행기가 선회했다.
+        fx: [{ ending: rescue_heli }]
+      fail:
+        text: 비행기는 점이 되어 사라졌다. 팔만 아프다.
+        fx: [{ mental: -6 }]
+
+- id: D5
+  cat: D
+  title: 무전 잡음
+  text: 치직… 치지직… 잡음 사이로 사람 목소리 같은 것이 섞여 있다.
+  tone: good
+  when: { has: radio, dayMin: 3 }
+  repeat: 3
+  choices:
+    - label: 주파수를 맞춘다 (배터리 1)
+      use: radio
+      check:
+        base: 45
+        kind: luck
+        mods: [{ facility: signal_tower, add: 15 }]
+      ok:
+        text: '"…여기는 해양경찰. 들리면 응답하라." 들린다!'
+        fx: [{ chain: D6, delay: 0 }]
+      fail:
+        text: 치직. 오늘의 대화 상대는 치직이었다.
+        fx: [{ mental: -3 }]
+    - label: 다른 무리를 찾아본다 (배터리 1)
+      need: { noFlag: metGroup, dayMin: 8 }
+      use: radio
+      out:
+        text: 낯선 목소리가 대답했다. "섬 반대편이에요. 우리도 조난자입니다."
+        fx: [{ chain: F8, delay: 1 }, { found: radio }]
+    - label: 끈다
+      out:
+        text: 배터리를 아꼈다. 잡음이 그리워졌다.
+
+- id: D6
+  cat: D
+  title: 구조대 교신
+  text: '"위치를 말하라. 반복한다, 위치를 말하라."'
+  tone: good
+  trigger: true
+  choices:
+    - label: 좌표를 알린다
+      check:
+        base: 45
+        kind: normal
+        mods: [{ has: sea_map, add: 40 }]
+      ok:
+        text: 정확한 좌표를 불렀다. "사흘 안에 도착한다." 무전기를 끌어안고 잤다.
+        fx: [{ flag: radioRescue }, { chain: D8, delay: [3, 6] }, { mental: 15 }, { if: { has: sea_map }, fx: [{ found: sea_map }] }]
+      fail:
+        text: 옆 섬 좌표를 불렀다. 구조대는 옆 섬을 아주 꼼꼼히 수색했다.
+        fx: [{ mental: -12 }, { moment: 구조대에게 옆 섬 좌표를 불렀다 }]
+
+- id: D7
+  cat: D
+  title: 모래 위의 SOS
+  text: 자재가 넉넉하다. 모래사장은 넓다. 생각이 하나 떠올랐다.
+  tone: neutral
+  when: { res: { materials: 10 }, noFlag: sos, dayMin: 4 }
+  repeat: 10
+  choices:
+    - label: 거대한 SOS를 만든다 (내일 행동 2회)
+      cost: { materials: 10 }
+      out:
+        text: 하늘에서도 보일 만큼 큰 SOS를 만들었다. O가 조금 찌그러졌다. 하늘이 이해해 주길.
+        fx: [{ flag: sos }, { skipActions: 2 }, { mental: 5 }]
+    - label: 자재는 집 짓는 데 쓴다
+      out:
+        text: 일단 살고 봐야 한다. 구조는 그다음이다.
+
+- id: D8
+  cat: D
+  title: 구조선 도착
+  text: 구조선이다. 진짜다. 그런데 구명정 자리가 부족하다.
+  tone: good
+  trigger: true
+  choices:
+    - label: 모두 탄다
+      need: { any: [{ people: 2 }, { pet: any }] }
+      check: { base: 55, kind: luck }
+      ok:
+        text: 다 같이 끼여 앉았다. 구명정이 가라앉을 듯 말 듯 출발했다.
+        fx: [{ ending: rescue }]
+      fail:
+        text: 정원 초과. 결국 한 명이 다음 배를 기다리기로 했다. 그 사람이 손을 흔들었다.
+        fx: [{ leave: random }, { mental: -10 }, { ending: rescue }]
+    - label: 누군가 남는다
+      need: { people: 2 }
+      out:
+        text: 가장 늦게 합류한 사람이 남겠다고 했다. 다음 배는 꼭 온다고, 모두가 말했다.
+        fx: [{ leave: random }, { ending: rescue }]
+    - label: 반려동물을 가방에 숨겨 태운다
+      need: { pet: any }
+      check: { base: 60, kind: luck }
+      ok:
+        text: 가방이 한 번 짖었지만 모두 못 들은 척했다.
+        fx: [{ ending: rescue }]
+      fail:
+        text: 들켰다. 선원이 녀석을 안고 놓아주지 않았다. 어쨌든 같이 가는 건 같다.
+        fx: [{ ending: rescue }]
+    - label: 탄다
+      out:
+        text: 구명정에 올랐다. 섬이 점점 작아졌다.
+        fx: [{ ending: rescue }]
+    - label: 남는다
+      out:
+        text: 구조선을 보냈다. 여기가 내 집이다. 선원들은 이해하지 못하는 얼굴이었다.
+        fx: [{ flag: declinedRescue }, { mental: 5 }]

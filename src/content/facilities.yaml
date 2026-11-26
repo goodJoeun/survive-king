@@ -1,0 +1,112 @@
+# 거점 시설. 거점은 세 단계로 자라고, 3단계에서 '떠날지, 남을지'가 갈린다.
+# stage 1 버티기 / 2 자리잡기 / 3 갈림길 (path: escape 구조·탈출, settle 정착·사회 — 서로 배타적)
+# cost: 건설 시작 때 한 번 내는 자원 / work: 완성까지 필요한 행동 횟수 (도끼·성실한 동료가 있으면 빨라진다)
+
+- id: campfire
+  name: 모닥불
+  emoji: "🔥"
+  stage: 1
+  cost: { wood: 2 }
+  work: 1
+  desc: 밤 생존, 쌀 조리, 연기 신호, 증류. 매일 밤 땔감 1을 먹는다
+  reqText: 불씨 필요 (라이터·성냥, 맑은 날 돋보기, 또는 나무 비비기)
+
+- id: shelter
+  name: 임시 쉼터
+  emoji: "🏕️"
+  stage: 1
+  cost: { materials: 3 }
+  work: 1
+  desc: 밤사이 체력 회복, 비·폭풍 피해 감소
+
+- id: rain_catcher
+  name: 빗물받이
+  emoji: "🪣"
+  stage: 1
+  cost: { materials: 2 }
+  work: 1
+  desc: 비 오는 날 물 확보 (냄비·물통·방수포가 있으면 더)
+
+- id: hut
+  name: 오두막
+  emoji: "🛖"
+  stage: 2
+  cost: { materials: 8, wood: 4 }
+  work: 3
+  desc: 쉼터보다 튼튼하다. 체력·멘탈 회복, 폭풍에 강하다
+  requires: { facility: shelter }
+  reqText: 임시 쉼터 필요
+
+- id: smoker
+  name: 훈제대
+  emoji: "🍖"
+  stage: 2
+  cost: { wood: 3, materials: 2 }
+  work: 1
+  desc: 고기·생선 보존. 식량이 썩지 않는다
+  requires: { facility: campfire }
+  reqText: 모닥불 필요
+
+- id: garden
+  name: 텃밭
+  emoji: "🥬"
+  stage: 2
+  cost: { materials: 2 }
+  work: 2
+  desc: 심은 지 14일 뒤부터 매일 식량 수확 (수확량 무작위)
+  requires: { has: seeds }
+  reqText: 씨앗 필요
+
+- id: well
+  name: 우물
+  emoji: "⛲"
+  stage: 2
+  cost: { materials: 3 }
+  work: 2
+  desc: 매일 물 2 (가끔 짜다)
+  requires: { has: shovel }
+  reqText: 삽 필요
+
+- id: signal_tower
+  name: 신호탑
+  emoji: "🗼"
+  stage: 3
+  path: escape
+  cost: { wood: 5, materials: 8 }
+  work: 3
+  desc: 구조 사건이 훨씬 자주 나오고, 구조 판정이 쉬워진다
+  requires: { zone: peak }
+  reqText: 산 정상 발견 필요
+
+- id: raft
+  name: 뗏목
+  emoji: "🛶"
+  stage: 3
+  path: escape
+  cost: { wood: 6, materials: 10 }
+  work: 3
+  desc: 완성하면 '출항'할 수 있다. 물·식량을 넉넉히 싣고 떠나야 한다
+  requires: { any: [{ has: rope }, { zone: jungle }] }
+  reqText: 로프 또는 정글의 덩굴 필요
+
+- id: storehouse
+  name: 공동 창고
+  emoji: "🏚️"
+  stage: 3
+  path: settle
+  cost: { materials: 8, wood: 4 }
+  work: 2
+  desc: 식량이 썩지 않고, 도둑·원숭이 피해가 줄어든다
+  requires: { people: 2 }
+  reqText: 생존자 2명 이상
+
+- id: town_hall
+  name: 마을 회의
+  emoji: "🏛️"
+  stage: 3
+  path: settle
+  cost: { materials: 6, wood: 4 }
+  work: 2
+  desc: 규칙을 정하기 쉬워지고 '새로운 사회' 엔딩이 열린다
+  requires: { people: 3 }
+  reqText: 생존자 3명 이상

@@ -1,0 +1,151 @@
+# G. 공동체·규칙 (6장)
+# 생존자가 셋 이상이면 규칙을 정할 수 있다. 규칙이 쌓일수록 '새로운 사회' 엔딩에 가까워진다.
+
+- id: G1
+  cat: G
+  title: 사라진 컵라면
+  text: 밤사이 누군가 컵라면을 몰래 먹었다. 국물 자국이 모래 위에 점점이 이어진다.
+  tone: bad
+  when: { people: 2, resMax: { food: 2 }, res: { ramen: 1 } }
+  actor: prefer:thief
+  fx: [{ res: { ramen: -1 } }]
+  choices:
+    - label: 추궁한다
+      out:
+        text: 범인은 {actor}였다. 국물까지 다 마셨다고 자백했다. 신뢰도 같이 마셨다.
+        fx: [{ reveal: actor }, { trust: -8 }]
+    - label: 모른 척한다
+      out:
+        text: 못 본 척했다. 다음 날, 컵라면이 또 하나 줄었다.
+        fx: [{ mental: -5 }, { res: { ramen: -1 } }]
+    - label: 배급 규칙을 정한다
+      need: { noRule: ration }
+      out:
+        text: 오늘부터 컵라면은 공평하게 나눈다. 모래에 큼지막하게 적었다.
+        fx: [{ rule: ration }]
+
+- id: G2
+  cat: G
+  title: 첫 회의
+  text: 처음으로 세 사람이 모닥불에 둘러앉았다. 누가 정할 것인가. 침묵이 길다.
+  tone: neutral
+  when: { people: 3 }
+  priority: true
+  choices:
+    - label: 투표로 정한다
+      out:
+        text: 손을 들어 정하기로 했다. 첫 안건 '투표로 정할지'는 투표로 통과됐다.
+        fx: [{ rule: vote }, { trust: 8 }]
+    - label: 내가 리더가 된다
+      out:
+        text: 내가 리더다. 아무도 반대하지 않았다. 아직은.
+        fx: [{ rule: leader }, { mental: 6 }, { trust: -5 }]
+    - label: 제비뽑기로 정한다
+      out:
+        text: 앞으로 중요한 결정은 제비뽑기로 한다. 운명에 맡기는 민주주의.
+        fx: [{ rule: lottery }, { compMental: 5 }]
+
+- id: G3
+  cat: G
+  title: 일 안 하는 사람
+  text: '{actor}는 오늘도 해먹에 누워 있다. "저는 머리로 일하는 스타일이라."'
+  tone: bad
+  when: { dayMin: 5 }
+  actor: lazy
+  choices:
+    - label: '"일하지 않으면 배급 없음" 규칙을 만든다'
+      need: { noRule: work }
+      check: { base: 60, kind: social }
+      ok:
+        text: 규칙이 생기자 {actor}가 마지못해 일어났다. 머리로 일하는 스타일이 손으로도 일한다.
+        fx: [{ rule: work }, { reveal: actor }]
+      fail:
+        text: 규칙은 생겼지만 반발이 거셌다. {actor}는 하루 종일 투덜댔다.
+        fx: [{ rule: work }, { reveal: actor }, { trust: -10 }]
+    - label: 대신 일한다
+      out:
+        text: '{actor} 몫까지 일했다. 허리가 끊어질 것 같다. {actor}는 잘 잤다.'
+        fx: [{ hp: -8 }, { reveal: actor }]
+    - label: 내버려둔다
+      out:
+        text: 사람마다 속도가 있다. {actor}의 속도는 0이다.
+        fx: [{ mental: -5 }, { trust: -3 }, { reveal: actor }]
+
+- id: G4
+  cat: G
+  title: 섬 이름 짓기
+  text: 규칙이 두 개나 생겼다. 이쯤 되면 이 섬에도 이름이 필요하다.
+  tone: good
+  when: { rulesMin: 2, people: 2 }
+  choices:
+    - label: '"컵라면 공화국"'
+      out:
+        text: 만장일치로 컵라면 공화국이 됐다. 국기는 컵라면 뚜껑이다.
+        fx: [{ flag: islandNamed }, { allMental: 12 }]
+    - label: '"희망섬"'
+      out:
+        text: 희망섬. 이름을 부를 때마다 조금씩 진짜 희망이 생긴다.
+        fx: [{ flag: islandNamed }, { allMental: 12 }]
+    - label: '"여기가어디섬"'
+      out:
+        text: 여기가어디섬. 지도에 올라간다면 가장 정직한 이름일 것이다.
+        fx: [{ flag: islandNamed }, { allMental: 12 }]
+
+- id: G5
+  cat: G
+  title: 축제
+  text: 식량이 넉넉하다. 누군가 말했다. "우리, 축제 한번 할까요?"
+  tone: good
+  when: { people: 2, res: { food: 6 }, facilityAny: [hut, storehouse, town_hall] }
+  repeat: 7
+  choices:
+    - label: 연다 (식량 4)
+      cost: { food: 4 }
+      out:
+        cases:
+          - when: { has: guitar }
+            text: 기타 반주에 맞춰 밤새 노래했다. 음정은 엉망이었고 모두 행복했다.
+            fx: [{ allMental: 35 }, { found: guitar }]
+          - text: 코코넛 껍질을 두드리며 노래했다. 섬이 처음으로 시끄러웠다.
+            fx: [{ allMental: 20 }]
+    - label: 쌀로 술을 빚어 연다 (쌀 3)
+      need: { res: { rice: 3 }, facility: campfire }
+      cost: { rice: 3 }
+      out:
+        text: 쌀로 빚은 술은 시큼했다. 그래도 다들 두 잔씩 마셨다. 그리고 다들 울었다.
+        fx: [{ allMental: 28 }, { found: rice }]
+    - label: 미룬다
+      out:
+        text: 축제는 다음에. 식량은 소중하다. 다들 실망한 눈치다.
+        fx: [{ compMental: -3 }]
+
+- id: G6
+  cat: G
+  title: 재판
+  text: 도둑이 모래 위에 무릎을 꿇었다. 모두의 시선이 나에게 쏠린다.
+  tone: neutral
+  trigger: true
+  actor: prefer:thief
+  choices:
+    - label: 추방
+      need: { rule: exile }
+      out:
+        text: 규칙대로 {actor}를 추방했다. 정글로 걸어가는 뒷모습이 작았다.
+        fx: [{ leave: actor }, { trust: 5 }, { mental: -5 }]
+    - label: 노동형
+      out:
+        text: '{actor}는 열흘간 자재를 모으기로 했다. 벌써 판자를 한 무더기 가져왔다.'
+        fx: [{ res: { materials: 4 } }, { trust: 5 }]
+    - label: 용서
+      out:
+        text: 용서했다. {actor}가 울었다. 다음 날 식량이 또 줄었지만, 아마 우연일 것이다.
+        fx: [{ mental: 5 }, { res: { food: -1 } }]
+    - label: 즉석 투표에 맡긴다
+      need: { rulesMax: 0 }
+      check: { base: 50, kind: luck }
+      ok:
+        text: 투표 결과 추방. 민주주의는 냉정했다.
+        fx: [{ leave: actor }]
+      fail:
+        text: 투표 결과, 어째서인지 내가 추방될 뻔했다. 재검표로 겨우 살았다.
+        fx: [{ mental: -8 }, { trust: -5 }]

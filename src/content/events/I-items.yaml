@@ -1,0 +1,154 @@
+# I. 물건 전용 (8장)
+# I6 '낚시 대박 또는 장화'는 낚시 행동에서 직접 처리한다 (엔진 survival/actions.ts).
+# 여기에는 도감·검증용 정의만 둔다.
+
+- id: I1
+  cat: I
+  title: 무인도 방송
+  text: 스마트폰에 신호가 한 칸 떴다! 태양광 충전기로 배터리도 넉넉하다.
+  tone: good
+  when: { has: [smartphone, solar_charger], chance: 0.1 }
+  repeat: 1
+  choices:
+    - label: 섬 생활 영상을 올린다
+      out:
+        cases:
+          - when: { flagMin: { uploads: 2 } }
+            text: 세 번째 영상이 폭발했다. 댓글이 수만 개. 방송국 헬기가 섬 위를 돈다.
+            fx: [{ inc: uploads }, { ending: star }, { found: smartphone }]
+          - text: '영상을 올렸다. 조회수가 오른다. 첫 댓글: "연출 아님?"'
+            fx: [{ inc: uploads }, { mental: 10 }, { found: smartphone }]
+    - label: 가족에게 위치를 보낸다
+      check: { base: 30, kind: luck }
+      ok:
+        text: 전송 완료! 위치 정보가 붙어 갔다. 곧 무전이 올 것이다.
+        fx: [{ chain: D6, delay: 1 }]
+      fail:
+        text: 전송 실패. 배터리 1%. 마지막 1%로 셀카를 찍었다.
+        fx: [{ mental: -5 }]
+
+- id: I2
+  cat: I
+  title: 깨진 손거울
+  text: 쨍그랑. 손거울이 바위에 떨어져 산산조각 났다. 조각마다 내 얼굴이 비친다. 다 불운해 보인다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 조각을 치운다
+      out:
+        text: 7년이 아니라 7일이라는 게 그나마 다행이다. 섬 버전 미신이다.
+        fx: [{ lose: mirror }, { curse: 7 }, { moment: 손거울이 깨져 7일간 불운 }]
+
+- id: I3
+  cat: I
+  title: 카드 도박
+  text: 모닥불 앞에서 누군가 카드를 섞는다. "한 판 어때요? 판돈은 식량."
+  tone: neutral
+  when: { has: cards, people: 2 }
+  repeat: 4
+  choices:
+    - label: 식량을 건다 (식량 2)
+      need: { res: { food: 2 } }
+      cost: { food: 2 }
+      check: { base: 50, kind: luck }
+      ok:
+        text: 이겼다! 식량이 두 배가 됐다. 상대는 다음 판을 조른다.
+        fx: [{ res: { food: 4 } }, { found: cards }]
+      fail:
+        text: 졌다. 포커페이스는 섬에서 배울 수 없다.
+        fx: [{ mental: -5 }, { found: cards }]
+    - label: 그냥 재미로 한다
+      out:
+        text: 판돈 없이 밤새 쳤다. 다들 사기꾼이었다. 재밌었다.
+        fx: [{ allMental: 8 }]
+
+- id: I4
+  cat: I
+  title: 라이터가 켜지지 않는다
+  text: 딸깍. 딸깍. 딸깍. 라이터가 마지막 숨을 거뒀다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 성냥·돋보기로 대체한다
+      need: { hasAny: [matches, magnifier] }
+      out:
+        text: 다른 불씨가 있다. 라이터에게 묵념했다.
+        fx: [{ mental: -2 }]
+    - label: 나무를 비벼 불을 붙인다
+      check: { base: 20, kind: physical }
+      ok:
+        text: 두 시간을 비볐다. 연기가 났다! 인류의 조상들에게 경의를.
+        fx: [{ flag: fireByHand }, { mental: 10 }, { hp: -5 }]
+      fail:
+        text: 두 시간을 비볐다. 손바닥에서만 연기가 났다.
+        fx: [{ hp: -6 }, { mental: -5 }]
+
+- id: I5
+  cat: I
+  title: 백과사전의 오타
+  text: 백과사전 p.214. '이 버섯은 식용(이 아님)'. 괄호가 물에 젖어 지워져 있었다.
+  tone: bad
+  trigger: true
+  fx: [{ status: poisoning }]
+  choices:
+    - label: 백과사전을 원망한다
+      out:
+        text: 일지에 원망 한 줄을 남겼다. "백과사전은 거짓말을 하지 않는다. 괄호가 할 뿐."
+        fx: [{ mental: -5 }, { moment: 백과사전의 오타로 식중독 }]
+
+- id: I6
+  cat: I
+  title: 낚시 대박 또는 장화
+  text: 낚싯대를 드리웠다. (낚시 행동에서 처리)
+  trigger: true
+  choices:
+    - label: 확인
+      out:
+        text: (낚시 행동에서 처리)
+
+- id: I7
+  cat: I
+  title: 핸드백 감정
+  text: '{actor}가 핸드백을 보고 눈을 반짝인다. "그거 진품이에요? 물이랑 식량이랑 바꿀래요?"'
+  tone: neutral
+  when: { has: handbag, people: 2 }
+  actor: any
+  choices:
+    - label: 판다
+      check: { base: 50, kind: luck }
+      ok:
+        text: 진품이었다! {actor}는 비상식량을 몽땅 털어 줬다.
+        fx: [{ lose: handbag }, { res: { food: 6, water: 4 } }, { found: handbag }, { moment: 핸드백이 진품이었다 }]
+      fail:
+        text: 로고 철자가 틀려 있었다. {actor}가 실망한 얼굴로 핸드백을 돌려줬다.
+        fx: [{ lose: handbag }, { trust: -8 }, { found: handbag }]
+    - label: 가죽으로 물주머니를 만든다
+      need: { has: knife }
+      out:
+        text: 핸드백을 뜯어 물주머니를 만들었다. 세상에서 가장 비싼 물주머니다.
+        fx: [{ lose: handbag }, { res: { water: 2 } }, { flag: waterskin }, { found: handbag }]
+    - label: 안 판다
+      out:
+        text: 이건 내 마지막 문명이다.
+
+- id: I8
+  cat: I
+  title: 부적을 잃어버렸다
+  text: 목에 걸고 있던 부적이 없다. 어디서 떨어뜨렸을까.
+  tone: bad
+  when: { has: charm, dayMin: 6, chance: 0.3 }
+  fx: [{ lose: charm }]
+  choices:
+    - label: 찾으러 간다 (내일 행동 1회)
+      out:
+        pick:
+          - w: 1
+            text: 해변에서 찾았다. 부적을 다시 걸자 왠지 든든하다.
+            fx: [{ skipActions: 1 }, { gain: charm }]
+          - w: 1
+            text: 하루 종일 찾았지만 없었다.
+            fx: [{ skipActions: 1 }, { mental: -6 }]
+    - label: 포기한다
+      out:
+        text: 포기했다. 그 뒤로 아무 일도 바뀌지 않았다. 일지에 담담히 적어 둔다.
+        fx: [{ mental: -8 }]

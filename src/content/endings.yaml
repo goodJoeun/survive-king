@@ -1,0 +1,155 @@
+# 엔딩. 매일 일지를 쓴 직후 판정한다.
+# branch: rescue 구조 / escape 자력 탈출 / settle 정착·새 사회 / special 특수 / fail 실패
+# grade: survived 살아남았다 / maybe 살아남았다… 아마도 / dead 죽었다
+# hint: 도감에서 잠긴 엔딩에 보이는 힌트
+
+# ── 구조 ──
+- id: rescue_ship
+  name: 지나가는 배
+  branch: rescue
+  grade: survived
+  text: 구조선 갑판에서 섬을 돌아봤다. 생각보다 작았다. 선원이 담요를 덮어주며 물었다. "뭘 챙겨 오셨어요?" 대답 대신 가방을 열어 보였다.
+  hint: 수평선을 지나는 배에 신호를 보내라
+
+- id: rescue_heli
+  name: 수색 헬기
+  branch: rescue
+  grade: survived
+  text: 헬기의 바람에 모래와 야자잎과 내 체면이 함께 날아갔다. 구조대원이 말했다. "SOS 글씨가 참 크시네요."
+  hint: 하늘을 지나는 것에게 빛을 보내라
+
+- id: rescue_radio
+  name: 무전 구조
+  branch: rescue
+  grade: survived
+  text: 치지직거리던 목소리가 진짜 배가 되어 나타났다. 무전기는 그날 마지막 배터리로 "감사합니다"를 송신하고 꺼졌다.
+  hint: 잡음 너머에 누군가 있다
+
+- id: memoir
+  name: 회고록 출간
+  branch: special
+  grade: survived
+  text: 구조된 뒤 섬에서 쓴 일기를 묶어 책을 냈다. 제목은 『가방 다섯 칸』. 베스트셀러가 됐다. 인세로 무인도를 하나 샀다는 소문은 사실이 아니다. 아마도.
+  hint: 일기장을 들고 구조되어라
+
+# ── 자력 탈출 ──
+- id: raft_home
+  name: 뗏목 항해 성공
+  branch: escape
+  grade: survived
+  text: 아흐레를 떠다닌 끝에 어선에 발견됐다. 선장은 뗏목을 보고 오래 웃더니, 사진을 찍어도 되겠냐고 물었다.
+  hint: 뗏목을 만들고 넉넉히 싣고 떠나라
+
+- id: raft_other_island
+  name: 표류 끝에 다른 섬
+  branch: escape
+  grade: maybe
+  text: 뗏목은 무사히 육지에 닿았다. 무인도였다. 이번 섬은 조금 더 크다. 발전이라면 발전이다.
+  hint: 바다는 늘 원하는 곳으로 데려다주지 않는다
+
+- id: raft_lost
+  name: 바다가 삼켰다
+  branch: escape
+  grade: dead
+  text: 뗏목은 사흘째 밤에 조용히 풀렸다. 마지막으로 본 것은 별이었다. 꽤 예뻤다고 적어두고 싶다.
+  hint: 준비 없는 항해
+
+# ── 정착·새 사회 ──
+- id: village
+  name: 섬 마을
+  branch: settle
+  grade: survived
+  text: 텃밭과 회의와 규칙이 생겼다. 구조선이 왔을 때 우리는 투표를 했다. 남기로 했다. 만장일치는 아니었다.
+  hint: 텃밭, 마을 회의, 생존자 3명, 규칙 5개
+- id: republic
+  name: 무인도 공화국 선포
+  branch: settle
+  grade: survived
+  text: 섬에 이름을 붙이고 헌법을 모래에 새겼다. 제1조, 컵라면은 공평하게 나눈다. 국제사회의 승인은 아직이다.
+  hint: 마을을 세우고 섬에 이름을 붙여라
+
+- id: paradise
+  name: 혼자만의 낙원
+  branch: settle
+  grade: survived
+  text: 30일째, 나는 이 섬의 유일한 주민이자 시장이자 농부가 되었다. 구조선이 다시 온다면 정중하게 거절할 생각이다.
+  hint: 혼자서 텃밭과 오두막을 갖추고 30일을 버텨라
+
+# ── 특수 ──
+- id: pirate
+  name: 해적 입단
+  branch: special
+  grade: maybe
+  text: 해적선 갑판 청소부로 입단했다. 급여는 없지만 식사는 나온다. 섬보다 낫다. 대체로.
+  hint: 해적에게 이상한 제안을 해 보라
+
+- id: star
+  name: 무인도 스타 탄생
+  branch: special
+  grade: maybe
+  text: 섬 생활 영상이 조회수 천만을 넘었다. 구조대보다 방송국이 먼저 왔다. 첫 질문은 "다시 들어가실 의향은?"이었다.
+  hint: 스마트폰과 태양광 충전기
+
+- id: monkey_king
+  name: 원숭이 왕
+  branch: special
+  grade: maybe
+  text: 코코넛 껍질 왕관을 썼다. 원숭이들이 매일 바나나를 바친다. 신하들의 충성심은 바나나 재고에 비례한다.
+  hint: 원숭이와 협상을 거듭하라
+
+- id: treasure
+  name: 보물섬의 주인
+  branch: special
+  grade: maybe
+  text: 금화가 가득한 상자를 파냈다. 섬에서 가장 부자가 되었다. 쓸 곳은 없다. 그래도 매일 밤 세어 본다.
+  hint: 옛 지도의 X 표시
+
+# ── 실패 ──
+- id: starve
+  name: 굶주림
+  branch: fail
+  grade: dead
+  text: 마지막 일기는 메뉴판이었다. 김치찌개, 된장찌개, 그리고 컵라면. 컵라면에는 별표가 세 개 붙어 있었다.
+  hint: 식량을 챙기지 않으면
+
+- id: dehydrate
+  name: 갈증
+  branch: fail
+  grade: dead
+  text: 바다 한가운데서 목이 말라 죽는다는 건 꽤 시적인 일이다. 당사자에겐 별로였다.
+  hint: 물을 챙기지 않으면
+
+- id: disease
+  name: 병
+  branch: fail
+  grade: dead
+  text: 상처는 작았다. 섬에는 약국이 없었다. 그게 전부였다.
+  hint: 부상과 감염을 방치하면
+
+- id: lost
+  name: 탐험 중 실종
+  branch: fail
+  grade: dead
+  text: 정글 깊은 곳으로 들어간 뒤 돌아오지 않았다. 몇 년 뒤 누군가 이 일기를 발견하고 '먼저 온 사람'이라고 부를 것이다.
+  hint: 지친 몸으로 무리한 탐험
+
+- id: base_lost
+  name: 거점을 빼앗김
+  branch: fail
+  grade: dead
+  text: 내가 지은 오두막에서 내가 쫓겨났다. 바다를 등지고 서서 깨달았다. 섬에서 가장 무서운 건 사람이다.
+  hint: 해적, 그리고 동료들의 반란
+
+- id: madness
+  name: 정신 붕괴
+  branch: fail
+  grade: dead
+  text: 배구공이 이제 그만 쉬라고 했다. 나는 배구공 말을 듣기로 했다. 배구공은 늘 옳았다.
+  hint: 멘탈이 바닥인 채로 너무 오래
+
+- id: still_here
+  name: 아직 섬에 있다
+  branch: special
+  grade: maybe
+  text: 40일째. 구조선도, 뗏목도, 마을도 없다. 그래도 살아 있다. 내일도 아마 살아 있을 것이다.
+  hint: 어떤 결말도 내지 않고 40일을 버텨라
