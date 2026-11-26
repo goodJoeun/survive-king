@@ -26,8 +26,9 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
     <div className="screen island-screen">
       <header className="topbar">
         <div className="topbar-day">
-          <b>{run.day}일째</b>
-          <span className="muted small">/ {BALANCE.maxDays}</span>
+          <span className="cal-top">DAY</span>
+          <b>{run.day}</b>
+          <span className="cal-max">/ {BALANCE.maxDays}일</span>
         </div>
         <div className="topbar-weather">
           {WEATHER_INFO[run.weather].emoji} {WEATHER_INFO[run.weather].name}
@@ -49,30 +50,34 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         </div>
       </header>
 
-      <IslandMap run={run} />
-      <ResourceBar run={run} />
-      <StatusPanel run={run} />
-      {run.facilities.length > 0 && (
-        <div className="facilities">
-          {run.facilities.map((f) => (
-            <span key={f} className="chip" title={content.facilityMap[f].desc}>
-              {content.facilityMap[f].emoji} {content.facilityMap[f].name}
-            </span>
-          ))}
-          {run.rules.map((r) => (
-            <span key={r} className="chip chip-rule" title={content.ruleMap[r].desc}>
-              📜 {content.ruleMap[r].name}
-            </span>
-          ))}
-        </div>
-      )}
+      <div className="island-grid">
+        <aside className="island-side">
+          <IslandMap run={run} />
+          <ResourceBar run={run} />
+          <StatusPanel run={run} />
+          {run.facilities.length > 0 && (
+            <div className="facilities">
+              {run.facilities.map((f) => (
+                <span key={f} className="chip" title={content.facilityMap[f].desc}>
+                  {content.facilityMap[f].emoji} {content.facilityMap[f].name}
+                </span>
+              ))}
+              {run.rules.map((r) => (
+                <span key={r} className="chip chip-rule" title={content.ruleMap[r].desc}>
+                  📜 {content.ruleMap[r].name}
+                </span>
+              ))}
+            </div>
+          )}
+        </aside>
 
-      <main className="phase">
-        {run.phase === 'allocate' && <AllocationPanel key={`a${run.day}`} run={run} onChange={onChange} />}
-        {(run.phase === 'morning' || run.phase === 'evening') && <EventCard run={run} onChange={onChange} />}
-        {run.phase === 'actions' && <ActionsPanel key={`act${run.day}`} run={run} onChange={onChange} />}
-        {run.phase === 'journal' && <JournalView run={run} onChange={onChange} />}
-      </main>
+        <main className="phase">
+          {run.phase === 'allocate' && <AllocationPanel key={`a${run.day}`} run={run} onChange={onChange} />}
+          {(run.phase === 'morning' || run.phase === 'evening') && <EventCard run={run} onChange={onChange} />}
+          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}`} run={run} onChange={onChange} />}
+          {run.phase === 'journal' && <JournalView run={run} onChange={onChange} />}
+        </main>
+      </div>
 
       {modal && (
         <div className="modal-back" onClick={() => setModal(null)}>
@@ -149,9 +154,7 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
                 {it.fromBag && <span className="chip chip-small">챙겨 온 것</span>}
                 {it.charges !== undefined && <span className="chip chip-small">{it.charges === 0 ? '다 씀' : `남은 ${it.charges}회`}</span>}
                 <div className="small">{d.use}</div>
-                <div className={`small ${known.has(it.id) ? 'hint' : 'muted'}`}>
-                  {known.has(it.id) ? `💡 ${d.hidden}` : '💡 숨은 용도: ???'}
-                </div>
+                <div className={`small ${known.has(it.id) ? 'hint' : 'muted'}`}>{known.has(it.id) ? `💡 ${d.hidden}` : '💡 숨은 용도: ???'}</div>
               </div>
             </div>
           );
