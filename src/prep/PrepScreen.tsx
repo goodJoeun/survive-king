@@ -166,13 +166,14 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
     const nid = sim.pendingSwap.id;
     menu = {
       id: `swap:${nid}`,
-      title: '가방이 가득 찼다!',
+      // 커서가 가방 물건에 있으면 본문이 그 물건 설명으로 바뀌므로, 새로 챙길 물건은 제목에 항상 보여 준다
+      title: `가방이 가득! 챙길 것: ${sim.itemLabel(nid)}${content.itemMap[nid]?.heavy ? ' [무거움]' : ''}`,
       prompt: fixJosa(`${content.itemMap[nid]?.name}을(를) 챙기려면 무엇을 버릴까?\n${itemDesc(nid, known.has(nid))}`),
       items: [
         ...sim.bag.map((id, i) => ({
           key: `b${i}-${id}`,
           label: `${EMOJI[id]} ${content.itemMap[id]?.name}`,
-          desc: itemDesc(id, known.has(id)),
+          desc: `버릴까? ${itemDesc(id, known.has(id))}`,
           onPick: () => sim.chooseSwap(i),
         })),
         { key: 'cancel', label: '안 챙긴다', onPick: () => sim.cancelSwap() },
