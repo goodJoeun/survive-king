@@ -204,6 +204,7 @@
 
 - id: A7
   cat: A
+  scene: beach
   title: 썰물
   text: 물이 크게 빠지자 난파선까지 모래 길이 드러났다. 하루 한정 개통이다.
   tone: good

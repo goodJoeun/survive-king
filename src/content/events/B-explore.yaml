@@ -109,6 +109,7 @@
 
 - id: B5
   cat: B
+  scene: cave
   title: 동굴 속 보물상자
   text: 녹슨 상자. 자물쇠가 걸려 있다. 흔들어 보니 뭔가 덜그럭거린다.
   tone: good
@@ -296,6 +297,7 @@
 
 - id: B12
   cat: B
+  scene: jungle
   title: 온천
   text: 땅이 갈라진 자리에서 김이 오른다. 손을 넣어 보니 따뜻하다. 온천이다!
   tone: good

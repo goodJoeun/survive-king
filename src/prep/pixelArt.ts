@@ -818,3 +818,7 @@ export function drawPlayerFrames(): { side: HTMLCanvasElement[]; climb: HTMLCanv
     climb: paint(CLIMB),
   };
 }
+
+/** 섬 사건 무대(src/island)가 같은 주인공을 옷만 바꿔 다시 그릴 때 쓰는 원본 */
+export const PLAYER_ROWS = { head: SIDE_HEAD, body: SIDE_BODY_STAND, legs: SIDE_LEGS_STAND } as const;
+export const PLAYER_PAL: Readonly<Record<string, string>> = PAL;

@@ -12,6 +12,10 @@ export const WEATHERS: Weather[] = ['sunny', 'cloudy', 'rain', 'storm', 'hot', '
 export type ZoneId = 'beach' | 'palm' | 'jungle' | 'cave' | 'peak' | 'wreck';
 export const ZONE_IDS: ZoneId[] = ['beach', 'palm', 'jungle', 'cave', 'peak', 'wreck'];
 
+/** 사건 무대 배경: 캠프(해변 거점) 또는 구역 하나 */
+export type SceneId = 'camp' | ZoneId;
+export const SCENE_IDS: SceneId[] = ['camp', ...ZONE_IDS];
+
 export type StatusId = 'injury' | 'heatstroke' | 'poisoning' | 'infection' | 'depression';
 export const STATUS_IDS: StatusId[] = ['injury', 'heatstroke', 'poisoning', 'infection', 'depression'];
 
@@ -270,6 +274,8 @@ export interface EventDef {
   actor?: string;
   /** 카드가 나타나는 순간 적용 */
   fx?: Effect[];
+  /** 사건 무대 배경. 없으면 오늘 간 구역·분류로 자동 선택 (src/island/scene.ts) */
+  scene?: SceneId;
   choices: ChoiceDef[];
 }
 

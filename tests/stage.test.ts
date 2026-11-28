@@ -1,0 +1,115 @@
+/**
+ * 사건 무대: 어디서(scene), 누가(cast), 어떤 모습(look)으로 보일지 계산하는 부분.
+ * 그림(islandArt.ts)은 캔버스가 필요해 여기서 다루지 않는다.
+ */
+import { describe, expect, it } from 'vitest';
+import { content } from '../src/content';
+import { SCENE_IDS } from '../src/content/types';
+import { lookFor, sceneFor, stageModel } from '../src/island/scene';
+import { createRun } from '../src/survival/engine';
+import type { Person, RunState } from '../src/survival/state';
+
+function newRun(bag: string[] = []): RunState {
+  return createRun({ seed: 'STAGE', job: 'office', difficulty: 'normal', bag, lostItems: [], drifted: false, prepTimeLeft: 0 });
+}
+
+function mate(over: Partial<Person> = {}): Person {
+  return {
+    id: 'c1', name: '민수', emoji: '🧑', hunger: 60, thirst: 60, health: 60, mental: 60,
+    statuses: [], trust: 50, zeroMentalDays: 0, template: 'generic', ...over,
+  };
+}
+
+describe('사건 무대 배경', () => {
+  it('scene 을 적은 사건은 그대로 쓴다', () => {
+    expect(sceneFor(content.eventMap.B5, [])).toBe('cave');
+    expect(sceneFor(content.eventMap.F2, ['explore:beach', 'at:beach'])).toBe('wreck');
+  });
+
+  it('조건에 걸린 오늘 행동의 구역을 고른다', () => {
+    // H7 발목 염좌: 어느 구역이든 탐험하다 삐끗한 그곳
+    expect(sceneFor(content.eventMap.H7, ['explore:peak', 'at:peak'])).toBe('peak');
+    expect(sceneFor(content.eventMap.C2, ['fish', 'at:beach'])).toBe('beach');
+    // any 안쪽의 today 도 본다
+    expect(sceneFor({ cat: 'F', when: { any: [{ today: ['gather:wreck'] }, { dayMin: 5 }] } }, ['gather:wreck', 'at:wreck'])).toBe('wreck');
+  });
+
+  it('단서가 없으면 분류 기본값: 바다·구조는 해변, 탐험은 마지막으로 간 곳, 나머지는 캠프', () => {
+    expect(sceneFor({ cat: 'C' }, [])).toBe('beach');
+    expect(sceneFor({ cat: 'D' }, ['explore:jungle', 'at:jungle'])).toBe('beach');
+    expect(sceneFor({ cat: 'B' }, ['explore:palm', 'at:palm', 'gather:jungle', 'at:jungle'])).toBe('jungle');
+    expect(sceneFor({ cat: 'B' }, ['rest'])).toBe('camp');
+    expect(sceneFor({ cat: 'G' }, ['explore:cave', 'at:cave'])).toBe('camp');
+  });
+
+  it('모든 사건이 그릴 수 있는 무대로 떨어진다', () => {
+    const days = [[], ['fish', 'at:beach'], ...SCENE_IDS.filter((s) => s !== 'camp').map((z) => [`explore:${z}`, `gather:${z}`, `at:${z}`])];
+    for (const ev of content.events) {
+      for (const today of days) expect(SCENE_IDS, ev.id).toContain(sceneFor(ev, today));
+    }
+  });
+});
+
+describe('사건 무대 등장인물', () => {
+  it('주인공은 직업 옷, 동료는 유형 옷을 입는다', () => {
+    const run = newRun();
+    expect(lookFor(run.people[0], 'chef').outfit).toBe('chef');
+    expect(lookFor(mate({ template: 'crew' }), 'chef').outfit).toBe('crew');
+    expect(lookFor(mate({ template: undefined }), 'chef').outfit).toBe('generic');
+  });
+
+  it('같은 동료는 늘 같은 생김새, 다른 동료는 구분된다', () => {
+    const a = lookFor(mate({ id: 'c1', name: '민수' }), 'office');
+    expect(lookFor(mate({ id: 'c1', name: '민수', hunger: 5 }), 'office').variant).toBe(a.variant);
+    expect(lookFor(mate({ id: 'c2', name: '지영' }), 'office').variant).not.toBe(a.variant);
+  });
+
+  it('상태이상과 바닥난 게이지가 모습에 드러난다', () => {
+    const fine = lookFor(mate(), 'office');
+    expect(fine).toMatchObject({ face: 'normal', bandage: false, cloud: false, sweat: false, germ: false, hunched: false, sitting: false });
+    expect(lookFor(mate({ statuses: [{ id: 'injury', days: 1 }] }), 'office').bandage).toBe(true);
+    expect(lookFor(mate({ statuses: [{ id: 'poisoning', days: 1 }] }), 'office').face).toBe('green');
+    expect(lookFor(mate({ statuses: [{ id: 'heatstroke', days: 1 }] }), 'office')).toMatchObject({ face: 'red', sweat: true });
+    expect(lookFor(mate({ statuses: [{ id: 'infection', days: 1 }] }), 'office')).toMatchObject({ face: 'pale', germ: true });
+    expect(lookFor(mate({ statuses: [{ id: 'depression', days: 1 }] }), 'office').cloud).toBe(true);
+    expect(lookFor(mate({ hunger: 10, thirst: 10, health: 20, mental: 15 }), 'office')).toMatchObject({
+      hunched: true, sweat: true, sitting: true, cloud: true,
+    });
+  });
+
+  it('사건이 없으면 무대도 없다', () => {
+    expect(stageModel({ ...newRun(), current: null })).toBeNull();
+  });
+
+  it('캠프에는 일행 전원, 다른 구역에는 주인공과 사건 주인공만 선다', () => {
+    const base = newRun();
+    const people = [base.people[0], mate({ id: 'c1', name: '민수' }), mate({ id: 'c2', name: '지영' })];
+    const atCamp = stageModel({ ...base, people, phase: 'evening', current: { id: 'G2', actorId: 'c2' } })!;
+    expect(atCamp.scene).toBe('camp');
+    expect(atCamp.time).toBe('evening');
+    expect(atCamp.cast.map((c) => c.id)).toEqual([people[0].id, 'c2', 'c1']);
+    expect(atCamp.cast[0].isPlayer).toBe(true);
+
+    const away = stageModel({ ...base, people, phase: 'morning', current: { id: 'B5', actorId: 'c2' } })!;
+    expect(away.scene).toBe('cave');
+    expect(away.time).toBe('morning');
+    expect(away.cast.map((c) => c.id)).toEqual([people[0].id, 'c2']);
+  });
+
+  it('개는 탐험에 따라오고 고양이는 캠프에 남는다. 실종 중이면 안 보인다', () => {
+    const base = newRun();
+    const pet = (kind: 'dog' | 'cat', missing = false) => ({ kind, name: '초코', hunger: 50, health: 50, missing, alive: true });
+    const at = (id: string, p: RunState['pet']) => stageModel({ ...base, pet: p, current: { id } })!.pet;
+    expect(at('B5', pet('dog'))).toBe('dog');
+    expect(at('B5', pet('cat'))).toBeNull();
+    expect(at('G2', pet('cat'))).toBe('cat');
+    expect(at('G2', pet('dog', true))).toBeNull();
+  });
+
+  it('캠프 모습은 지은 시설을 따른다', () => {
+    const base = { ...newRun(), current: { id: 'G2' } };
+    expect(stageModel({ ...base, facilities: [] })!.camp).toEqual({ shelter: 'bag', fire: false });
+    expect(stageModel({ ...base, facilities: ['campfire', 'shelter'] })!.camp).toEqual({ shelter: 'shelter', fire: true });
+    expect(stageModel({ ...base, facilities: ['shelter', 'hut'] })!.camp.shelter).toBe('hut');
+  });
+});

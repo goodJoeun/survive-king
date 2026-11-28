@@ -24,6 +24,7 @@
 
 - id: X1
   cat: X
+  scene: cave
   title: 먼저 온 사람
   text: 동굴 너머에서 연기가 오른다. 가 보니 수염이 무릎까지 오는 노인이 생선을 굽고 있다. "9년 만의 손님이군."
   tone: good
@@ -43,6 +44,7 @@
 
 - id: X2
   cat: X
+  scene: beach
   title: 지도의 X 표시
   text: 옛 지도의 X 표시는 해변의 갈라진 바위 옆을 가리킨다. 여기다.
   tone: good

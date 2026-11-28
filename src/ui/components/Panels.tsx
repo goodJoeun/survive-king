@@ -14,6 +14,7 @@ import {
 import { petPresent } from '../../survival/rules';
 import { type Allocation, type RunState, WEATHER_INFO } from '../../survival/state';
 import { CAT_NAME, deltaList } from '../format';
+import EventStage from './EventStage';
 
 type OnChange = (r: RunState) => void;
 
@@ -116,6 +117,7 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
         <span className="chip">{CAT_NAME[v.cat] ?? v.cat}</span>
         <span className="muted small">{run.phase === 'morning' ? '아침' : '저녁'}</span>
       </div>
+      <EventStage run={run} />
       <h3 className="event-title">{v.title}</h3>
       <p className="event-text">{v.text}</p>
       {!r && (

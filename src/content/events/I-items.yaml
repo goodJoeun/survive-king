@@ -98,6 +98,7 @@
 
 - id: I6
   cat: I
+  scene: beach
   title: 낚시 대박 또는 장화
   text: 낚싯대를 드리웠다. (낚시 행동에서 처리)
   trigger: true
