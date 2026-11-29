@@ -799,7 +799,9 @@ export function checkDeath(ctx: Ctx): void {
   let cause = 'disease';
   if (p.thirst <= 0) cause = 'dehydrate';
   else if (p.hunger <= 0) cause = 'starve';
-  s.pendingEnding = { id: cause, cause };
+  // 쫓겨난 뒤 다시 일어서지 못했다
+  if ((s.flags.exiledUntil ?? -1) >= s.day) s.pendingEnding = { id: 'base_lost', cause };
+  else s.pendingEnding = { id: cause, cause };
 }
 
 function runNight(ctx: Ctx): void {
@@ -1001,24 +1003,7 @@ function runNight(ctx: Ctx): void {
     if (p.zeroMentalDays >= BALANCE.madnessDays && !s.pendingEnding) s.pendingEnding = { id: 'madness' };
   } else p.zeroMentalDays = 0;
 
-  // 정착 엔딩
-  if (!s.pendingEnding) {
-    if (
-      s.facilities.includes('garden') &&
-      s.facilities.includes('town_hall') &&
-      s.people.length >= BALANCE.villagePeople &&
-      s.rules.length >= BALANCE.villageRules
-    ) {
-      s.pendingEnding = { id: s.flags.islandNamed ? 'republic' : 'village' };
-    } else if (
-      companions(s).length === 0 &&
-      s.facilities.includes('garden') &&
-      s.facilities.includes('hut') &&
-      s.day >= BALANCE.paradiseDays
-    ) {
-      s.pendingEnding = { id: 'paradise' };
-    }
-  }
+  // 정착 엔딩은 조건이 갖춰진 다음 날 아침 사건(X8 마을 투표, X9 한 달째 아침)에서 직접 고른다
   if (!s.pendingEnding && s.day >= BALANCE.maxDays) s.pendingEnding = { id: 'still_here' };
 
   // 밤의 한 줄

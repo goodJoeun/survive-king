@@ -184,8 +184,8 @@
         text: 눈싸움 끝에 동료들이 먼저 눈을 피했다. 당분간은 내가 리더다.
         fx: [{ trust: -5 }]
       fail:
-        text: 투표 결과, 추방. 내가 지은 캠프에서 내가 쫓겨났다.
-        fx: [{ ending: base_lost }]
+        text: 투표 결과, 추방. 내가 지은 캠프에서 내가 쫓겨났다. 해변 반대편 끝에서 맨손으로 다시 시작해야 한다.
+        fx: [{ exile: rebellion }, { mental: -15 }, { moment: 동료들에게 캠프에서 쫓겨났다 }]
 
 - id: F8
   cat: F

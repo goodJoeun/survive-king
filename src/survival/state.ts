@@ -57,10 +57,8 @@ export const BALANCE = {
   gardenDays: 14,
   /** 모래 위 SOS: 매일 발견 확률 */
   sosDailyChance: 0.03,
-  /** 정착 엔딩 */
-  villagePeople: 3,
-  villageRules: 5,
-  paradiseDays: 30,
+  /** 거점을 빼앗긴 뒤 이 기간 안에 쓰러지면 '거점을 빼앗김' 엔딩 */
+  exileDays: 7,
   /** 보물섬의 주인: 이만큼 금화를 지니고 섬을 떠나야 한다 */
   treasureGold: 20,
 } as const;

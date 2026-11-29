@@ -470,12 +470,44 @@ export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
     }
     else if ('weatherNext' in e) s.forcedWeather = e.weatherNext as Weather;
     else if ('ending' in e) s.pendingEnding = { id: resolveEndingId(s, e.ending as string) };
+    else if ('exile' in e) exile(ctx, e.exile === 'rebellion' ? 'rebellion' : 'pirates');
     else if ('found' in e) markFound(ctx, e.found as string);
     else if ('moment' in e) s.moments.push({ day: s.day, text: e.moment as string, good: !!ctx.good });
     else if ('spring' in e) {
       s.flags.spring = e.spring === 'safe' ? 1 : 2;
     }
   }
+}
+
+/**
+ * 거점을 빼앗겼다: 시설·자원·물건 절반을 잃고 맨손으로 다시 시작한다.
+ * 그 뒤 BALANCE.exileDays 안에 쓰러지면 '거점을 빼앗김' 엔딩이 된다.
+ */
+function exile(ctx: Ctx, by: 'pirates' | 'rebellion'): void {
+  const s = ctx.s;
+  if (by === 'rebellion') {
+    for (const who of companions(s)) {
+      removeCompanion(ctx, who, '{name}은(는) 캠프에 남았다.');
+      s.stats.companionsLost++;
+    }
+    s.rules = [];
+  }
+  if (s.facilities.length) ctx.notes.push(`🏚️ 거점을 잃었다: ${s.facilities.map((f) => content.facilityMap[f]?.name ?? f).join(', ')}`);
+  s.facilities = [];
+  s.buildProgress = {};
+  s.gardenDay = undefined;
+  for (const k of RES_IDS) {
+    if (k === 'gold' && by === 'rebellion') continue;
+    changeRes(ctx, k, -s.res[k]);
+  }
+  const keep = s.items.filter((it) => content.itemMap[it.id]?.tag === 'pet');
+  const loose = s.items.filter((it) => content.itemMap[it.id]?.tag !== 'pet');
+  for (let n = Math.floor(loose.length / 2); n > 0; n--) {
+    const it = ctx.rng.pick(s.items.filter((x) => !keep.includes(x)));
+    s.items = s.items.filter((x) => x.uid !== it.uid);
+    ctx.notes.push(`${eul(itemName(it.id))} 잃었다.`);
+  }
+  s.flags.exiledUntil = s.day + BALANCE.exileDays;
 }
 
 export function markFound(ctx: Ctx, itemId: string): void {

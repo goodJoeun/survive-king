@@ -94,8 +94,8 @@
         text: 들켰다. 해적들은 친절하게 짐을 반으로 나눠 줬다. 큰 쪽을 가져갔다.
         fx: [{ lose: random }, { lose: random }, { res: { food: -4, water: -3 } }, { if: { flag: treasure }, fx: [{ res: { gold: -15 } }] }]
       fumble:
-        text: 해적들이 거점이 마음에 든다며 눌러앉았다. 집주인은 쫓겨났다.
-        fx: [{ ending: base_lost }]
+        text: 해적들이 거점이 마음에 든다며 눌러앉았다. 집주인은 쫓겨났다. 며칠 뒤 해적선이 떠난 자리엔 잿더미만 남았다. 맨손으로 다시 시작이다.
+        fx: [{ exile: pirates }, { mental: -15 }, { moment: 해적에게 거점을 빼앗겼다 }]
     - label: 명품 핸드백을 내민다
       need: { has: handbag }
       check: { base: 50, kind: luck }

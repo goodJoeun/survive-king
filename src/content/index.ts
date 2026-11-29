@@ -111,7 +111,7 @@ const EFFECT_KEYS = new Set([
   'status', 'cure', 'gain', 'lose', 'use', 'chain', 'delay', 'flag', 'value', 'inc', 'by',
   'unflag', 'timer', 'days', 'join', 'count', 'leave', 'reveal', 'rule', 'discoverZone',
   'facility', 'breakFacility', 'pet', 'curse', 'blessing', 'skipActions', 'actions',
-  'weatherNext', 'ending', 'found', 'moment', 'if', 'fx', 'else', 'spring',
+  'weatherNext', 'ending', 'found', 'moment', 'if', 'fx', 'else', 'spring', 'exile',
 ]);
 const PRIMARY_EFFECT_KEYS = [...EFFECT_KEYS].filter(
   (k) => !['delay', 'value', 'by', 'days', 'count', 'fx', 'else'].includes(k),
