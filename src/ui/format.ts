@@ -52,5 +52,5 @@ export const BRANCH_NAME: Record<string, string> = {
 
 export function itemLabel(id: string): string {
   const d = content.itemMap[id];
-  return d ? `${d.emoji} ${d.name}` : id;
+  return d ? d.name : id;
 }

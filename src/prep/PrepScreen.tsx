@@ -1,7 +1,10 @@
+import { shipThemeFor } from '../core/shipScore';
+import ItemIcon, { ItemLabel, PixelText } from '../ui/components/ItemIcon';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { content } from '../content';
 import type { Difficulty } from '../content/types';
-import { isMuted, play, setMuted } from '../core/sfx';
+import SoundButton from '../ui/components/SoundButton';
+import { play, setTheme } from '../core/sfx';
 import { fixJosa } from '../survival/journal';
 import { type MenuKey, type PrepUi, createPrepGame } from './PrepScene';
 import { BAG_SIZE, type Dir, PREP_SECONDS, PrepSim, type PrepResult } from './prepSim';
@@ -15,7 +18,6 @@ interface Props {
   onQuit: () => void;
 }
 
-const EMOJI: Record<string, string> = Object.fromEntries(content.items.map((i) => [i.id, i.emoji]));
 
 interface MenuItem {
   key: string;
@@ -41,7 +43,7 @@ interface Menu {
 function itemDesc(id: string, known: boolean): string {
   const d = content.itemMap[id];
   if (!d) return '';
-  let s = `${d.emoji} ${d.name}${d.heavy ? ' [무거움]' : ''} — ${d.use}`;
+  let s = `${d.name}${d.heavy ? ' [무거움]' : ''} — ${d.use}`;
   if (known) s += `\n💡 ${d.hidden}`;
   return s;
 }
@@ -81,8 +83,8 @@ function DialogBox({ title, text, live, progress, more }: Omit<Dialog, 'id'>) {
   const done = shown.length >= text.length;
   return (
     <div className="px-dialog" aria-live="polite">
-      {title && <div className="px-dialog-title">{title}</div>}
-      <p className="px-dialog-text">{shown}</p>
+      {title && <div className="px-dialog-title"><PixelText text={title} /></div>}
+      <p className="px-dialog-text"><PixelText text={shown} /></p>
       {live && <p className="px-dialog-live">{live}</p>}
       {progress !== undefined && (
         <div className="px-progress">
@@ -109,7 +111,7 @@ function MenuBox({ menu, cursor, setCursor }: { menu: Menu; cursor: number; setC
           }}
         >
           <span className="px-cursor">{i === cursor ? '▶' : ''}</span>
-          <span className="px-menu-label">{it.label}</span>
+          <span className="px-menu-label">{typeof it.label === 'string' ? <PixelText text={it.label} /> : it.label}</span>
         </button>
       ))}
     </div>
@@ -119,7 +121,6 @@ function MenuBox({ menu, cursor, setCursor }: { menu: Menu; cursor: number; setC
 export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQuit }: Props) {
   const [sim] = useState(() => new PrepSim(seed, difficulty, knownHidden));
   const host = useRef<HTMLDivElement>(null);
-  const [muted, setMutedState] = useState(isMuted());
   const [inspect, setInspect] = useState<number | null>(null);
   const [cursor, setCursor] = useState(0);
   const [ready, setReady] = useState(false);
@@ -128,6 +129,12 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const known = new Set(knownHidden);
   const timeLeft = sim.timeLeft;
   const openF = sim.openFurniture();
+
+  const music = sim.paused || sim.result ? null : sim.phase === 'peek' ? 'harbor' : shipThemeFor(timeLeft);
+  useEffect(() => {
+    setTheme(music, () => sim.phase === 'run' && !sim.paused ? sim.timeLeft : 0);
+    return () => setTheme(null);
+  }, [music, sim]);
 
   // ── 지금 열려 있는 메뉴 ──
   let menu: Menu | null = null;
@@ -172,7 +179,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       items: [
         ...sim.bag.map((id, i) => ({
           key: `b${i}-${id}`,
-          label: `${EMOJI[id]} ${content.itemMap[id]?.name}`,
+          label: <ItemLabel id={id} />,
           desc: `버릴까? ${itemDesc(id, known.has(id))}`,
           onPick: () => sim.chooseSwap(i),
         })),
@@ -189,7 +196,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       items: [
         ...openF.contents.map((id, i) => ({
           key: `c${i}-${id}`,
-          label: `${EMOJI[id] ?? (id === 'dog' ? '🐕' : '🐈')} ${content.itemMap[id]?.name ?? id}`,
+          label: <ItemLabel id={id} />,
           desc: itemDesc(id, known.has(id)),
           onPick: () => sim.takeFromContainer(i),
         })),
@@ -258,7 +265,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       : Promise.resolve();
     void Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]).then(() => {
       if (!alive) return;
-      game = createPrepGame(host.current!, sim, EMOJI, uiRef.current);
+      game = createPrepGame(host.current!, sim, uiRef.current);
       setReady(true);
     });
     // 개발 모드 디버그 훅: 콘솔에서 __prepSim 으로 상태를 보고 조작할 수 있다
@@ -341,18 +348,9 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
           </div>
         </div>
         <div className="prep-top-btns">
-          <button
-            className="icon-btn"
-            aria-label={muted ? '소리 켜기' : '소리 끄기'}
-            onClick={() => {
-              setMuted(!muted);
-              setMutedState(!muted);
-            }}
-          >
-            {muted ? '🔇' : '🔊'}
-          </button>
-          <button className="icon-btn" aria-label="일시정지" onClick={() => !sim.result && sim.togglePause()}>
-            ⏸
+          <SoundButton compact />
+          <button className="icon-btn" aria-label={sim.paused ? '계속하기' : '일시정지'} onClick={() => !sim.result && sim.togglePause()}>
+            <ItemIcon id={sim.paused ? 'ui-play' : 'ui-pause'} />
           </button>
         </div>
       </header>
@@ -375,14 +373,14 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
               <div className="result-stamp">{sim.result.boarded ? '탈출 성공!' : '표류…'}</div>
               {sim.result.boarded ? (
                 <h3>
-                  🛟 구명보트 탑승! <small>남은 시간 {sim.result.timeLeft.toFixed(1)}초</small>
+                  <ItemIcon id="ui-lifebuoy" /> 구명보트 탑승! <small>남은 시간 {sim.result.timeLeft.toFixed(1)}초</small>
                 </h3>
               ) : (
                 <>
-                  <h3>🌊 구명보트를 놓쳤다…</h3>
+                  <h3><ItemIcon id="ui-tide" /> 구명보트를 놓쳤다…</h3>
                   <p className="small">바다로 뛰어들었다. 부상을 입고 섬 반대편 해변에 떠밀려 간다.</p>
                   {sim.result.lost.length > 0 && (
-                    <p className="small bad">잃어버린 물건: {sim.result.lost.map((id) => `${EMOJI[id]} ${content.itemMap[id]?.name}`).join(', ')}</p>
+                    <p className="small bad">잃어버린 물건: {sim.result.lost.map((id) => content.itemMap[id]?.name ?? id).join(', ')}</p>
                   )}
                 </>
               )}
@@ -391,7 +389,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
                   const id = sim.result!.bag[i];
                   return (
                     <div key={i} className={`bag-slot ${id ? '' : 'empty'}`}>
-                      <span>{id ? EMOJI[id] : ''}</span>
+                      <span className="bag-art">{id && <ItemIcon id={id} />}</span>
                       <small>{id ? content.itemMap[id]?.name : '빈 칸'}</small>
                     </div>
                   );
@@ -411,7 +409,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       <footer className="prep-bottom">
         <div className="bag-wrap">
           <div className="bag-head">
-            <b>🎒 가방</b>
+            <b><ItemIcon id="ui-bag" size={18} /> 가방</b>
             <span>
               {sim.bag.length}/{BAG_SIZE}
             </span>
@@ -427,7 +425,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
                   onClick={() => id && !sim.result && setInspect(inspect === i ? null : i)}
                   aria-label={id ? content.itemMap[id]?.name : '빈 칸'}
                 >
-                  <span>{id ? EMOJI[id] : ''}</span>
+                  <span className="bag-art">{id && <ItemIcon id={id} />}</span>
                   <small>{id ? content.itemMap[id]?.name : `${i + 1}`}</small>
                 </button>
               );

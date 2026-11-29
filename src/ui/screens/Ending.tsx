@@ -6,6 +6,8 @@ import type { RunState } from '../../survival/state';
 import { TITLES, titleName } from '../../survival/titles';
 import { BRANCH_NAME, GRADE_NAME, itemLabel } from '../format';
 import { challengeUrl, drawShareCard } from '../shareCard';
+import EndingArt from '../components/EndingArt';
+import ItemIcon, { ItemLabel } from '../components/ItemIcon';
 
 interface Props {
   run: RunState;
@@ -24,11 +26,11 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
   const luck = useMemo(() => luckHighlights(run), [run]);
 
   useEffect(() => {
-    // 웹폰트가 늦게 오면 카드 글꼴이 바뀌므로 한 번 기다린다
+    // 로컬 픽셀 글꼴로 한 번 더 그린다. 글꼴 지연 중에도 카드가 비지 않는다.
     let alive = true;
     const draw = () => alive && setImg(drawShareCard(run).toDataURL('image/png'));
-    if (document.fonts?.ready) void document.fonts.ready.then(draw);
-    else draw();
+    draw();
+    if (document.fonts?.load) void document.fonts.load('16px Galmuri11').then(draw, () => {});
     return () => {
       alive = false;
     };
@@ -72,8 +74,9 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
   return (
     <div className={`screen ending-screen grade-${ending.grade}`}>
       <div className="ending-stamp">{GRADE_NAME[ending.grade]}</div>
-      <p className="muted small center">{BRANCH_NAME[ending.branch]} 엔딩</p>
       <h1 className="ending-name">{ending.name}</h1>
+      <p className="muted small center">{BRANCH_NAME[ending.branch]} 엔딩</p>
+      <EndingArt run={run} />
       <p className="ending-text">{ending.text}</p>
 
       <div className="ending-stats">
@@ -106,7 +109,7 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
         <div className="ending-bag">
           {Array.from({ length: 5 }).map((_, i) => (
             <span key={i} className={`bag-slot ${run.bagItems[i] ? '' : 'empty'}`}>
-              <span>{run.bagItems[i] ? content.itemMap[run.bagItems[i]]?.emoji : ''}</span>
+              <span className="bag-art">{run.bagItems[i] && <ItemIcon id={run.bagItems[i]} size={48} />}</span>
               <small>{run.bagItems[i] ? content.itemMap[run.bagItems[i]]?.name : '빈 칸'}</small>
             </span>
           ))}
@@ -133,7 +136,7 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
           <ul className="luck-list">
             {luck.map((m, i) => (
               <li key={i} className={m.good ? 'good' : 'bad'}>
-                {m.good ? '🍀' : '🌑'} {m.day}일째 — {m.text}
+                {m.good ? '행운' : '불운'} · {m.day}일째 — {m.text}
               </li>
             ))}
           </ul>
@@ -142,14 +145,14 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
 
       {diff && (diff.newEnding || diff.newHidden.length > 0 || diff.newEvents > 0) && (
         <section className="codex-new">
-          <h3 className="section-title">📖 도감에 새로 기록</h3>
-          {diff.newEnding && <p>🏁 새 엔딩: {ending.name}</p>}
+          <h3 className="section-title">도감에 새로 기록</h3>
+          {diff.newEnding && <p>새 엔딩: {ending.name}</p>}
           {diff.newHidden.map((id) => (
             <p key={id}>
-              💡 {itemLabel(id)} — {content.itemMap[id]?.hidden} <span className="muted small">(다음 판부터 배에서 힌트로 보인다)</span>
+              <ItemLabel id={id} /> — {content.itemMap[id]?.hidden} <span className="muted small">(다음 판부터 배에서 힌트로 보인다)</span>
             </p>
           ))}
-          {diff.newEvents > 0 && <p>🃏 처음 본 사건 {diff.newEvents}장</p>}
+          {diff.newEvents > 0 && <p>처음 본 사건 {diff.newEvents}장</p>}
           <p className="muted small">
             엔딩 {Object.keys(meta.endings).length}/{content.endings.length} · 숨은 용도 {meta.hiddenFound.length}/{content.items.length}
           </p>
@@ -162,14 +165,14 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
         <div className="row wrap">
           {img && (
             <a className="btn" href={img} download={`island-${run.seed}.png`}>
-              이미지 저장
+              <ItemIcon id="ui-save" size={20} /> 이미지 저장
             </a>
           )}
-          <button className="btn" onClick={share}>
-            공유하기
+          <button className="btn" onClick={share} disabled={!img}>
+            <ItemIcon id="ui-share" size={20} /> 공유하기
           </button>
           <button className="btn" onClick={copyChallenge}>
-            📨 도전장 링크
+            <ItemIcon id="ui-challenge" size={20} /> 도전장 링크
           </button>
         </div>
         {copied && <p className="muted small center">{copied}</p>}
@@ -184,10 +187,10 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
         </button>
         <div className="row">
           <button className="btn" onClick={onCodex}>
-            📖 도감
+            <ItemIcon id="ui-book" size={20} /> 도감
           </button>
           <button className="btn" onClick={onTitle}>
-            타이틀
+            <ItemIcon id="ui-back" size={20} /> 타이틀
           </button>
         </div>
       </div>

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { content } from '../../content';
+import { RESOURCE_ART } from '../../art/itemArt';
+import ItemIcon, { PixelText, ItemSymbol } from './ItemIcon';
+import { STATUS_ART } from '../../art/uiArt';
+import { PersonIcon } from './GameArt';
 import type { ResId } from '../../content/types';
 import { GAUGE_INFO, type Person, RES_INFO, type RunState, STATUS_INFO, TRAIT_INFO, companions, player } from '../../survival/state';
 
@@ -16,12 +20,12 @@ function feel(kind: keyof typeof FEEL, v: number): string {
   return v >= 70 ? w[0] : v >= 40 ? w[1] : v >= 20 ? w[2] : w[3];
 }
 
-export function Gauge({ label, value, compact, word }: { label: string; value: number; compact?: boolean; word?: string }) {
+export function Gauge({ label, name, value, compact, word }: { label: string; name?: string; value: number; compact?: boolean; word?: string }) {
   const level = value <= 20 ? 'crit' : value <= 45 ? 'low' : 'ok';
   return (
     <div className={`gauge ${compact ? 'compact' : ''}`}>
-      <span className="gauge-label">{label}</span>
-      <div className="gauge-track">
+      <span className="gauge-label"><PixelText text={label} /></span>
+      <div className="gauge-track" role="meter" aria-label={name ?? label.replace(/[^\p{L}\p{N}\s]/gu, '').trim()} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.max(0, Math.min(100, value)))}>
         <div className={`gauge-fill ${level}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
         {word && <span className={`gauge-word ${level}`}>{word}</span>}
       </div>
@@ -48,7 +52,7 @@ export default function StatusPanel({ run }: { run: RunState }) {
     <section className="status-panel">
       <div className="status-me">
         <div className="status-who">
-          <span className="who-emoji">{p.emoji}</span>
+          <span className="who-portrait"><PersonIcon person={p} job={run.job} day={run.day} /></span>
           <span className="who-name">나 · {content.jobs.find((j) => j.id === run.job)?.name}</span>
         </div>
         <div className="gauges">
@@ -58,7 +62,7 @@ export default function StatusPanel({ run }: { run: RunState }) {
           <div className="chips">
             {p.statuses.map((st) => (
               <span key={st.id} className="chip chip-bad" title={STATUS_INFO[st.id].desc}>
-                {STATUS_INFO[st.id].emoji} {STATUS_INFO[st.id].name}
+                <ItemIcon id={STATUS_ART[st.id]} size={16} /> {STATUS_INFO[st.id].name}
               </span>
             ))}
           </div>
@@ -69,34 +73,34 @@ export default function StatusPanel({ run }: { run: RunState }) {
           {comps.map((m) => (
             <div key={m.id} className="mate">
               <span className="mate-name">
-                {m.emoji} {m.name}
+                <PersonIcon person={m} job={run.job} day={run.day} /> {m.name}
                 {m.traitRevealed && m.trait && (
                   <span className="chip chip-small">
-                    {TRAIT_INFO[m.trait].emoji}
+                    <ItemSymbol symbol={TRAIT_INFO[m.trait].emoji} size={16} />
                     {TRAIT_INFO[m.trait].name}
                   </span>
                 )}
               </span>
               <div className="mate-gauges">
-                <Gauge compact label="🍖" value={m.hunger} />
-                <Gauge compact label="💧" value={m.thirst} />
-                <Gauge compact label="❤️" value={m.health} />
-                <Gauge compact label="🧠" value={m.mental} />
-                <Gauge compact label="🤝" value={m.trust} />
+                <Gauge compact label="🍖" name="허기" value={m.hunger} />
+                <Gauge compact label="💧" name="갈증" value={m.thirst} />
+                <Gauge compact label="❤️" name="체력" value={m.health} />
+                <Gauge compact label="🧠" name="멘탈" value={m.mental} />
+                <Gauge compact label="🤝" name="신뢰" value={m.trust} />
               </div>
             </div>
           ))}
           {run.pet && (
             <div className="mate">
               <span className="mate-name">
-                {run.pet.kind === 'dog' ? '🐕' : '🐈'} {run.pet.name}
+                <ItemIcon id={run.pet.kind} label={run.pet.kind === 'dog' ? '강아지' : '고양이'} /> {run.pet.name}
                 {!run.pet.alive && <span className="chip chip-small">떠났다</span>}
                 {run.pet.alive && run.pet.missing && <span className="chip chip-small">실종</span>}
               </span>
               {run.pet.alive && !run.pet.missing && (
                 <div className="mate-gauges">
-                  <Gauge compact label="🍖" value={run.pet.hunger} />
-                  <Gauge compact label="❤️" value={run.pet.health} />
+                  <Gauge compact label="🍖" name="허기" value={run.pet.hunger} />
+                  <Gauge compact label="❤️" name="체력" value={run.pet.health} />
                 </div>
               )}
             </div>
@@ -142,7 +146,7 @@ export function ResourceBar({ run }: { run: RunState }) {
             className={`res ${run.res[k] === 0 && (k === 'water' || k === 'food') ? 'res-empty' : ''} ${low ? 'res-low' : ''} ${urgent ? 'res-urgent' : ''}`}
             title={`${RES_INFO[k].name}${low ? ` — 일행 ${need}명이 하루 버티기엔 모자라다` : ''}`}
           >
-            {RES_INFO[k].emoji}
+            <ItemIcon id={RESOURCE_ART[k]} />
             <b>{run.res[k]}</b>
             <small>{RES_INFO[k].name}</small>
             {delta[k] !== undefined && (

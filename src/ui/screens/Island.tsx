@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { content } from '../../content';
 import type { Meta } from '../../core/save';
-import { play } from '../../core/sfx';
+import SoundButton from '../components/SoundButton';
+import ItemIcon, { PixelText } from '../components/ItemIcon';
+import { FACILITY_ART, WEATHER_ART } from '../../art/uiArt';
+import { play, setTheme } from '../../core/sfx';
 import { performAction } from '../../survival/actions';
 import { useItemNow, usableItems } from '../../survival/engine';
 import { BALANCE, type RunState, WEATHER_INFO, baseStage } from '../../survival/state';
@@ -32,12 +35,18 @@ function ambientPart(run: RunState): DayPart {
 export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props) {
   const [modal, setModal] = useState<'bag' | 'journal' | 'menu' | null>(null);
   const part = ambientPart(run);
+  const music = run.weather === 'storm' ? 'storm' : part === 'dusk' || part === 'night' ? 'fire' : 'shore';
+  useEffect(() => {
+    setTheme(music);
+    return () => setTheme(null);
+  }, [music]);
   // 새 날이 밝으면 잠깐 'DAY N' 카드가 떠오른다
   const lastDay = useRef(run.day);
   const [dawnCard, setDawnCard] = useState<number | null>(null);
   useEffect(() => {
     if (run.day !== lastDay.current) {
       lastDay.current = run.day;
+      play('dawn');
       setDawnCard(run.day);
     }
   }, [run.day]);
@@ -66,11 +75,11 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
           <span className="cal-max">/ {BALANCE.maxDays}일</span>
         </div>
         <div className="topbar-weather">
-          {WEATHER_INFO[run.weather].emoji} {WEATHER_INFO[run.weather].name}
+          <ItemIcon id={WEATHER_ART[run.weather]} size={20} /> {WEATHER_INFO[run.weather].name}
         </div>
         {(run.phase === 'actions' || run.phase === 'field') && (
           <div className="topbar-clock" aria-label="지금 시각" key={run.clock}>
-            ⏰ {fmtClock(run.clock)}
+            <ItemIcon id="ui-clock" size={20} /> {fmtClock(run.clock)}
           </div>
         )}
         <div className="topbar-stage muted small">
@@ -79,13 +88,13 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         </div>
         <div className="topbar-btns">
           <button className="icon-btn" aria-label="가방과 캠프 창고" onClick={() => setModal('bag')}>
-            🎒
+            <ItemIcon id="ui-bag" />
           </button>
-          <button className="icon-btn" aria-label="지난 일지" onClick={() => setModal('journal')}>
-            📔
+          <button className="icon-btn" aria-label="지난 일지" onClick={() => { play('page'); setModal('journal'); }}>
+            <ItemIcon id="ui-journal" />
           </button>
           <button className="icon-btn" aria-label="메뉴" onClick={() => setModal('menu')}>
-            ☰
+            <ItemIcon id="ui-menu" />
           </button>
         </div>
       </header>
@@ -106,12 +115,12 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
             <div className="facilities">
               {run.facilities.map((f) => (
                 <span key={f} className="chip" title={content.facilityMap[f].desc}>
-                  {content.facilityMap[f].emoji} {content.facilityMap[f].name}
+                  <ItemIcon id={FACILITY_ART[f]} size={16} /> {content.facilityMap[f].name}
                 </span>
               ))}
               {run.rules.map((r) => (
                 <span key={r} className="chip chip-rule" title={content.ruleMap[r].desc}>
-                  📜 {content.ruleMap[r].name}
+                  <ItemIcon id="ui-book" size={16} /> {content.ruleMap[r].name}
                 </span>
               ))}
             </div>
@@ -131,7 +140,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
           <div className="dawn-sun" aria-hidden />
           <span className="dawn-day">DAY {dawnCard}</span>
           <span className="dawn-weather">
-            {WEATHER_INFO[run.weather].emoji} {WEATHER_INFO[run.weather].name} · 06:00 해가 뜬다
+            <ItemIcon id={WEATHER_ART[run.weather]} size={20} /> {WEATHER_INFO[run.weather].name} · 06:00 해가 뜬다
           </span>
           <span className="dawn-left">섬에서 맞는 {dawnCard}번째 아침</span>
         </div>
@@ -140,13 +149,14 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         <div className="modal-back" onClick={() => setModal(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" aria-label="닫기" onClick={() => setModal(null)}>
-              ✕
+              <ItemIcon id="ui-close" />
             </button>
             {modal === 'bag' && <BagView run={run} meta={meta} onChange={onChange} />}
             {modal === 'journal' && <JournalHistory run={run} />}
             {modal === 'menu' && (
               <div className="menu">
                 <h3>메뉴</h3>
+                <SoundButton />
                 <p className="muted small">
                   섬 번호 <b>{run.seed}</b> · 하루가 시작될 때마다 자동 저장된다.
                 </p>
@@ -176,7 +186,7 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
   const usable = usableItems(run);
   return (
     <div>
-      <h3>🎒 가방과 캠프 창고</h3>
+      <h3><ItemIcon id="ui-bag" /> 가방과 캠프 창고</h3>
       <p className="muted small">가방 속 다섯 가지는 시작점이지 전부가 아니다. 섬에서 주운 물건도 여기 쌓인다.</p>
       {usable.length > 0 && (
         <div className="usable">
@@ -187,10 +197,12 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
               disabled={!!u.reason}
               onClick={() => {
                 const r = useItemNow(run, u.id);
+                play('pickup');
                 setMsg(r.text);
                 onChange(r.state);
               }}
             >
+              <ItemIcon id={u.id} />
               {u.label}
               {u.reason && <span className="muted"> ({u.reason})</span>}
             </button>
@@ -207,7 +219,7 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
           const here = useAt && useAt[0].includes(run.loc);
           return (
             <div key={it.uid} className={`bag-item ${it.charges === 0 ? 'spent' : ''} ${here ? 'useful-here' : ''}`}>
-              <span className="item-emoji">{d.emoji}</span>
+              <span className="item-art"><ItemIcon id={it.id} size={48} /></span>
               <div>
                 <b>{d.name}</b>
                 {it.fromBag && <span className="chip chip-small">챙겨 온 것</span>}
@@ -215,11 +227,11 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
                 <div className="small">{d.use}</div>
                 {useAt && (
                   <div className={`small item-where ${here ? 'here' : ''}`}>
-                    {here ? `📍 여기(${PLACE_NAMES[run.loc]})서 쓸모: ` : `🗺️ ${useAt[0].map((p) => PLACE_NAMES[p]).join('·')}: `}
+                    <PixelText text={here ? `📍 여기(${PLACE_NAMES[run.loc]})서 쓸모: ` : `🗺️ ${useAt[0].map((p) => PLACE_NAMES[p]).join('·')}: `} />
                     {useAt[1]}
                   </div>
                 )}
-                <div className={`small ${known.has(it.id) ? 'hint' : 'muted'}`}>{known.has(it.id) ? `💡 ${d.hidden}` : '💡 숨은 용도: ???'}</div>
+                <div className={`small ${known.has(it.id) ? 'hint' : 'muted'}`}><PixelText text={known.has(it.id) ? `💡 ${d.hidden}` : '💡 숨은 용도: ???'} /></div>
               </div>
             </div>
           );
@@ -236,13 +248,13 @@ function JournalHistory({ run }: { run: RunState }) {
   const pages = [...run.journal].reverse();
   return (
     <div>
-      <h3>📔 지난 일지</h3>
+      <h3><ItemIcon id="ui-journal" /> 지난 일지</h3>
       {pages.length === 0 && <p className="muted">아직 쓴 일지가 없다.</p>}
       {pages.map((p) => (
         <article key={p.day} className="journal-page small-page">
           <header className="journal-head">
             <span className="journal-day">{p.day}일째</span>
-            <span className="journal-weather">{WEATHER_INFO[p.weather].emoji}</span>
+            <span className="journal-weather"><ItemIcon id={WEATHER_ART[p.weather]} size={20} label={WEATHER_INFO[p.weather].name} /></span>
           </header>
           {p.lines.map((l, i) => (
             <p key={i} className={`jl jl-${l.kind ?? 'plain'}`}>
@@ -252,7 +264,7 @@ function JournalHistory({ run }: { run: RunState }) {
           <div className="journal-margin inline">
             {deltaList(p.deltas).map((x) => (
               <span key={x.key} className={x.value > 0 ? 'up' : 'down'}>
-                {x.label} {x.value > 0 ? '+' : ''}
+                <PixelText text={x.label} /> {x.value > 0 ? '+' : ''}
                 {x.value}
               </span>
             ))}

@@ -4,6 +4,8 @@ import { content } from '../../content';
 import type { Difficulty, JobId } from '../../content/types';
 import { randomSeed } from '../../core/rng';
 import type { Meta } from '../../core/save';
+import { JobPortrait } from '../components/GameArt';
+import ItemIcon, { ItemSymbol } from '../components/ItemIcon';
 
 interface Props {
   initial: SetupChoice;
@@ -28,9 +30,9 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
     <div className="screen setup-screen">
       <header className="screen-head">
         <button className="btn btn-ghost" onClick={onBack}>
-          ← 뒤로
+          <ItemIcon id="ui-back" size={20} /> 뒤로
         </button>
-        <h2>{initial.daily ? '🌅 오늘의 섬' : '출항 준비'}</h2>
+        <h2>{initial.daily ? <><ItemIcon id="ui-dawn" /> 오늘의 섬</> : '출항 준비'}</h2>
       </header>
 
       <div className="setup-grid">
@@ -40,7 +42,7 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
             <div className="card-grid">
               {content.scenarios.map((sc) => (
                 <div key={sc.id} className={`pick-card ${sc.locked ? 'locked' : 'selected'}`}>
-                  <div className="pick-emoji">{sc.locked ? '🔒' : sc.emoji}</div>
+                  <div className="pick-emoji"><ItemSymbol symbol={sc.locked ? '🔒' : sc.emoji} size={32} /></div>
                   <div className="pick-name">{sc.name}</div>
                   <div className="pick-desc">{sc.locked ? sc.unlock : sc.desc}</div>
                 </div>
@@ -52,13 +54,13 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
             <h3 className="section-title">나는 누구인가</h3>
             <div className="job-list">
               {content.jobs.map((j) => (
-                <button key={j.id} className={`job-card ${job === j.id ? 'selected' : ''}`} onClick={() => setJob(j.id)}>
-                  <span className="job-emoji">{j.emoji}</span>
+                <button key={j.id} className={`job-card ${job === j.id ? 'selected' : ''}`} aria-pressed={job === j.id} onClick={() => setJob(j.id)}>
+                  <span className="job-art"><JobPortrait job={j.id} /></span>
                   <span className="job-body">
                     <b>{j.name}</b> <span className="chip">{j.trait}</span>
                     <span className="job-desc">{j.traitDesc}</span>
                     <span className="job-goal">
-                      🎯 {j.goal}
+                      <ItemIcon id="ui-target" size={16} /> {j.goal}
                       {meta.titles.length > 0 && <span className="muted"> → 칭호 「{j.goalTitle}」</span>}
                     </span>
                   </span>
@@ -73,7 +75,7 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
             <h3 className="section-title">난이도</h3>
             <div className="seg">
               {DIFFS.map((d) => (
-                <button key={d.id} className={`seg-btn ${difficulty === d.id ? 'selected' : ''}`} onClick={() => setDifficulty(d.id)}>
+                <button key={d.id} className={`seg-btn ${difficulty === d.id ? 'selected' : ''}`} aria-pressed={difficulty === d.id} onClick={() => setDifficulty(d.id)}>
                   {d.name}
                 </button>
               ))}
@@ -94,8 +96,8 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
                 onChange={(e) => setSeed(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
               />
               {!initial.daily && (
-                <button className="btn btn-small" onClick={() => setSeed(randomSeed())}>
-                  🎲
+                <button className="btn btn-small" aria-label="새 섬 번호 뽑기" onClick={() => setSeed(randomSeed())}>
+                  <ItemIcon id="ui-dice" size={20} />
                 </button>
               )}
             </div>
@@ -107,7 +109,7 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
 
           <div className="howto">
             <b>조작</b> ←→/AD 또는 화면 탭으로 이동 · ↑↓/WS로 사다리 오르내리기 · Space/E 또는 Ⓐ 버튼으로 뒤지기·줍기 · 60초 안에 맨 위 갑판의
-            🛟구명보트에 타면 된다. 잠기는 방은 없으니 어느 방이든 들어갈 수 있다.
+            <ItemIcon id="ui-lifebuoy" size={16} />구명보트에 타면 된다. 잠기는 방은 없으니 어느 방이든 들어갈 수 있다.
           </div>
 
           <button

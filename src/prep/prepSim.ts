@@ -102,7 +102,7 @@ export class PrepSim {
   result: PrepResult | null = null;
   searchedCount = 0;
   /** 이벤트 훅 (사운드 등) */
-  onEvent?: (e: 'pickup' | 'search' | 'warn' | 'board' | 'timeout' | 'denied' | 'drop' | 'step') => void;
+  onEvent?: (e: 'pickup' | 'search' | 'warn' | 'board' | 'timeout' | 'denied' | 'drop' | 'deck' | 'rung') => void;
 
   private version = 0;
   private listeners = new Set<() => void>();
@@ -347,6 +347,8 @@ export class PrepSim {
   }
 
   private onArrive() {
+    // One contact per two tiles keeps running footsteps clear of the countdown.
+    if ((this.px + this.py) % 2 === 0) this.onEvent?.(this.py === this.fromY ? 'deck' : 'rung');
     const r = this.currentRoom();
     if (r) {
       this.lastRoom = r;
@@ -653,7 +655,7 @@ export class PrepSim {
 
   itemLabel(id: string): string {
     const d = content.itemMap[id];
-    return d ? `${d.emoji} ${d.name}` : id;
+    return d ? d.name : id;
   }
 
   /** 렌더링용: 보간된 플레이어 위치 */

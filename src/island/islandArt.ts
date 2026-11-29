@@ -1396,3 +1396,13 @@ export function drawStage(ctx: Ctx, m: StageModel, W: number, t: number): void {
   }
   weatherFx(ctx, W, m, t);
 }
+
+/** 직업 선택 화면용 정지 초상. 플레이 중의 스프라이트와 팔레트를 그대로 쓴다. */
+export function drawJobPortrait(ctx: Ctx, look: Look): void {
+  ctx.clearRect(0, 0, 32, 40);
+  ctx.imageSmoothingEnabled = false;
+  ctx.save();
+  ctx.translate(0, -19);
+  drawPerson(ctx, look, 16, false, 1, 0, { pose: 'stand', bent: false, dy: 0, lying: false, mark: null });
+  ctx.restore();
+}

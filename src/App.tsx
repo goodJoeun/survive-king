@@ -1,4 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { attachAudio, setTheme } from './core/sfx';
+import SoundButton from './ui/components/SoundButton';
 import { content } from './content';
 import type { Difficulty, JobId } from './content/types';
 import { Rng, dailySeed, randomSeed } from './core/rng';
@@ -57,6 +59,14 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);
+
+  useEffect(attachAudio, []);
+  const endingGrade = run?.ending && content.endingMap[run.ending.id].grade;
+  useEffect(() => {
+    if (screen === 'prep' || screen === 'island') return;
+    setTheme(screen === 'ending' && endingGrade ? endingGrade : 'harbor');
+    return () => setTheme(null);
+  }, [screen, endingGrade]);
 
   const startSetup = (daily: boolean) => {
     setSetup({
@@ -173,6 +183,7 @@ export default function App() {
         />
       )}
       {screen === 'codex' && <Codex meta={meta} onBack={() => setScreen(run?.phase === 'ended' ? 'ending' : 'title')} />}
+      {screen !== 'prep' && screen !== 'island' && <footer className="center"><SoundButton /></footer>}
     </div>
   );
 }

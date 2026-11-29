@@ -7,7 +7,7 @@
   user-select: none;
   background: #1a4878;
 }
-.imap canvas {
+.imap > canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -47,8 +47,12 @@
   position: absolute;
   z-index: 2;
   font-family: var(--pixel);
-  font-size: 10px;
-  line-height: 1.25;
+  font-size: 11px;
+  line-height: 1.3;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   white-space: nowrap;
   color: var(--ink);
   background: #fffaf0;
@@ -144,3 +148,15 @@ button.imap-label:active {
     animation: none;
   }
 }
+
+/* 지도의 장소 이름은 작아도 초점과 터치 영역이 분명해야 한다. */
+button.imap-label:focus-visible {
+  outline: 2px solid #fffaf0;
+  outline-offset: 2px;
+}
+
+.imap-chip { display: inline-flex; align-items: center; gap: 4px; }
+.imap-label.here { flex-direction: row; align-items: center; gap: 2px; }
+
+.imap-worker { display: inline-flex; align-items: center; gap: 2px; }
+.imap-worker .person-icon { width: 16px; height: 20px; }

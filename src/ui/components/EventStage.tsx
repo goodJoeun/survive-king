@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { STAGE_H, drawStage } from '../../island/islandArt';
 import { SCENE_LABEL, placeStage, stageModel } from '../../island/scene';
 import type { RunState } from '../../survival/state';
+import ItemIcon, { ItemSymbol } from './ItemIcon';
+import { isDark } from '../../survival/world';
 
 /** 원본 너비가 이쯤 되도록 정수배를 고른다 (도트가 뭉개지지 않게) */
 const TARGET_W = 145;
@@ -55,8 +57,9 @@ export default function EventStage({ run, place }: { run: RunState; place?: bool
           style={{ width: size.w * size.scale, height: STAGE_H * size.scale }}
         />
       )}
+      {place && isDark(run.clock) && <span className="stage-night-mark" aria-hidden="true"><ItemIcon id="ui-moon" size={20} /></span>}
       <span className="stage-place">
-        {label.emoji} {label.name}
+        <ItemSymbol symbol={label.emoji} size={16} /> {label.name}
       </span>
     </div>
   );

@@ -1,6 +1,8 @@
 import { content } from '../../content';
 import { dailySeed } from '../../core/rng';
 import type { Meta } from '../../core/save';
+import { TitleArt } from '../components/GameArt';
+import ItemIcon from '../components/ItemIcon';
 
 interface Props {
   meta: Meta;
@@ -20,22 +22,20 @@ export default function Title({ meta, hasRun, challengeSeed, onNew, onDaily, onC
       <div className="title-hero">
         <div className="title-scene-wrap" aria-hidden>
           <div className="title-scene">
-            <span className="scene-ship">🛳️</span>
-            <span className="scene-wave w1" />
-            <span className="scene-wave w2" />
+            <TitleArt />
           </div>
           <span className="scene-badge">
             <b>60</b>
             <small>초</small>
           </span>
         </div>
-        <p className="title-kicker">무인도 서바이벌</p>
         <h1 className="title-logo">
           <span>다섯 칸만</span>
           <span>챙겨라!</span>
         </h1>
         <p className="title-sub">
-          가라앉는 배에서 <b>60초</b>. 가방은 <b>다섯 칸</b>.
+          <span className="title-genre">무인도 서바이벌</span>
+          <span className="title-premise">가라앉는 배에서 <b>60초</b>.</span>{' '}<span className="title-premise">가방은 <b>다섯 칸</b>.</span>
           <br />
           너라면 뭘 챙길래?
         </p>
@@ -44,7 +44,7 @@ export default function Title({ meta, hasRun, challengeSeed, onNew, onDaily, onC
       <div className="title-side">
         {challengeSeed && (
           <div className="challenge-banner">
-            📨 도전장이 도착했다 — <b>섬 {challengeSeed}</b>
+            <ItemIcon id="ui-challenge" size={20} /> 도전장이 도착했다 — <b>섬 {challengeSeed}</b>
             <br />
             <span className="muted">친구와 같은 배, 같은 섬, 같은 운으로 겨룬다.</span>
           </div>
@@ -60,10 +60,10 @@ export default function Title({ meta, hasRun, challengeSeed, onNew, onDaily, onC
             {challengeSeed ? '도전장 받기' : '새 게임'}
           </button>
           <button className="btn btn-big" onClick={onDaily}>
-            🌅 오늘의 섬 <span className="muted small">{dailySeed()}</span>
+            <ItemIcon id="ui-dawn" /> 오늘의 섬 <span className="muted small">{dailySeed()}</span>
           </button>
           <button className="btn" onClick={onCodex}>
-            📖 도감{' '}
+            <ItemIcon id="ui-book" /> 도감{' '}
             <span className="muted small">
               엔딩 {endingCount}/{content.endings.length} · 숨은 용도 {meta.hiddenFound.length}
             </span>

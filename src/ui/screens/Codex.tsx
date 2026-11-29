@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ItemIcon from '../components/ItemIcon';
 import { content } from '../../content';
 import type { Meta } from '../../core/save';
 import { TITLES } from '../../survival/titles';
@@ -18,9 +19,9 @@ export default function Codex({ meta, onBack }: { meta: Meta; onBack: () => void
     <div className="screen codex-screen">
       <header className="screen-head">
         <button className="btn btn-ghost" onClick={onBack}>
-          ← 뒤로
+          <ItemIcon id="ui-back" size={20} /> 뒤로
         </button>
-        <h2>📖 도감</h2>
+        <h2><ItemIcon id="ui-book" size={28} /> 도감</h2>
       </header>
       <p className="muted small center">실패한 판도 도감을 채운다. 헛판은 없다.</p>
       <div className="tabs">
@@ -42,8 +43,8 @@ export default function Codex({ meta, onBack }: { meta: Meta; onBack: () => void
         <>
           <div className="codex-grid">
             {content.items.map((it) => (
-              <button key={it.id} className={`codex-cell ${seen.has(it.id) ? 'seen' : ''} ${hidden.has(it.id) ? 'found' : ''} ${sel === it.id ? 'sel' : ''}`} onClick={() => setSel(it.id)}>
-                <span className="codex-emoji">{seen.has(it.id) || hidden.has(it.id) ? it.emoji : '❔'}</span>
+              <button key={it.id} className={`codex-cell ${seen.has(it.id) ? 'seen' : ''} ${hidden.has(it.id) ? 'found' : ''} ${sel === it.id ? 'sel' : ''}`} aria-label={seen.has(it.id) || hidden.has(it.id) ? it.name : '미발견 물건'} aria-pressed={sel === it.id} onClick={() => setSel(it.id)}>
+                <span className="codex-art"><ItemIcon id={seen.has(it.id) || hidden.has(it.id) ? it.id : 'unknown'} size={48} /></span>
                 <small>{seen.has(it.id) || hidden.has(it.id) ? it.name : '???'}</small>
               </button>
             ))}
@@ -51,7 +52,7 @@ export default function Codex({ meta, onBack }: { meta: Meta; onBack: () => void
           {selected && (
             <div className="codex-detail">
               <b>
-                {selected.emoji} {selected.name}
+                <ItemIcon id={selected.id} /> {selected.name}
               </b>{' '}
               {selected.heavy && <span className="chip chip-warn">무거움</span>}
               <p className="small">주 용도: {selected.use}</p>

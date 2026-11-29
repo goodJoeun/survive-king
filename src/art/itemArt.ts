@@ -1,0 +1,280 @@
+/** 공용 24×24 아이템 도트. React, Phaser, 공유 카드가 같은 원본을 사용한다. */
+import { P, Pixels, type PixelContext as Ctx } from './pixels';
+import { UI_ART } from './uiArt';
+export const ITEM_ICON_SIZE = 24;
+type Draw = (p: Pixels) => void;
+const ITEMS: Record<string, Draw> = {
+  ramen: p => {
+    p.box(4, 8, 16, 5, P.white); p.box(6, 12, 12, 9, P.red);
+    p.r(P.gold, 7, 13, 10, 2); p.r(P.cream, 9, 17, 6, 2);
+    p.line(P.woodDark, 10, 2, 14, 6); p.line(P.woodDark, 14, 2, 18, 6);
+  },
+  canned: p => {
+    p.box(5, 5, 14, 16, P.metal); p.r(P.red, 6, 10, 12, 7);
+    p.r(P.white, 7, 11, 2, 5); p.r(P.gold, 11, 12, 5, 3);
+    p.r(P.grey, 7, 7, 10, 1); p.box(10, 4, 5, 3, P.metal);
+  },
+  rice: p => {
+    p.box(7, 3, 10, 4, P.wood); p.box(5, 7, 14, 15, P.cream);
+    p.r(P.white, 7, 8, 2, 11); p.r(P.red, 10, 12, 6, 5);
+    p.r(P.white, 12, 13, 2, 3); p.r(P.wood, 7, 20, 10, 1);
+  },
+  seeds: p => {
+    p.box(5, 4, 14, 17, P.cream); p.r(P.green, 6, 16, 12, 4);
+    p.line(P.greenDark, 12, 16, 12, 9); p.r(P.green, 8, 8, 4, 3);
+    p.r(P.green, 13, 6, 4, 3); p.r(P.white, 7, 5, 10, 1);
+  },
+  chocolate: p => {
+    p.box(5, 3, 14, 18, P.red); p.r(P.metal, 6, 11, 12, 3);
+    p.r(P.woodDark, 6, 4, 12, 8); p.r(P.wood, 7, 5, 4, 2);
+    p.r(P.wood, 13, 5, 4, 2); p.r(P.wood, 7, 9, 4, 2);
+    p.r(P.wood, 13, 9, 4, 2); p.r(P.gold, 9, 16, 6, 2);
+  },
+  salt: p => {
+    p.box(8, 3, 8, 4, P.metal); p.r(P.ink, 10, 4); p.r(P.ink, 13, 4);
+    p.box(6, 7, 12, 14, P.white); p.r(P.cream, 7, 16, 10, 4);
+    p.r(P.blueDark, 9, 11, 6, 3); p.r(P.white, 8, 9, 1, 6);
+  },
+  bottled_water: p => {
+    p.bottle(P.blue, P.blueDark); p.r(P.white, 8, 13, 8, 4); p.r(P.blueDark, 11, 14, 3, 2);
+  },
+  purifier: p => {
+    p.box(6, 4, 12, 17, P.white); p.r(P.teal, 7, 5, 10, 3);
+    for (let y = 11; y <= 17; y += 4) for (let x = 9; x <= 14; x += 5) p.box(x, y, 3, 3, P.blue);
+  },
+  water_jug: p => {
+    p.box(5, 4, 8, 5, P.teal); p.r(P.white, 7, 5, 4, 2);
+    p.box(14, 3, 5, 4, P.red); p.box(4, 8, 16, 13, P.blue);
+    p.r(P.white, 6, 10, 2, 8); p.r(P.blueDark, 13, 11, 5, 1); p.r(P.blueDark, 13, 15, 5, 1);
+  },
+  lighter: p => {
+    p.box(8, 10, 9, 12, P.red); p.box(8, 7, 9, 5, P.metal);
+    p.r(P.grey, 9, 8, 3, 2); p.r(P.gold, 13, 3, 2, 4);
+    p.r(P.red, 12, 4, 4, 3); p.r(P.white, 13, 5, 2, 2); p.r('#ed8b65', 10, 13, 1, 6);
+  },
+  matches: p => {
+    p.box(4, 8, 16, 13, P.cream); p.r(P.red, 5, 10, 14, 5);
+    p.r(P.woodDark, 5, 18, 14, 2); p.r(P.gold, 8, 11, 7, 3);
+    p.line(P.ink, 15, 3, 18, 7, 2); p.line(P.wood, 15, 4, 18, 7); p.box(13, 1, 4, 4, P.red);
+  },
+  magnifier: p => {
+    p.line(P.ink, 13, 13, 19, 19, 4); p.line(P.wood, 14, 14, 20, 20, 2);
+    p.oval(3, 2, 14, 14, P.blue); p.r(P.white, 6, 5, 5, 1); p.r(P.white, 5, 6, 1, 4);
+  },
+  knife: p => {
+    p.line(P.ink, 5, 19, 17, 7, 3); p.line(P.wood, 5, 20, 10, 15);
+    for (let i = 0; i < 9; i++) p.r(P.metal, 11 + i, 13 - i, 2, 3);
+    p.line(P.white, 12, 13, 20, 5); p.r(P.gold, 7, 18);
+  },
+  axe: p => {
+    p.line(P.ink, 6, 20, 16, 5, 3); p.line(P.wood, 7, 20, 17, 5);
+    p.box(4, 3, 13, 7, P.metal); p.r(P.grey, 5, 8, 8, 2);
+    p.r(P.white, 5, 4, 9, 1); p.r(P.ink, 4, 10, 5, 1);
+  },
+  shovel: p => {
+    p.box(9, 2, 7, 5, P.wood); p.r(P.white, 11, 3, 3, 2);
+    p.box(11, 6, 3, 10, P.wood); p.box(7, 14, 11, 6, P.metal);
+    p.r(P.ink, 8, 20, 9, 1); p.r(P.ink, 10, 21, 5, 1); p.r(P.white, 9, 15, 2, 3);
+  },
+  pot: p => {
+    p.box(1, 10, 22, 4, P.metal); p.box(5, 9, 14, 12, P.grey);
+    p.r(P.metal, 6, 10, 12, 2); p.r(P.white, 7, 13, 2, 5);
+    p.box(4, 7, 16, 3, P.metal); p.box(9, 4, 6, 4, P.woodDark);
+  },
+  rope: p => {
+    p.oval(4, 3, 16, 17, P.wood); p.oval(7, 6, 10, 11, P.gold);
+    p.oval(10, 9, 4, 5, P.cream); p.line(P.ink, 16, 15, 21, 21, 2);
+    p.line(P.wood, 16, 16, 20, 21); p.r(P.cream, 7, 5, 5, 1);
+  },
+  duct_tape: p => {
+    p.box(13, 14, 8, 6, P.teal); p.oval(3, 4, 17, 16, P.teal);
+    p.oval(8, 8, 7, 8, P.cream); p.r(P.white, 6, 6, 7, 1); p.r('#50b6aa', 5, 8, 1, 7);
+  },
+  fishing_rod: p => {
+    p.line(P.ink, 3, 20, 15, 2, 3); p.line(P.wood, 4, 20, 16, 2);
+    p.line(P.grey, 17, 3, 20, 7); p.line(P.grey, 20, 7, 20, 17);
+    p.r(P.metal, 18, 18, 3, 1); p.r(P.ink, 17, 16, 1, 2); p.box(5, 15, 5, 4, P.metal);
+  },
+  flashlight: p => {
+    p.box(8, 10, 8, 12, P.gold); p.box(6, 5, 12, 7, P.grey);
+    p.box(7, 3, 10, 4, P.cream); p.r(P.white, 9, 4, 6, 1);
+    p.r(P.red, 11, 13, 2, 3); p.r(P.cream, 10, 18, 4, 1);
+  },
+  tent: p => {
+    for (let y = 5; y <= 20; y++) {
+      const half = Math.floor((y - 4) / 2); p.r(P.ink, 12 - half, y, half * 2 + 1);
+      if (half > 0) p.r(P.green, 13 - half, y, half * 2 - 1);
+    }
+    p.r(P.ink, 2, 21, 20, 1); p.line(P.cream, 12, 5, 5, 20);
+    p.r(P.ink, 11, 13, 4, 8); p.r(P.woodDark, 12, 15, 2, 6);
+  },
+  tarp: p => {
+    p.box(3, 5, 18, 15, P.blueDark); p.r(P.blue, 4, 6, 16, 3);
+    p.line(P.teal, 4, 18, 19, 8); p.r(P.metal, 4, 6, 2, 2);
+    p.r(P.metal, 18, 6, 2, 2); p.r(P.metal, 4, 17, 2, 2); p.r(P.metal, 18, 17, 2, 2);
+  },
+  sleeping_bag: p => {
+    p.oval(6, 2, 12, 10, P.redDark); p.box(6, 7, 12, 15, P.red);
+    p.r(P.cream, 8, 4, 8, 4); p.r(P.redDark, 7, 12, 10, 1);
+    p.r(P.redDark, 7, 17, 10, 1); p.r(P.gold, 15, 9, 1, 11);
+  },
+  flare: p => {
+    p.box(8, 9, 7, 12, P.red); p.r(P.cream, 9, 16, 5, 3);
+    p.line(P.gold, 11, 7, 11, 1); p.line(P.red, 7, 5, 4, 2); p.line(P.red, 15, 5, 19, 2);
+    p.r(P.white, 10, 5, 3, 3); p.r(P.gold, 4, 8, 2, 2); p.r(P.gold, 18, 8, 2, 2);
+  },
+  radio: p => {
+    p.line(P.ink, 6, 8, 6, 1, 2); p.box(4, 7, 16, 15, P.teal);
+    p.box(7, 9, 10, 5, P.cream); p.r(P.greenDark, 9, 11, 5, 1);
+    for (let y = 16; y <= 19; y += 2) p.r(P.ink, 7, y, 7, 1);
+    p.box(16, 17, 3, 3, P.gold); p.r('#50b6aa', 5, 9, 1, 9);
+  },
+  mirror: p => {
+    p.box(10, 14, 4, 8, P.wood); p.oval(4, 1, 16, 16, P.gold);
+    p.oval(6, 3, 12, 12, P.blue); p.line(P.white, 8, 10, 14, 4); p.r(P.white, 9, 11, 4, 1);
+  },
+  whistle: p => {
+    p.line(P.ink, 6, 4, 12, 3); p.line(P.wood, 6, 5, 12, 4);
+    p.oval(3, 9, 12, 12, P.gold); p.box(11, 8, 10, 7, P.gold);
+    p.r(P.ink, 16, 9, 4, 2); p.r(P.white, 6, 12, 4, 1); p.r(P.wood, 6, 17, 4, 2);
+  },
+  first_aid: p => {
+    p.box(8, 3, 8, 5, P.metal); p.r(P.cream, 10, 4, 4, 2);
+    p.box(3, 7, 18, 15, P.white); p.r(P.metal, 4, 19, 16, 2);
+    p.r(P.red, 10, 10, 4, 8); p.r(P.red, 8, 12, 8, 4);
+  },
+  antibiotics: p => {
+    p.box(5, 3, 14, 18, P.metal);
+    for (let y = 6; y <= 15; y += 8) {
+      p.box(8, y, 9, 5, P.white); p.r(P.red, 9, y + 1, 3, 3); p.r(P.grey, 7, y + 5, 11, 1);
+    }
+  },
+  sunscreen: p => {
+    p.bottle(P.white, P.gold); p.r(P.gold, 8, 18, 8, 2);
+    p.oval(10, 11, 5, 5, P.gold); p.r(P.gold, 12, 9); p.r(P.gold, 12, 17);
+    p.r(P.gold, 8, 13); p.r(P.gold, 16, 13);
+  },
+  volleyball: p => {
+    p.oval(3, 3, 18, 18, P.white); p.line(P.blueDark, 5, 7, 16, 18);
+    p.line(P.blueDark, 10, 4, 18, 12); p.line(P.blueDark, 4, 13, 13, 4);
+    p.line(P.wood, 8, 19, 19, 9);
+  },
+  guitar: p => {
+    p.oval(3, 12, 12, 10, P.wood); p.oval(6, 8, 11, 10, P.gold);
+    p.line(P.ink, 13, 11, 20, 3, 3); p.line(P.wood, 14, 11, 21, 3);
+    p.box(18, 1, 5, 5, P.woodDark); p.oval(8, 12, 5, 5, P.ink);
+    p.line(P.cream, 9, 19, 20, 4); p.r(P.ink, 6, 18, 5, 1);
+  },
+  cards: p => {
+    p.box(3, 3, 14, 17, P.red); p.r(P.cream, 5, 5, 10, 1);
+    p.box(8, 6, 13, 17, P.white); p.r(P.red, 11, 11, 7, 3);
+    p.r(P.red, 12, 14, 5, 2); p.r(P.red, 13, 16, 3, 1); p.r(P.red, 10, 8, 2, 2);
+  },
+  diary: p => {
+    p.book(4, 4, P.redDark); p.r(P.gold, 9, 7, 5, 3);
+    p.line(P.ink, 19, 5, 19, 20, 2); p.r(P.gold, 19, 6, 1, 12); p.r(P.metal, 19, 18, 1, 2);
+  },
+  charm: p => {
+    p.line(P.wood, 7, 5, 12, 1); p.line(P.wood, 12, 1, 17, 5);
+    p.box(6, 6, 12, 16, P.redDark); p.r(P.red, 7, 7, 10, 13);
+    p.r(P.gold, 10, 9, 4, 2); p.r(P.gold, 9, 13, 6, 1); p.r(P.gold, 11, 12, 2, 6);
+  },
+  encyclopedia: p => {
+    p.book(8, 5, P.blueDark); p.book(3, 2, P.greenDark);
+    p.r(P.gold, 8, 5, 5, 5); p.r(P.green, 10, 6, 2, 3);
+  },
+  sea_map: p => {
+    p.box(2, 5, 20, 15, P.cream); p.r(P.white, 3, 6, 18, 2);
+    p.r(P.wood, 8, 6, 1, 13); p.r(P.wood, 15, 6, 1, 13);
+    p.r(P.blue, 4, 11, 3, 5); p.r(P.green, 10, 9, 4, 6);
+    p.line(P.red, 17, 10, 20, 14); p.line(P.red, 20, 10, 17, 14);
+  },
+  smartphone: p => {
+    p.box(6, 2, 12, 21, P.grey); p.box(7, 5, 10, 14, P.blueDark);
+    p.r(P.blue, 8, 6, 8, 9); p.line(P.white, 8, 10, 12, 6);
+    p.r(P.white, 10, 3, 4, 1); p.r(P.metal, 11, 20, 2, 1);
+  },
+  solar_charger: p => {
+    p.box(3, 4, 18, 15, P.metal); p.r(P.blueDark, 4, 5, 16, 13);
+    for (let x = 8; x <= 16; x += 4) p.r(P.blue, x, 5, 1, 13);
+    for (let y = 9; y <= 13; y += 4) p.r(P.blue, 4, y, 16, 1);
+    p.line(P.ink, 11, 19, 11, 22); p.r(P.red, 12, 21, 4, 2);
+  },
+  handbag: p => {
+    p.box(7, 3, 10, 8, P.woodDark); p.r(P.cream, 9, 5, 6, 4);
+    p.box(3, 9, 18, 13, P.wood); p.r(P.woodDark, 4, 14, 16, 1);
+    p.box(10, 13, 5, 4, P.gold); p.r(P.cream, 5, 10, 1, 10);
+  },
+  dog: p => {
+    p.line(P.ink, 3, 13, 2, 8, 2); p.box(4, 11, 13, 7, P.wood);
+    p.box(14, 5, 7, 9, P.wood); p.r(P.ink, 18, 4, 3, 5);
+    p.r(P.cream, 18, 10, 4, 3); p.r(P.ink, 21, 10); p.r(P.ink, 17, 8);
+    p.r(P.ink, 5, 17, 3, 4); p.r(P.ink, 13, 17, 3, 4);
+    p.r(P.wood, 6, 17, 1, 3); p.r(P.wood, 14, 17, 1, 3); p.r(P.red, 15, 13, 4, 1);
+  },
+  cat: p => {
+    p.line(P.ink, 4, 15, 2, 10, 2); p.box(5, 12, 12, 7, P.grey);
+    p.box(13, 7, 8, 8, P.grey); p.r(P.ink, 13, 4, 3, 4); p.r(P.ink, 18, 4, 3, 4);
+    p.r(P.wood, 14, 6); p.r(P.wood, 19, 6); p.r(P.gold, 15, 10); p.r(P.gold, 19, 10);
+    p.r(P.white, 16, 12, 3, 1); p.r(P.ink, 7, 13, 1, 4); p.r(P.ink, 10, 13, 1, 4);
+    p.r(P.ink, 6, 18, 3, 3); p.r(P.ink, 14, 18, 3, 3);
+  },
+};
+const EXTRAS: Record<string, Draw> = {
+  unknown: p => {
+    p.box(5, 4, 14, 17, P.grey); p.r(P.metal, 8, 7, 7, 2);
+    p.r(P.metal, 13, 9, 2, 3); p.r(P.metal, 10, 11, 5, 2);
+    p.r(P.metal, 10, 13, 2, 2); p.r(P.white, 10, 17, 2, 2);
+  },
+  resource_water: p => {
+    for (let y = 3; y < 13; y++) {
+      const half = Math.floor((y - 2) / 2); p.r(P.ink, 12 - half, y, half * 2 + 1);
+      if (half) p.r(P.blue, 13 - half, y, half * 2 - 1);
+    }
+    p.oval(6, 10, 13, 12, P.blue); p.r(P.white, 9, 13, 2, 5);
+  },
+  resource_food: p => {
+    p.line(P.ink, 5, 6, 18, 18, 4); p.line(P.cream, 6, 7, 19, 19, 2);
+    p.oval(8, 3, 13, 14, P.wood); p.r(P.redDark, 12, 5, 5, 9);
+    p.r(P.cream, 14, 7, 2, 5); p.oval(2, 15, 5, 6, P.white);
+  },
+  resource_wood: p => {
+    p.box(3, 6, 16, 6, P.wood); p.oval(15, 6, 7, 6, P.cream);
+    p.box(2, 13, 16, 7, P.woodDark); p.oval(14, 13, 8, 7, P.wood);
+    p.r(P.cream, 4, 7, 9, 1); p.r(P.wood, 3, 14, 8, 1); p.r(P.ink, 18, 15, 1, 3);
+  },
+  resource_materials: p => {
+    p.box(3, 5, 16, 6, P.redDark); p.r(P.red, 4, 6, 14, 3);
+    p.box(6, 11, 16, 7, P.redDark); p.r(P.red, 7, 12, 14, 3);
+    p.r(P.cream, 9, 12, 1, 3); p.r(P.cream, 16, 6, 1, 3);
+  },
+  resource_gold: p => {
+    p.box(4, 13, 16, 6, P.gold); p.r(P.wood, 5, 16, 14, 2);
+    p.box(7, 7, 14, 6, P.gold); p.r(P.cream, 8, 8, 12, 1);
+    p.oval(3, 2, 10, 13, P.gold); p.r(P.cream, 6, 5, 2, 6);
+  },
+};
+export const ITEM_ART_IDS: readonly string[] = Object.keys(ITEMS);
+export const RESOURCE_ART: Record<string, string> = {
+  water: 'resource_water', food: 'resource_food', ramen: 'ramen', rice: 'rice',
+  wood: 'resource_wood', materials: 'resource_materials', gold: 'resource_gold',
+};
+/** DOM 없는 팔레트 도형. 에셋 누락·경계 검증에서도 같은 그림을 검사한다. */
+export function paintItem(ctx: Ctx, id: string): void {
+  ctx.clearRect(0, 0, ITEM_ICON_SIZE, ITEM_ICON_SIZE);
+  (Object.hasOwn(ITEMS, id) ? ITEMS[id] : Object.hasOwn(EXTRAS, id) ? EXTRAS[id] : Object.hasOwn(UI_ART, id) ? UI_ART[id] : EXTRAS.unknown)(new Pixels(ctx));
+}
+const cache = new Map<string, HTMLCanvasElement>();
+export function itemSprite(id: string): HTMLCanvasElement {
+  const key = Object.hasOwn(ITEMS, id) || Object.hasOwn(EXTRAS, id) || Object.hasOwn(UI_ART, id) ? id : 'unknown';
+  let c = cache.get(key);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = c.height = ITEM_ICON_SIZE;
+    paintItem(c.getContext('2d')!, key); cache.set(key, c);
+  }
+  return c;
+}
+export function drawItemIcon(ctx: CanvasRenderingContext2D, id: string, x: number, y: number, size = ITEM_ICON_SIZE): void {
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(itemSprite(id), x, y, size, size);
+}

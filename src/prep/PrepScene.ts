@@ -4,6 +4,7 @@
  * 메뉴(가구 열기·가방 교체·탑승 확인 등)가 열려 있으면 키 입력을 React 쪽 메뉴로 넘긴다.
  */
 import Phaser from 'phaser';
+import { ITEM_ART_IDS, itemSprite } from '../art/itemArt';
 import type { Dir, PrepSim } from './prepSim';
 import { ART, PLAYER_H, drawBoat, drawBubble, drawFurniture, drawPlayerFrames, drawShipBase } from './pixelArt';
 import { CONTAINERS, type ContainerKind, H, W, WATERLINE, idx } from './shipGen';
@@ -23,7 +24,6 @@ export interface PrepUi {
   menuKey(k: MenuKey): void;
 }
 
-const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 export const PIXEL_FONT = 'Galmuri11, "Malgun Gothic", sans-serif';
 const PIXEL_FONT_SMALL = 'Galmuri9, Galmuri11, "Malgun Gothic", sans-serif';
 
@@ -51,7 +51,7 @@ export class PrepScene extends Phaser.Scene {
   private furnSprites = new Map<number, Phaser.GameObjects.Image>();
   private furnLabels = new Map<number, Phaser.GameObjects.Text>();
   private bubbles = new Map<number, Phaser.GameObjects.Image>();
-  private itemTexts = new Map<number, Phaser.GameObjects.Text>();
+  private itemSprites = new Map<number, Phaser.GameObjects.Image>();
   private roomLabels = new Map<string, Phaser.GameObjects.Text>();
   private player!: Phaser.GameObjects.Image;
   private mini!: Phaser.Cameras.Scene2D.Camera;
@@ -83,6 +83,13 @@ export class PrepScene extends Phaser.Scene {
     this.addTex('ship-base', drawShipBase(sim.layout));
     this.addTex('bubble', drawBubble());
     this.addTex('boat', drawBoat());
+    // Phaser가 종료 시 텍스처를 해제해도 공용 원본은 보존한다.
+    for (const id of [...ITEM_ART_IDS, 'unknown']) {
+      const source = itemSprite(id), texture = document.createElement('canvas');
+      texture.width = source.width; texture.height = source.height;
+      texture.getContext('2d')!.drawImage(source, 0, 0);
+      this.addTex(`item-${id}`, texture);
+    }
     for (const k of KINDS) this.addTex(`furn-${k}`, drawFurniture(k, CONTAINERS[k].w, CONTAINERS[k].h));
     const frames = drawPlayerFrames();
     frames.side.forEach((c, i) => this.addTex(`pl-side-${i}`, c));
@@ -403,14 +410,14 @@ export class PrepScene extends Phaser.Scene {
     const alive = new Set<number>();
     for (const it of sim.layout.floorItems) {
       alive.add(it.uid);
-      let txt = this.itemTexts.get(it.uid);
+      let txt = this.itemSprites.get(it.uid);
       if (!txt) {
         txt = this.add
-          .text(0, 0, this.emojiFor(it.id), { fontFamily: EMOJI_FONT, fontSize: '20px', resolution: 3 })
+          .image(0, 0, `item-${ITEM_ART_IDS.includes(it.id) ? it.id : 'unknown'}`)
           .setOrigin(0.5, 1)
           .setDepth(4);
-        txt.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
-        this.itemTexts.set(it.uid, txt);
+        txt.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.itemSprites.set(it.uid, txt);
       }
       const baseY = (it.y + 1) * TILE - 3;
       txt.setPosition(it.x * TILE + TILE / 2, baseY - Math.round(Math.abs(Math.sin(t * 3 + it.uid)) * 3));
@@ -430,10 +437,10 @@ export class PrepScene extends Phaser.Scene {
         }
       }
     }
-    for (const [uid, txt] of this.itemTexts) {
+    for (const [uid, txt] of this.itemSprites) {
       if (!alive.has(uid)) {
         txt.destroy();
-        this.itemTexts.delete(uid);
+        this.itemSprites.delete(uid);
       }
     }
 
@@ -537,17 +544,9 @@ export class PrepScene extends Phaser.Scene {
     cam.setRotation(this.angle);
   }
 
-  private emojiFor(id: string): string {
-    if (id === 'dog') return '🐕';
-    if (id === 'cat') return '🐈';
-    return ITEM_EMOJI[id] ?? '❔';
-  }
 }
 
-let ITEM_EMOJI: Record<string, string> = {};
-
-export function createPrepGame(parent: HTMLElement, sim: PrepSim, emoji: Record<string, string>, ui: PrepUi): Phaser.Game {
-  ITEM_EMOJI = emoji;
+export function createPrepGame(parent: HTMLElement, sim: PrepSim, ui: PrepUi): Phaser.Game {
   return new Phaser.Game({
     type: Phaser.AUTO,
     parent,

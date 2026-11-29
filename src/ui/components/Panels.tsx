@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import ItemIcon, { ItemSymbol, PixelText } from './ItemIcon';
+import { FACILITY_ART, WEATHER_ART } from '../../art/uiArt';
+import type { FacilityId } from '../../content/types';
+import { PersonIcon } from './GameArt';
 import { WEATHERS } from '../../content/types';
-import { play } from '../../core/sfx';
+import { play, type Sfx } from '../../core/sfx';
 import { type ActionOption, FATIGUE_LIMIT, effortName, fatigue, listActions, performAction } from '../../survival/actions';
 import {
   DAWN,
@@ -36,6 +40,12 @@ import { CAT_NAME, deltaList } from '../format';
 import EventStage from './EventStage';
 import { previewRoute } from './IslandMap';
 
+const actionSound: Record<ActionOption['kind'], Sfx> = {
+  travel: 'step', explore: 'step', survey: 'search', task: 'gather', fish: 'water',
+  build: 'build', signal: 'signal', rest: 'rest', rule: 'page', distill: 'water',
+  dig: 'gather', voyage: 'water', consume: 'pickup', night: 'embers',
+};
+
 type OnChange = (r: RunState) => void;
 
 function Deltas({ d }: { d?: Record<string, number> }) {
@@ -45,7 +55,7 @@ function Deltas({ d }: { d?: Record<string, number> }) {
     <div className="deltas">
       {list.map((x) => (
         <span key={x.key} className={`delta ${x.value > 0 ? 'up' : 'down'}`}>
-          {x.label} {x.value > 0 ? '+' : ''}
+          <PixelText text={x.label} /> {x.value > 0 ? '+' : ''}
           {x.value}
         </span>
       ))}
@@ -74,9 +84,9 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
     play('click');
   };
   const rows = [
-    ...run.people.map((p) => ({ id: p.id, label: `${p.emoji} ${p.name}`, hunger: p.hunger, thirst: p.thirst, pet: false })),
+    ...run.people.map((p) => ({ person: p, id: p.id, label: p.name, hunger: p.hunger, thirst: p.thirst, pet: false })),
     ...(run.pet && petPresent(run)
-      ? [{ id: 'pet', label: `${run.pet.kind === 'dog' ? '🐕' : '🐈'} ${run.pet.name}`, hunger: run.pet.hunger, thirst: -1, pet: true }]
+      ? [{ person: null, id: 'pet', label: run.pet.name, hunger: run.pet.hunger, thirst: -1, pet: true }]
       : []),
   ];
   const landing = run.day === 1 ? run.page.lines.filter((l) => l.kind !== 'weather') : [];
@@ -84,7 +94,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
     <div className="panel">
       {landing.length > 0 && (
         <div className="landing">
-          <b>🏝️ 상륙</b>
+          <b><ItemIcon id="ui-island" size={18} /> 상륙</b>
           {landing.map((l, i) => (
             <p key={i} className={l.kind === 'alert' ? 'bad' : ''}>
               {l.text}
@@ -94,19 +104,19 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
       )}
       <div className="forecast">
         <div className="fc-head">
-          <span className="fc-weather">{WEATHER_INFO[run.weather].emoji}</span>
+          <span className="fc-weather"><ItemIcon id={WEATHER_ART[run.weather]} size={48} /></span>
           <div>
             <b>오늘의 섬 · {WEATHER_INFO[run.weather].name}</b>
             <p className="small">{WEATHER_HINT[run.weather]}</p>
           </div>
         </div>
         <div className="fc-row">
-          <span>🌅 해 뜸 {fmtClock(DAWN)}</span>
-          <span>🌇 해 짐 {fmtClock(SUNSET)}</span>
-          <span>🌊 썰물 {lowTides(run.day).map(fmtClock).join(' · ') || '없음'}</span>
+          <span><ItemIcon id="ui-dawn" size={14} /> 해 뜸 {fmtClock(DAWN)}</span>
+          <span><ItemIcon id="ui-dusk" size={14} /> 해 짐 {fmtClock(SUNSET)}</span>
+          <span><ItemIcon id="ui-tide" size={14} /> 썰물 {lowTides(run.day).map(fmtClock).join(' · ') || '없음'}</span>
           {run.flags.wxAt !== undefined && (
             <span className="fc-shift">
-              🔮 {DAY_PART_NAME[dayPart(run.flags.wxAt)]}쯤 {WEATHER_INFO[WEATHERS[run.flags.wxTo ?? 0]].emoji} 날씨가 바뀔 것 같다
+              <ItemIcon id="ui-forecast" size={14} /> {DAY_PART_NAME[dayPart(run.flags.wxAt)]}쯤 <ItemIcon id={WEATHER_ART[WEATHERS[run.flags.wxTo ?? 0]]} size={16} label={WEATHER_INFO[WEATHERS[run.flags.wxTo ?? 0]].name} /> 날씨가 바뀔 것 같다
             </span>
           )}
         </div>
@@ -119,15 +129,15 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
       <div className="alloc-rows">
         {rows.map((r) => (
           <div key={r.id} className="alloc-row">
-            <span className="alloc-name">{r.label}</span>
-            <button className={`alloc-toggle ${alloc.food[r.id] ? 'on' : ''}`} onClick={() => toggle('food', r.id)}>
-              🍖 <small>{Math.round(r.hunger)}</small>
+            <span className="alloc-name">{r.person ? <PersonIcon person={r.person} job={run.job} day={run.day} /> : <ItemIcon id={run.pet?.kind ?? 'dog'} />}<span>{r.label}</span></span>
+            <button className={`alloc-toggle ${alloc.food[r.id] ? 'on' : ''}`} aria-label={`${r.label} 식량 배분`} aria-pressed={!!alloc.food[r.id]} onClick={() => toggle('food', r.id)}>
+              <ItemIcon id="resource_food" size={20} /> <small>{Math.round(r.hunger)}</small>
             </button>
             {r.pet ? (
               <span className="alloc-toggle ghost" />
             ) : (
-              <button className={`alloc-toggle ${alloc.water[r.id] ? 'on' : ''}`} onClick={() => toggle('water', r.id)}>
-                💧 <small>{Math.round(r.thirst)}</small>
+              <button className={`alloc-toggle ${alloc.water[r.id] ? 'on' : ''}`} aria-label={`${r.label} 물 배분`} aria-pressed={!!alloc.water[r.id]} onClick={() => toggle('water', r.id)}>
+                <ItemIcon id="resource_water" size={20} /> <small>{Math.round(r.thirst)}</small>
               </button>
             )}
           </div>
@@ -141,13 +151,14 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
             return (
               <div key={m.id} className="job-row">
                 <span className="alloc-name">
-                  {m.emoji} {m.name}
+                  <PersonIcon person={m} job={run.job} day={run.day} /> {m.name}
                 </span>
                 <span className="job-btns" role="radiogroup" aria-label={`${m.name}의 오늘 일`}>
                   {(Object.keys(JOB_INFO) as CompanionJob[]).map((j) => (
                     <button
                       key={j}
                       role="radio"
+                      aria-label={JOB_INFO[j].name}
                       aria-checked={cur === j}
                       className={`job-btn ${cur === j ? 'on' : ''}`}
                       title={`${JOB_INFO[j].name} — ${JOB_INFO[j].desc}`}
@@ -156,7 +167,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
                         onChange(setCompanionJob(run, m.id, j));
                       }}
                     >
-                      {JOB_INFO[j].emoji}
+                      <ItemSymbol symbol={JOB_INFO[j].emoji} size={20} />
                     </button>
                   ))}
                 </span>
@@ -184,11 +195,9 @@ const RESULT_NAME = { crit: '대성공!', ok: '성공', fail: '실패', fumble: 
 export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const v = eventView(run);
   const pick = (index: number) => {
-    play('click');
     const next = chooseOption(run, index);
     const res = next.current?.resolved?.check?.result;
-    if (res === 'crit' || res === 'ok') play('good');
-    else if (res === 'fail' || res === 'fumble') play('bad');
+    play(res === 'ok' ? 'good' : res === 'fail' ? 'bad' : res ?? 'click');
     onChange(next);
   };
   // 키보드: 숫자로 선택지, Enter 로 계속
@@ -297,19 +306,19 @@ export function ClockBar({ run }: { run: RunState }) {
       <div className="clockbar-row">
         <span className="clock-now">
           <span className="clock-icon" aria-hidden>
-            {part === 'night' ? '🌙' : part === 'dusk' ? '🌇' : part === 'dawn' ? '🌅' : '☀️'}
+            <ItemSymbol symbol={part === 'night' ? '🌙' : part === 'dusk' ? '🌇' : part === 'dawn' ? '🌅' : '☀️'} />
           </span>
           <b>{fmtClock(run.clock)}</b>
           <span className="clock-part">{DAY_PART_NAME[part]}</span>
         </span>
         <span className="clock-tide" title="물때: 썰물이면 갯벌이 드러나고 난파선까지 걸어서 간다">
-          🌊 {tide.name}
+          <ItemIcon id="ui-tide" size={16} /> {tide.name}
         </span>
         <span
           className={`clock-fatigue fat-${fat.ratio < 0.5 ? 0 : fat.ratio < 0.8 ? 1 : fat.ratio < 1 ? 2 : 3}`}
           title={`오늘 몸을 쓴 시간 ${fmtDuration(fat.min)} / ${fmtDuration(FATIGUE_LIMIT)}. 넘으면 시간당 체력 -2, 멘탈 -1. 쉬면 풀린다`}
         >
-          😮‍💨 {fat.word}
+          <ItemIcon id="ui-fatigue" size={16} /> {fat.word}
           <span className="fat-bar">
             <span style={{ width: `${Math.min(100, fat.ratio * 100)}%` }} />
           </span>
@@ -330,7 +339,7 @@ export function ClockBar({ run }: { run: RunState }) {
               style={{ left: `${l}%`, width: `${w}%` }}
               title={`${fmtClock(b.from)}~${fmtClock(b.to)} ${b.title}`}
             >
-              {w > 4 ? b.emoji : ''}
+              {w > 4 && <ItemSymbol symbol={b.emoji} size={12} />}
             </span>
           );
         })}
@@ -384,11 +393,11 @@ function rememberFlash(key: string): void {
 /** 일지 한 줄: 'HH:MM ' 으로 시작하면 시각 딱지를 붙인다 */
 export function JournalLineText({ text }: { text: string }) {
   const m = /^(\d{2}:\d{2}) ([\s\S]*)$/.exec(text);
-  if (!m) return <>{text}</>;
+  if (!m) return <PixelText text={text} />;
   return (
     <>
       <span className="jl-time">{m[1]}</span>
-      {m[2]}
+      <PixelText text={m[2]} />
     </>
   );
 }
@@ -414,11 +423,11 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
       return;
     }
     setConfirm(null);
-    play(o.kind === 'travel' || o.kind === 'explore' ? 'step' : 'click');
     const { state, report: rep } = performAction(run, o.kind, o.arg);
+    play(state === run ? 'denied' : actionSound[o.kind]);
     const gained = Object.entries(rep.deltas).some(([k, v]) => v > 0 && !['hunger', 'thirst', 'health', 'mental'].includes(k));
-    if (gained) window.setTimeout(() => play('pickup'), 180);
-    if (rep.notes.some((n) => /날씨|안개|소나기|비가|폭풍|구름|해가 났다|숨이 턱/.test(n))) window.setTimeout(() => play('warn'), 360);
+    if (gained) play('pickup', 0.24);
+    if (state.weather !== run.weather) play('weather', 0.36);
     onChange(state);
   };
 
@@ -488,14 +497,14 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
         </div>
         <div className="here-text">
           <b>
-            {PLACE_EMOJI[run.loc]} 지금 {PLACE_NAMES[run.loc]}에 있다
+            <ItemSymbol symbol={PLACE_EMOJI[run.loc]} size={20} /> 지금 {PLACE_NAMES[run.loc]}에 있다
           </b>
           <p className="muted small">{PLACE_DESC[run.loc]}</p>
         </div>
       </div>
       {home && !late && run.clock + home.minutes >= SUNSET - 30 && (
         <div className={`sunset-warn ${run.clock + home.minutes > SUNSET ? 'late' : ''}`} role="status">
-          🌇 해가 기운다. 캠프까지 {fmtDuration(home.minutes)} —{' '}
+          <ItemIcon id="ui-dusk" size={18} /> 해가 기운다. 캠프까지 {fmtDuration(home.minutes)} —{' '}
           {run.clock + home.minutes > SUNSET ? '지금 떠나도 어두워진 뒤에 닿는다. 숲길은 위험하다.' : '슬슬 돌아갈 채비를 하자.'}
         </div>
       )}
@@ -528,7 +537,7 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
               const alert = g.kind === 'body' && (me.thirst < 30 || me.hunger < 30) && g.options.some((o) => !o.disabled);
               return (
                 <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => setTab(g.kind)}>
-                  {g.emoji} {g.label}
+                  <ItemSymbol symbol={g.emoji} size={18} /> {g.label}
                   {alert && (
                     <span className="tab-alert" aria-label="목마르거나 배고프다">
                       !
@@ -557,7 +566,7 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
                   onBlur={o.kind === 'travel' ? () => previewRoute(null) : undefined}
                 >
                   <span className="option-emoji">
-                    {o.emoji}
+                    {o.kind === 'build' && o.arg ? <ItemIcon id={FACILITY_ART[o.arg as FacilityId]} size={32} /> : <ItemSymbol symbol={o.emoji} size={32} />}
                     {idx < 9 && <kbd className="key-hint">{idx + 1}</kbd>}
                   </span>
                   <span className="option-body">
@@ -572,10 +581,10 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
                     </span>
                     {o.desc && <span className="option-desc">{o.desc}</span>}
                     {o.disabled && <span className="option-desc bad">{o.disabled}</span>}
-                    {confirm === key && <span className="option-desc warn">⚠️ {o.confirm} — 한 번 더 누르면 실행</span>}
+                    {confirm === key && <span className="option-desc warn"><ItemIcon id="ui-warning" size={16} /> {o.confirm} — 한 번 더 누르면 실행</span>}
                   </span>
                   <span className="option-time">
-                    <span className="time-dur">⏱ {fmtDuration(o.minutes)}</span>
+                    <span className="time-dur"><ItemIcon id="ui-clock" size={14} /> {fmtDuration(o.minutes)}</span>
                     <span className="time-end">~{fmtClock(run.clock + o.minutes)}</span>
                     {o.kind !== 'travel' && <span className={`effort effort-${EFFORT_CLASS[o.effort]}`}>{effortName(o.effort)}</span>}
                   </span>
@@ -588,7 +597,7 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
       <button
         className={`btn btn-big end-day ${done ? 'btn-primary' : ''}`}
         onClick={() => {
-          play('click');
+          play('page');
           onChange(endActions(run));
         }}
       >
@@ -615,11 +624,11 @@ export function JournalView({ run, onChange }: { run: RunState; onChange: OnChan
         <header className="journal-head">
           <span className="journal-day">{page.day}일째</span>
           <span className="journal-weather">
-            {WEATHER_INFO[page.weather].emoji} {WEATHER_INFO[page.weather].name}
+            <ItemIcon id={WEATHER_ART[page.weather]} size={20} /> {WEATHER_INFO[page.weather].name}
             {page.weatherLater && page.weatherLater !== page.weather && (
               <>
                 {' → '}
-                {WEATHER_INFO[page.weatherLater].emoji} {WEATHER_INFO[page.weatherLater].name}
+                <ItemIcon id={WEATHER_ART[page.weatherLater]} size={20} /> {WEATHER_INFO[page.weatherLater].name}
               </>
             )}
           </span>
@@ -637,7 +646,7 @@ export function JournalView({ run, onChange }: { run: RunState; onChange: OnChan
                     style={{ left: `${((b.from - DAWN) / span) * 100}%`, width: `${((b.to - b.from) / span) * 100}%` }}
                     title={`${fmtClock(b.from)}~${fmtClock(b.to)} ${b.title}`}
                   >
-                    {(b.to - b.from) / span > 0.05 ? b.emoji : ''}
+                    {(b.to - b.from) / span > 0.05 && <ItemSymbol symbol={b.emoji} size={12} />}
                   </span>
                 );
               })}
@@ -657,7 +666,7 @@ export function JournalView({ run, onChange }: { run: RunState; onChange: OnChan
           <aside className="journal-margin">
             {deltaList(page.deltas).map((x) => (
               <div key={x.key} className={x.value > 0 ? 'up' : 'down'}>
-                {x.label} {x.value > 0 ? '+' : ''}
+                <PixelText text={x.label} /> {x.value > 0 ? '+' : ''}
                 {x.value}
               </div>
             ))}

@@ -21,6 +21,9 @@ import {
   tideName,
 } from '../../survival/world';
 import './islandMap.css';
+import ItemIcon, { ItemSymbol } from './ItemIcon';
+import { WEATHER_ART } from '../../art/uiArt';
+import { PersonIcon } from './GameArt';
 
 const FPS = 6;
 
@@ -110,11 +113,11 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
   const tide = tideName(run.day, clock);
   const w = WEATHER_INFO[run.weather];
 
-  const workers: Partial<Record<PlaceId, { name: string; emoji: string; job: string }[]>> = {};
+  const workers: Partial<Record<PlaceId, { name: string; person: RunState['people'][number]; job: string }[]>> = {};
   for (const m of run.people.slice(1)) {
     const job = run.jobs?.[m.id];
     const at = job ? jobPlace(run, job) : null;
-    if (at) (workers[at] ??= []).push({ name: m.name, emoji: m.emoji, job: JOB_INFO[job!].name });
+    if (at) (workers[at] ??= []).push({ name: m.name, person: m, job: JOB_INFO[job!].name });
   }
   return (
     <div className="island-map imap">
@@ -126,10 +129,10 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
         aria-label={`섬 지도. 지금 ${PLACE_NAMES[here]}, ${fmtClock(clock)} ${DAY_PART_NAME[dayPart(clock)]}, ${w.name}`}
       />
       <span className="imap-chip imap-time">
-        🕒 {fmtClock(clock)} <small>{DAY_PART_NAME[dayPart(clock)]}</small>
+        <ItemIcon id="ui-clock" size={14} /> {fmtClock(clock)} <small>{DAY_PART_NAME[dayPart(clock)]}</small>
       </span>
       <span className="imap-chip imap-weather" title={`${w.name} · ${tide.name}`}>
-        {w.emoji} <small>{tide.name}</small>
+        <ItemIcon id={WEATHER_ART[run.weather]} size={14} /> <small>{tide.name}</small>
       </span>
       {PLACE_IDS.map((p) => {
         const [nx, ny] = placePos(p, run.layout);
@@ -142,14 +145,14 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
           if (!frontier.includes(p)) return null;
           return (
             <span key={p} className={`${cls} fog`} style={style} title="아직 가 보지 않은 곳. 행동에서 길을 개척한다">
-              ❔ 미지
+              <ItemIcon id="unknown" size={14} /> 미지
             </span>
           );
         }
         if (p === here) {
           return (
             <span key={p} className={`${cls} here`} style={style} title={PLACE_DESC[p]}>
-              📍 {PLACE_NAMES[p]}
+              <ItemIcon id="ui-pin" size={14} /> {PLACE_NAMES[p]}
             </span>
           );
         }
@@ -157,7 +160,7 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
         if (!travel || !route) {
           return (
             <span key={p} className={cls} style={style} title={PLACE_DESC[p]}>
-              {PLACE_EMOJI[p]} {PLACE_NAMES[p]}
+              <ItemSymbol symbol={PLACE_EMOJI[p]} size={14} /> {PLACE_NAMES[p]}
             </span>
           );
         }
@@ -179,8 +182,8 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
               onTravel!(p);
             }}
           >
-            {PLACE_EMOJI[p]} {PLACE_NAMES[p]} <b>{fmtDuration(route.minutes)}</b>
-            {route.risky && ' ⚠️'}
+            <ItemSymbol symbol={PLACE_EMOJI[p]} size={14} /> {PLACE_NAMES[p]} <b>{fmtDuration(route.minutes)}</b>
+            {route.risky && <ItemIcon id="ui-warning" size={14} />}
           </button>
         );
       })}
@@ -195,7 +198,7 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
               style={{ left: `${nx * 100}%`, top: `${ny * 100}%` }}
               title={names.map((n) => `${n.name}: ${n.job}`).join('\n')}
             >
-              {names.map((n) => n.emoji).join('')}
+              {names.map((n) => <PersonIcon key={n.person.id} person={n.person} job={run.job} day={run.day} />)}
             </span>
           );
         })}
