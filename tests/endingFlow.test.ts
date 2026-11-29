@@ -74,3 +74,27 @@ describe('정착 엔딩은 직접 고른다', () => {
     expect(morning.choices.some((c) => !JSON.stringify(c).includes('ending'))).toBe(true);
   });
 });
+
+describe('원숭이 왕', () => {
+  it('왕관을 쓰면 사흘 통치한 뒤 왕으로 남을지 다시 묻는다', () => {
+    const crown = content.eventMap['E1K'].choices.find((c) => c.label === '왕관을 쓴다')!;
+    const json = JSON.stringify(crown);
+    expect(json).not.toContain('"ending"');
+    expect(json).toContain('"chain":"E1Q"');
+    const ask = content.eventMap['E1Q'];
+    expect(ask.trigger).toBe(true);
+    expect(JSON.stringify(ask.choices)).toContain('"ending":"monkey_king"');
+    expect(ask.choices.some((c) => !JSON.stringify(c).includes('ending'))).toBe(true);
+  });
+
+  it('왕관을 쓰면 통치가 시작되고 사흘 뒤 질문이 예약된다', () => {
+    const s = run();
+    applyEffects(makeCtx(s), crownFx());
+    expect(s.flags.monkeyKing).toBe(1);
+    expect(s.chains.some((c) => c.id === 'E1Q' && c.day === s.day + 3)).toBe(true);
+  });
+});
+
+function crownFx() {
+  return content.eventMap['E1K'].choices.find((c) => c.label === '왕관을 쓴다')!.out!.fx!;
+}

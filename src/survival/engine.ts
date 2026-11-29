@@ -970,6 +970,11 @@ function runNight(ctx: Ctx): void {
     changeRes(ctx, 'food', n);
     night('night.garden', { n }, 'bonus');
   }
+  // 원숭이 왕의 공물
+  if (s.flags.monkeyKing) {
+    changeRes(ctx, 'food', 2);
+    night('night.monkey_tribute', {}, 'bonus');
+  }
   if (s.facilities.includes('well')) {
     const salty = rng.chance(0.1);
     changeRes(ctx, 'water', salty ? 1 : 2);
