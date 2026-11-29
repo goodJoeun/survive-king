@@ -44,5 +44,19 @@ export function drawEndingScene(ctx: CanvasRenderingContext2D, run: RunState, wi
     r(ink, x + 2, 15, 18, 11); r('#6b8a45', x + 3, 16, 16, 9);
     r('#e8d9b0', x + 5, 18, 3, 3);
   }
+  if (spec.detail === 'chest') {
+    // 구조선 앞 모래사장에 끌고 온 금화 상자
+    const base = STAGE_H - 7;
+    r(ink, x - 8, base - 10, 16, 10);
+    r('#8a5a2b', x - 7, base - 6, 14, 5);
+    r('#a8743f', x - 7, base - 9, 14, 3); r('#c58d52', x - 7, base - 9, 14, 1);
+    r(ink, x - 8, base - 6, 16, 1);
+    for (const dx of [-5, 3]) r('#e8c06a', x + dx, base - 9, 2, 8);
+    r('#ffd84d', x - 1, base - 7, 2, 3);
+    // 넘쳐흐른 금화 몇 닢
+    for (const [dx, dy] of [[-7, -12], [-3, -13], [1, -12], [5, -13], [10, -2], [12, -1]]) {
+      r(ink, x + dx - 1, base + dy - 1, 4, 3); r('#ffd84d', x + dx, base + dy, 2, 1);
+    }
+  }
   if (spec.keepsake) drawItemIcon(ctx, spec.keepsake, x - 8, STAGE_H - 25);
 }

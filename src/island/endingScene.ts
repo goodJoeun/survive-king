@@ -9,7 +9,7 @@ interface EndingSceneSpec {
   prop?: PropId;
   weather?: Weather;
   evening?: boolean;
-  detail?: 'helicopter' | 'raft' | 'broken-raft' | 'flag';
+  detail?: 'helicopter' | 'raft' | 'broken-raft' | 'flag' | 'chest';
   keepsake?: string;
 }
 /** 엔딩의 이야기에 맞춘 마지막 장면. 결과·인벤토리·생존 규칙은 바꾸지 않는다. */
@@ -27,7 +27,7 @@ export const ENDING_SCENES: Record<string, EndingSceneSpec> = {
   pirate: { scene: 'beach', prop: 'pirate', evening: true, label: '해적선이 떠 있는 저녁 바다' },
   star: { scene: 'camp', keepsake: 'smartphone', label: '섬의 하루를 담은 스마트폰' },
   monkey_king: { scene: 'palm', prop: 'monkey', label: '원숭이와 함께하는 야자숲' },
-  treasure: { scene: 'beach', prop: 'chest', label: '해변에서 발견한 보물상자' },
+  treasure: { scene: 'beach', prop: 'ship', detail: 'chest', label: '금화 상자와 함께 기다리는 구조선' },
   starve: { scene: 'camp', evening: true, label: '사람이 떠난 조용한 캠프' },
   dehydrate: { scene: 'beach', weather: 'hot', evening: true, label: '아무도 없는 메마른 해변' },
   disease: { scene: 'camp', weather: 'cloudy', evening: true, label: '마지막 밤이 내려앉은 캠프' },

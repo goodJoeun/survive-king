@@ -92,7 +92,7 @@
         fx: [{ res: { food: -2 } }]
       fail:
         text: 들켰다. 해적들은 친절하게 짐을 반으로 나눠 줬다. 큰 쪽을 가져갔다.
-        fx: [{ lose: random }, { lose: random }, { res: { food: -4, water: -3 } }]
+        fx: [{ lose: random }, { lose: random }, { res: { food: -4, water: -3 } }, { if: { flag: treasure }, fx: [{ res: { gold: -15 } }] }]
       fumble:
         text: 해적들이 거점이 마음에 든다며 눌러앉았다. 집주인은 쫓겨났다.
         fx: [{ ending: base_lost }]
@@ -272,6 +272,11 @@
       fail:
         text: 정원 초과. 결국 한 명이 다음 배를 기다리기로 했다. 그 사람이 손을 흔들었다.
         fx: [{ leave: random }, { mental: -10 }, { ending: rescue }]
+    - label: 금화 상자를 두고 모두 탄다
+      need: { people: 2, res: { gold: 20 } }
+      out:
+        text: 상자 자리에 사람을 태웠다. 해변에 남은 상자가 점점 작아졌다. 주머니에 남은 몇 닢이 유난히 무겁다.
+        fx: [{ res: { gold: -25 } }, { flag: treasureLeft }, { mental: 5 }, { moment: 금화 상자 대신 동료를 태웠다 }, { ending: rescue }]
     - label: 누군가 남는다
       need: { people: 2 }
       out:

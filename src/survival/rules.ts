@@ -493,6 +493,13 @@ export function resolveEndingId(s: RunState, id: string): string {
   return 'rescue_ship';
 }
 
+/** 보물 상자를 파낸 뒤 금화를 잔뜩 지닌 채 무사히 섬을 떠나면, 어떻게 떠났든 '보물섬의 주인'이 된다. */
+const LEAVE_ISLAND_ENDINGS = ['rescue_ship', 'rescue_heli', 'rescue_radio', 'memoir', 'raft_home'];
+export function finalEndingId(s: RunState, id: string): string {
+  if (s.flags.treasure && !s.flags.treasureLeft && s.res.gold >= BALANCE.treasureGold && LEAVE_ISLAND_ENDINGS.includes(id)) return 'treasure';
+  return id;
+}
+
 // ─────────────── 판정 ───────────────
 
 export interface ChanceBreakdown {

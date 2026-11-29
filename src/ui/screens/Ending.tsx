@@ -96,6 +96,12 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
           <b>{run.people.length - 1}</b>
           <small>남은 동료</small>
         </div>
+        {run.res.gold > 0 && (
+          <div>
+            <b>{run.res.gold}</b>
+            <small>금화</small>
+          </div>
+        )}
         {(run.stats.walkedMin ?? 0) > 0 && (
           <div>
             <b>{Math.round((run.stats.walkedMin ?? 0) / 60)}</b>

@@ -61,6 +61,8 @@ export const BALANCE = {
   villagePeople: 3,
   villageRules: 5,
   paradiseDays: 30,
+  /** 보물섬의 주인: 이만큼 금화를 지니고 섬을 떠나야 한다 */
+  treasureGold: 20,
 } as const;
 
 export interface StatusEntry {

@@ -20,6 +20,7 @@ import {
   cureStatus,
   eul,
   evalCond,
+  finalEndingId,
   fmt,
   itemName,
   makeCtx,
@@ -1067,7 +1068,8 @@ export function nextDay(state: RunState): RunState {
   const s = clone(state);
   s.journal.push(s.page);
   if (s.pendingEnding) {
-    s.ending = { id: s.pendingEnding.id, day: s.day, titles: computeTitles(s, s.pendingEnding.id) };
+    const id = finalEndingId(s, s.pendingEnding.id);
+    s.ending = { id, day: s.day, titles: computeTitles(s, id) };
     s.phase = 'ended';
     return s;
   }

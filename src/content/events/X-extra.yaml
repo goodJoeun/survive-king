@@ -56,7 +56,7 @@
       check: { base: 60, kind: luck }
       ok:
         text: 삽 끝에 무언가 딱딱한 것이 걸렸다…!
-        fx: [{ found: shovel }, { ending: treasure }]
+        fx: [{ found: shovel }, { chain: X7, delay: 0 }]
       fail:
         text: 하루 종일 팠다. 나온 건 게 한 마리와 깊은 구덩이.
         fx: [{ hp: -5 }, { res: { food: 1 } }, { chain: X2, delay: 3 }]
@@ -64,7 +64,7 @@
       check: { base: 25, kind: luck }
       ok:
         text: 손톱이 다 빠질 무렵, 손끝에 무언가 딱딱한 것이 걸렸다…!
-        fx: [{ ending: treasure }]
+        fx: [{ chain: X7, delay: 0 }]
       fail:
         text: 모래는 파도 파도 모래였다.
         fx: [{ hp: -6 }, { chain: X2, delay: 4 }]
@@ -72,6 +72,30 @@
       out:
         text: 보물은 도망가지 않는다. 아마도.
         fx: [{ chain: X2, delay: 5 }]
+
+# 보물을 파냈다고 끝이 아니다. 금화를 잔뜩 챙겨 섬을 떠나야(구조·뗏목 귀환) '보물섬의 주인' 엔딩이 된다.
+- id: X7
+  cat: X
+  prop: chest
+  scene: beach
+  title: 금화가 가득한 상자
+  text: 뚜껑을 비틀자 햇빛이 쏟아졌다. 금화다. 상자 가득. 문제는 상자가 나보다 무겁다는 것이다.
+  tone: good
+  trigger: true
+  choices:
+    - label: 상자째 캠프로 끌고 간다 (내일 오전 내내 끙끙)
+      out:
+        text: 모래에 긴 고랑을 내며 상자를 끌고 왔다. 허리는 망가졌고 기분은 최고다. 이제 이걸 싣고 섬을 나가기만 하면 된다.
+        fx: [{ res: { gold: 30 } }, { hp: -8 }, { skipActions: 2 }, { mental: 15 }, { flag: treasure }, { moment: 금화 상자를 통째로 끌고 왔다 }]
+    - label: 동료들과 나눠 든다
+      need: { people: 2 }
+      out:
+        text: 한 사람에 한 움큼씩. 다들 주머니가 무거워져서 걸음이 웃기다. 이제 이걸 들고 섬을 나가기만 하면 된다.
+        fx: [{ res: { gold: 30 } }, { skipActions: 1 }, { mental: 12 }, { flag: treasure }, { moment: 동료들과 금화를 나눠 들고 왔다 }]
+    - label: 주머니에 들어가는 만큼만 챙긴다
+      out:
+        text: 주머니 두 개가 묵직해졌다. 나머지는 다시 묻었다. 욕심은 바다에 빠지기 쉽다.
+        fx: [{ res: { gold: 10 } }, { mental: 8 }, { flag: treasure }]
 
 - id: X3
   cat: X
