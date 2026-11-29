@@ -63,6 +63,10 @@ export function loadRun(): RunState | null {
   if (!r || r.v !== 1 || r.phase === 'ended') return null;
   // 콘텐츠가 바뀌어 사라진 사건을 가리키고 있으면 버린다
   if (r.current && !content.eventMap[r.current.id]) return null;
+  // 시계가 생기기 전 저장: 캠프에서 아침을 맞은 것으로 이어 간다
+  if (typeof r.clock !== 'number') r.clock = 6 * 60 + 30;
+  if (typeof r.dayEnd !== 'number') r.dayEnd = 18 * 60 + 30;
+  if (!r.loc) r.loc = 'camp';
   return r;
 }
 

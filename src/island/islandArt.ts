@@ -3,7 +3,7 @@
  * 준비 단계에서 조종하던 그 주인공(prep/pixelArt.ts)을 옷만 갈아입혀 섬에 세운다.
  * 원본 해상도는 높이 64px, 너비는 화면에 맞춰 달라진다. EventStage가 정수배로 키워 쓴다.
  */
-import type { Weather } from '../content/types';
+import type { PropId, Weather } from '../content/types';
 import { PLAYER_PAL, PLAYER_ROWS } from '../prep/pixelArt';
 import type { Look, StageModel } from './scene';
 
@@ -41,6 +41,12 @@ function disc(ctx: Ctx, color: string, cx: number, cy: number, rad: number) {
     const half = Math.floor(Math.sqrt(rad * rad - dy * dy) + 0.3);
     r(ctx, color, cx - half, cy + dy, half * 2 + 1, 1);
   }
+}
+
+/** 두 색을 섞는다 (k=0 이면 a, 1 이면 b) */
+function mix(a: string, b: string, k: number): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * k).toString(16).padStart(2, '0')).join('')}`;
 }
 
 function paintRows(ctx: Ctx, rows: readonly string[], pal: Record<string, string>, ox: number, oy: number) {
@@ -87,6 +93,8 @@ type Hat = 'none' | 'toque' | 'cap' | 'crew' | 'safari';
 interface Kit {
   pal: Record<string, string>;
   hat: Hat;
+  /** 꾀죄죄한 정도 0~3. 노인은 처음부터 누더기라 0 */
+  wear: number;
   beard?: boolean;
   glasses?: boolean;
   camo?: boolean;
@@ -105,7 +113,7 @@ function kit(look: Look): Kit {
     s: skin[1],
     P: PANTS[(v >>> 8) % PANTS.length],
   };
-  let out: Kit;
+  let out: Omit<Kit, 'wear'>;
   switch (look.outfit) {
     case 'office': // 흰 셔츠에 빨간 넥타이
       out = { pal: { ...pal, O: '#f3f0e6', o: '#cfc9b8', W: '#d23a24', B: '#dcd6c4', P: '#3a3f4a' }, hat: 'none' };
@@ -135,10 +143,19 @@ function kit(look: Look): Kit {
     default:
       out = { pal: { ...pal, O: top[0], o: top[1], W: top[1], B: top[1] }, hat: 'none' };
   }
+  const wear = look.outfit === 'hermit' ? 0 : look.wear;
+  if (wear > 0) {
+    // 볕에 그을린다
+    const tan = [0, 0.1, 0.2, 0.3][wear];
+    out.pal.S = mix(out.pal.S, '#a5673c', tan);
+    out.pal.s = mix(out.pal.s, '#7d4a28', tan);
+  }
+  // 회사원은 넥타이를 풀어 머리에 맨다
+  if (wear >= 2 && look.outfit === 'office') out.pal.W = out.pal.O;
   if (look.face === 'red') Object.assign(out.pal, { S: '#f2a08a', s: '#d9765f' });
   if (look.face === 'green') Object.assign(out.pal, { S: '#c6d49a', s: '#a3b579' });
   if (look.face === 'pale') Object.assign(out.pal, { S: '#ebdccf', s: '#c9b8aa' });
-  return out;
+  return { ...out, wear };
 }
 
 /** 주저앉았을 때 앞으로 뻗은 다리 */
@@ -190,30 +207,117 @@ function drawHat(ctx: Ctx, kind: Hat, ox: number, oy: number) {
   }
 }
 
+type Pose = 'stand' | 'sit' | 'cheer';
+
+/** 만세 자세: 팔 없는 몸통 위에 치켜든 양팔을 따로 그린다 */
+const BODY_NOARM = [
+  '.....KKOOOKK....',
+  '....KOOWOOOOK...',
+  '....KOOWOOOOK...',
+  '....KOOWOOOOK...',
+  '....KoOOOOOoK...',
+  '....KoOOOOOoK...',
+  '.....KBBBBBBK...',
+];
+
 const spriteCache = new Map<string, HTMLCanvasElement>();
 
-function sprite(look: Look, blink: boolean): HTMLCanvasElement {
-  const key = `${look.outfit}|${look.variant}|${look.face}|${+look.bandage}${+look.hunched}${+look.sitting}${+blink}`;
+/** bent: 고개를 떨군 굽은 등. blink: 눈 감음 */
+function sprite(look: Look, pose: Pose, bent: boolean, blink: boolean): HTMLCanvasElement {
+  const key = `${look.outfit}|${look.variant}|${look.face}|${pose}|${look.wear}${+look.beardGrows}${+look.bandage}${+bent}${+blink}`;
   const hit = spriteCache.get(key);
   if (hit) return hit;
   const [c, ctx] = canvas(SPR_W, SPR_H);
   const k = kit(look);
   const pal = blink ? { ...k.pal, E: k.pal.S } : k.pal;
-  const y0 = HEADROOM + (look.sitting ? 5 : 0);
-  const hx = look.hunched ? 1 : 0;
-  const hy = y0 + (look.hunched ? 1 : 0);
+  const wear = k.wear;
+  const sit = pose === 'sit';
+  const cheer = pose === 'cheer';
+  const y0 = HEADROOM + (sit ? 5 : 0);
+  const hx = bent ? 1 : 0;
+  const hy = y0 + (bent ? 1 : 0);
   // 굽은 등: 머리를 앞으로 한 칸, 아래로 한 칸 (목 줄은 뺀다)
-  paintRows(ctx, look.hunched ? PLAYER_ROWS.head.slice(0, 8) : PLAYER_ROWS.head, pal, hx, hy);
-  paintRows(ctx, PLAYER_ROWS.body, pal, 0, y0 + 9);
-  paintRows(ctx, look.sitting ? SIT_LEGS : PLAYER_ROWS.legs, pal, 0, y0 + 16);
+  paintRows(ctx, bent ? PLAYER_ROWS.head.slice(0, 8) : PLAYER_ROWS.head, pal, hx, hy);
+  paintRows(ctx, cheer ? BODY_NOARM : PLAYER_ROWS.body, pal, 0, y0 + 9);
+  paintRows(ctx, sit ? SIT_LEGS : PLAYER_ROWS.legs, pal, 0, y0 + 16);
+
+  // ── 섬에서 보낸 날: 옷부터 해진다
+  if (wear >= 1) {
+    r(ctx, pal.o, 6, y0 + 11);
+    r(ctx, pal.o, 10, y0 + 13);
+    if (!cheer) r(ctx, pal.S, 8, y0 + 13, 2, 1); // 걷어붙인 소매
+  }
+  if (wear >= 2) {
+    r(ctx, INK, 7, y0 + 15);
+    r(ctx, INK, 10, y0 + 15); // 뜯긴 밑단
+    if (!sit) r(ctx, pal.S, 7, y0 + 20, 2, 1); // 무릎 구멍
+  }
+  if (wear >= 3) {
+    if (!cheer) r(ctx, pal.S, 8, y0 + 11, 2, 2); // 소매가 없어졌다
+    if (sit) {
+      r(ctx, pal.S, 10, y0 + 17, 4, 1);
+      r(ctx, pal.s, 14, y0 + 17);
+    } else {
+      // 반바지가 된 바지, 맨발
+      r(ctx, pal.S, 7, y0 + 19, 3, 3);
+      r(ctx, pal.s, 7, y0 + 22, 4, 1);
+    }
+  }
+  if (wear >= 2) {
+    // 뒷머리가 목덜미를 덮는다
+    r(ctx, INK, hx + 4, hy + 7);
+    r(ctx, pal.H, hx + 5, hy + 7);
+    if (!bent) {
+      r(ctx, INK, 5, y0 + 8);
+      r(ctx, pal.H, 6, y0 + 8);
+    }
+    if (wear >= 3) {
+      r(ctx, INK, 4, y0 + 9);
+      r(ctx, pal.H, 5, y0 + 9);
+      r(ctx, INK, 3, y0 + 10);
+      r(ctx, pal.H, 4, y0 + 10);
+    }
+  }
+  if (look.beardGrows && !k.beard && wear >= 1) {
+    if (wear === 1) {
+      // 까칠한 수염 자국
+      const stub = mix(pal.S, pal.H, 0.4);
+      r(ctx, stub, hx + 9, hy + 7, 3, 1);
+      r(ctx, stub, hx + 11, hy + 6);
+    } else {
+      r(ctx, pal.H, hx + 10, hy + 6, 2, 1);
+      r(ctx, pal.H, hx + 8, hy + 7, 4, 1);
+      if (!bent) r(ctx, pal.H, 8, y0 + 8, 2, 1);
+      if (wear >= 3) {
+        r(ctx, pal.H, 9, y0 + 9, 3, 2);
+        r(ctx, pal.h, 10, y0 + 11, 2, 1);
+      }
+    }
+  }
+
   drawHat(ctx, k.hat, hx, hy);
+  if (wear >= 2) {
+    if (look.outfit === 'office') {
+      // 머리에 맨 넥타이
+      r(ctx, '#d23a24', hx + 5, hy + 3, 7, 1);
+      r(ctx, '#d23a24', hx + 3, hy + 4, 1, 2);
+      r(ctx, '#a8321f', hx + 3, hy + 6);
+    } else if (k.hat === 'toque') {
+      r(ctx, '#d9cfb8', hx + 6, hy - 1, 2, 1);
+      r(ctx, '#d9cfb8', hx + 9, hy - 2);
+    } else if (k.hat === 'none') {
+      // 뻗친 머리
+      r(ctx, INK, hx + 8, hy);
+      r(ctx, INK, hx + 10, hy);
+    }
+  }
   if (k.glasses) {
     r(ctx, '#bfe4f7', hx + 10, hy + 5);
     r(ctx, INK, hx + 8, hy + 5, 2, 1);
   }
   if (k.camo) {
     for (const [x, y] of [[5, 1], [9, 1], [6, 2], [10, 3], [6, 4], [10, 5]]) r(ctx, '#3d5226', x, y0 + 9 + y);
-    if (!look.sitting) for (const [x, y] of [[7, 0], [9, 1], [8, 3], [7, 5]]) r(ctx, '#33441f', x, y0 + 16 + y);
+    if (!sit && wear < 3) for (const [x, y] of [[7, 0], [9, 1], [8, 3], [7, 5]]) r(ctx, '#33441f', x, y0 + 16 + y);
   }
   if (k.beard) {
     const G = '#e6e6e6';
@@ -224,14 +328,23 @@ function sprite(look: Look, blink: boolean): HTMLCanvasElement {
     r(ctx, g, 9, y0 + 8, 1, 5);
     r(ctx, G, 10, y0 + 13, 2, 4);
     r(ctx, g, 10, y0 + 13, 1, 4);
-    if (!look.sitting) r(ctx, G, 10, y0 + 17, 1, 3);
+    if (!sit) r(ctx, G, 10, y0 + 17, 1, 3);
+  }
+  if (cheer) {
+    // 뒤쪽 팔, 앞쪽 팔 (소매가 없어지면 맨팔)
+    for (const x of [1, 13]) {
+      r(ctx, INK, x, y0 + 3, 3, 8);
+      r(ctx, pal.S, x + 1, y0 + 4, 1, 2);
+      r(ctx, wear >= 3 ? pal.S : pal.B, x + 1, y0 + 6, 1, 4);
+    }
   }
   if (look.bandage) {
-    r(ctx, '#ffffff', 8, y0 + 12, 2, 1);
+    if (cheer) r(ctx, '#ffffff', 14, y0 + 7);
+    else r(ctx, '#ffffff', 8, y0 + 12, 2, 1);
     if (k.hat === 'none') {
       r(ctx, '#ffffff', hx + 5, hy + 3, 7, 1);
       r(ctx, '#e4472f', hx + 10, hy + 3);
-    } else if (!look.sitting) {
+    } else if (!sit) {
       r(ctx, '#ffffff', 7, y0 + 19, 3, 1);
     }
   }
@@ -260,13 +373,54 @@ function germ(ctx: Ctx, x: number, y: number, t: number) {
   r(ctx, '#7a3fa0', x + 2, y + 3 + wob);
 }
 
-function drawPerson(ctx: Ctx, look: Look, cx: number, flip: boolean, t: number, seed: number) {
+function sparkle(ctx: Ctx, x: number, y: number) {
+  r(ctx, '#ffe27a', x - 1, y, 3, 1);
+  r(ctx, '#ffe27a', x, y - 1, 1, 3);
+  r(ctx, '#ffffff', x, y);
+}
+
+/** 지금 이 사람이 하는 동작 (판정 결과 반응, 모닥불 자리) */
+interface Act {
+  pose: Pose;
+  bent: boolean;
+  /** 폴짝 뛴 높이 (음수가 위) */
+  dy: number;
+  /** 꽈당 엎어짐 */
+  lying: boolean;
+  mark: 'spark' | 'lines' | 'bang' | null;
+}
+
+function drawPerson(ctx: Ctx, look: Look, cx: number, flip: boolean, t: number, seed: number, act: Act) {
+  if (act.lying) {
+    // 앞으로 엎어져 눈을 감았다. 머리 위로 별이 돈다
+    ctx.globalAlpha = 0.2;
+    r(ctx, '#000000', cx - 18, FOOT - 1, 27, 2);
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(cx + 9, FOOT - 13);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(sprite(look, 'stand', false, true), 0, 0);
+    ctx.restore();
+    if (t < 7) {
+      ctx.globalAlpha = 0.85;
+      const puff = Math.min(3, 1 + Math.floor(t / 2));
+      disc(ctx, '#f6e9bd', cx - 19 - t, FOOT - 1, puff);
+      disc(ctx, '#f6e9bd', cx + 12 + t, FOOT - 1, puff);
+      ctx.globalAlpha = 1;
+    }
+    for (let k = 0; k < 3; k++) {
+      const a = t * 0.8 + (k * Math.PI * 2) / 3;
+      sparkle(ctx, cx + 1 + Math.round(Math.cos(a) * 8), FOOT - 17 + Math.round(Math.sin(a) * 2));
+    }
+    return;
+  }
   const blink = (t + seed * 7) % 23 === 0;
-  const spr = sprite(look, blink);
+  const sit = act.pose === 'sit';
+  const spr = sprite(look, act.pose, act.bent, blink);
   const x = cx - SPR_W / 2;
-  const y = FOOT - SPR_H;
+  const y = FOOT - SPR_H + act.dy;
   ctx.globalAlpha = 0.2;
-  r(ctx, '#000000', cx - (look.sitting ? 4 : 5), FOOT - 1, look.sitting ? 13 : 10, 2);
+  r(ctx, '#000000', cx - (sit ? 4 : 5), FOOT - 1, sit ? 13 : 10, 2);
   ctx.globalAlpha = 1;
   if (flip) {
     ctx.save();
@@ -275,7 +429,7 @@ function drawPerson(ctx: Ctx, look: Look, cx: number, flip: boolean, t: number, 
     ctx.drawImage(spr, 0, 0);
     ctx.restore();
   } else ctx.drawImage(spr, x, y);
-  const headTop = y + HEADROOM + (look.sitting ? 5 : 0) + (look.hunched ? 1 : 0);
+  const headTop = y + HEADROOM + (sit ? 5 : 0) + (act.bent ? 1 : 0);
   const tall = look.outfit === 'chef' || look.outfit === 'cook';
   const above = headTop - (tall ? 3 : 0);
   const dir = flip ? -1 : 1;
@@ -286,6 +440,26 @@ function drawPerson(ctx: Ctx, look: Look, cx: number, flip: boolean, t: number, 
     r(ctx, '#6fc3ee', cx + dir * 6, headTop + 3 + slide, 1, 2);
     r(ctx, '#bfe4f7', cx + dir * 6, headTop + 3 + slide);
     r(ctx, '#6fc3ee', cx - dir * 5, headTop + 1 + ((slide + 1) % 3), 1, 2);
+  }
+  if (act.mark === 'spark') {
+    const on = Math.floor(t / 2) % 2;
+    for (const [k, [dx, ddy]] of [[-11, 0], [10, -5], [12, 8], [-10, 10]].entries()) {
+      if (k % 2 === on) sparkle(ctx, cx + dx, above + ddy);
+    }
+  } else if (act.mark === 'lines') {
+    // 풀 죽은 세로줄과 한숨
+    if (!look.cloud) for (let k = 0; k < 3; k++) r(ctx, '#34405e', cx - 4 + k * 3, above - 6 + (k % 2), 1, 4);
+    const puff = t % 12;
+    if (puff < 6) {
+      ctx.globalAlpha = 0.9 - puff * 0.12;
+      r(ctx, '#f3f0e6', cx + dir * (8 + puff), headTop + 7 - Math.floor(puff / 2), 2, 2);
+      ctx.globalAlpha = 1;
+    }
+  } else if (act.mark === 'bang') {
+    r(ctx, INK, cx - 2, above - 10, 5, 8);
+    r(ctx, '#ffffff', cx - 1, above - 9, 3, 6);
+    r(ctx, '#e4472f', cx, above - 8, 1, 3);
+    r(ctx, '#e4472f', cx, above - 4);
   }
 }
 
@@ -316,22 +490,18 @@ const CAT = [
 ];
 const CAT_PAL = { K: INK, G: '#8d8d99', W: '#f3f0e6', E: '#2f6b3a' };
 
-function drawPet(ctx: Ctx, kind: 'dog' | 'cat', x: number, t: number) {
+/** dy: 앞줄에 앉힐 때 아래로 내리는 만큼, hop: 폴짝 뛴 높이 */
+function drawPet(ctx: Ctx, kind: 'dog' | 'cat', x: number, t: number, dy = 0, hop = 0) {
   const rows = kind === 'dog' ? DOG : CAT;
-  const y = FOOT + 2 - rows.length;
+  const y = FOOT + 2 - rows.length + dy + hop;
   ctx.globalAlpha = 0.2;
-  r(ctx, '#000000', x + 1, FOOT + 1, rows[0].length - 2, 2);
+  r(ctx, '#000000', x + 1, FOOT + 1 + dy, rows[0].length - 2, 2);
   ctx.globalAlpha = 1;
   paintRows(ctx, rows, kind === 'dog' ? DOG_PAL : CAT_PAL, x, y);
   // 꼬리 흔들기
   if (Math.floor(t / 2) % 2 === 0) {
-    if (kind === 'dog') {
-      r(ctx, INK, x, y + 1, 2, 1);
-      r(ctx, DOG_PAL.B, x, y + 2);
-    } else {
-      r(ctx, INK, x, y + 1, 2, 1);
-      r(ctx, CAT_PAL.G, x, y + 2);
-    }
+    r(ctx, INK, x, y + 1, 2, 1);
+    r(ctx, kind === 'dog' ? DOG_PAL.B : CAT_PAL.G, x, y + 2);
   }
 }
 
@@ -514,12 +684,12 @@ function beach(ctx: Ctx, W: number, m: StageModel) {
   rock(ctx, Math.round(W * 0.04), GY + 3, 12, 7);
   rock(ctx, Math.round(W * 0.04) + 9, GY + 5, 8, 5);
   // 떠밀려 온 통나무, 불가사리
-  const lx = Math.round(W * 0.8);
+  const lx = Math.round(W * 0.04) + 20;
   r(ctx, INK, lx, GY + 2, 18, 5);
   r(ctx, '#9a6f45', lx + 1, GY + 3, 16, 3);
   r(ctx, '#c08f5e', lx + 1, GY + 3, 16, 1);
   r(ctx, '#e8c9a0', lx + 15, GY + 4, 2, 1);
-  const sx = Math.round(W * 0.62);
+  const sx = Math.round(W * 0.3);
   r(ctx, '#e4472f', sx, GY + 12, 3, 1);
   r(ctx, '#e4472f', sx + 1, GY + 11, 1, 3);
 }
@@ -778,12 +948,17 @@ const BACKDROP = { camp, beach, palm: palmGrove, jungle, cave, peak, wreck } as 
 
 // ─────────────── 날씨·불 ───────────────
 
-function campfire(ctx: Ctx, x: number, t: number, evening: boolean) {
-  const base = FOOT + 4;
-  if (evening) {
-    ctx.globalAlpha = 0.16;
-    disc(ctx, '#ffb547', x + 5, base - 6, 15);
-    disc(ctx, '#ffe27a', x + 5, base - 6, 9);
+/** glow: 저녁 불가. 둘러앉은 사람들까지 닿는 불빛을 깐다 */
+function campfire(ctx: Ctx, x: number, t: number, glow: boolean) {
+  const base = FOOT + (glow ? 3 : 4);
+  if (glow) {
+    const flick = t % 3 === 1 ? 1 : 0;
+    // 가장자리가 티 나지 않게 옅은 원을 여러 겹
+    ctx.globalAlpha = 0.045;
+    for (const rad of [34, 30, 26, 22, 18]) disc(ctx, '#ffb547', x + 5, base - 7, rad + flick);
+    ctx.globalAlpha = 0.14;
+    disc(ctx, '#ffb547', x + 5, base - 6, 13 + flick);
+    disc(ctx, '#ffe27a', x + 5, base - 6, 8);
     ctx.globalAlpha = 1;
   }
   r(ctx, INK, x - 1, base - 3, 12, 3);
@@ -838,10 +1013,338 @@ function weatherFx(ctx: Ctx, W: number, m: StageModel, t: number) {
   }
 }
 
+// ─────────────── 사건 소품 ───────────────
+
+/** 문자열 도트를 발바닥 줄에 맞춰 그린다. 원본은 오른쪽을 보고, 기본은 뒤집어 주인공을 마주 본다 */
+function art(ctx: Ctx, rows: readonly string[], pal: Record<string, string>, cx: number, lift = 0, flip = true) {
+  const w = rows[0].length;
+  const ox = cx - Math.floor(w / 2);
+  const oy = FOOT + 1 - rows.length - lift;
+  ctx.globalAlpha = 0.2;
+  r(ctx, '#000000', ox + 1, FOOT, w - 2, 2);
+  ctx.globalAlpha = 1;
+  rows.forEach((row, y) => {
+    for (let x = 0; x < w; x++) {
+      const col = pal[row[flip ? w - 1 - x : x]];
+      if (col) r(ctx, col, ox + x, oy + y);
+    }
+  });
+}
+
+const BOAR = [
+  '......KKKKKKKK....',
+  '....KKBBbBBbBBKK..',
+  '...KBBBBBBBBBBBBK.',
+  '..KBBBBBBBBBBBBEBK',
+  '.KKBBBBBBBBBBBBBBK',
+  'K.KBBBBBBBBBBBBBKW',
+  '...KBBBBBBBBBBBKK.',
+  '....KKBBKKKKKBBK..',
+  '.....KBK.....KBK..',
+  '......KK......KK..',
+];
+const MONKEY = [
+  '....KKKK..',
+  '...KMMMMK.',
+  '...KMFFFMK',
+  '...KFEFEFK',
+  '.K.KMFFFMK',
+  'KMKKMMMMK.',
+  'K.KMMFFMK.',
+  '.KKMMFFMK.',
+  '..KMMMMMK.',
+  '...KMKKMK.',
+  '...KK..KK.',
+];
+const SNAKE = [
+  '.........KK.',
+  '........KGGK',
+  '.KKKKK..KEGK',
+  'KGGGGGKKGGKR',
+  'KGgGgGGGGK..',
+  '.KGGGGGGK...',
+  '..KKKKKK....',
+];
+const TURTLE = [
+  '....KKKKKK....',
+  '..KKSSsSSSKK..',
+  '.KSSsSSSsSSSKK',
+  'KKSSSSsSSSSKGK',
+  'KKKKKKKKKKKGEK',
+  '..KGK...KGKKK.',
+  '..KK....KK....',
+];
+const CRAB = ['R.....R', '.RRRRR.', '.RKRKR.', 'R.R.R.R'];
+const MUSHROOM = ['..KKKKK..', '.KRRWRRK.', 'KRWRRRWRK', 'KKKKKKKKK', '...KCK...', '...KCK...', '...KKK...'];
+const BALL = ['..KKKK..', '.KWWWWK.', 'KWWKWWWK', 'KWEWWEWK', 'KKWWWWKK', 'KWWeeWWK', '.KWWWWK.', '..KKKK..'];
+
+/** 소품으로 서는 사람들: 쓰러진 조난자, 다친 승무원, 먼저 온 노인 */
+const EXTRA: Look = {
+  outfit: 'generic', variant: 4242, face: 'normal', bandage: false, cloud: false, sweat: false, germ: false,
+  hunched: false, sitting: false, wear: 1, beardGrows: false,
+};
+const SEATED: Act = { pose: 'sit', bent: false, dy: 0, lying: false, mark: null };
+
+function hasSea(m: StageModel): boolean {
+  return m.scene === 'camp' || m.scene === 'beach' || m.scene === 'wreck';
+}
+
+function shipAt(ctx: Ctx, x: number, t: number, pirate: boolean) {
+  const y = 31; // 수평선
+  const hull = pirate ? '#3a2a1c' : '#34405e';
+  r(ctx, hull, x - 10, y - 3, 21, 1);
+  r(ctx, hull, x - 9, y - 2, 19, 1);
+  r(ctx, pirate ? '#2b1f17' : '#9c2f36', x - 8, y - 1, 17, 1);
+  ctx.globalAlpha = 0.5;
+  r(ctx, '#f2fbff', x - 7, y, 15, 1);
+  ctx.globalAlpha = 1;
+  if (pirate) {
+    r(ctx, '#3a2a1c', x, y - 14, 1, 11);
+    r(ctx, INK, x - 6, y - 12, 12, 7);
+    r(ctx, '#f3f0e6', x - 2, y - 11, 4, 3);
+    r(ctx, INK, x - 1, y - 10);
+    r(ctx, INK, x + 1, y - 10);
+    r(ctx, '#f3f0e6', x - 1, y - 8, 2, 1);
+    r(ctx, '#e4472f', x + 1, y - 15, 3, 2);
+  } else {
+    r(ctx, '#f3f0e6', x - 5, y - 6, 10, 3);
+    r(ctx, '#8fd0f0', x - 4, y - 5, 2, 1);
+    r(ctx, '#8fd0f0', x - 1, y - 5, 2, 1);
+    r(ctx, '#8fd0f0', x + 2, y - 5, 2, 1);
+    r(ctx, '#d23a24', x + 1, y - 9, 2, 3);
+    // 굴뚝 연기
+    for (let k = 0; k < 4; k++) {
+      const drift = (Math.floor(t / 2) + k * 2) % 8;
+      ctx.globalAlpha = 0.85 - drift * 0.09;
+      disc(ctx, '#e6e6e6', x + 1 - drift, y - 11 - drift, drift > 4 ? 2 : 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+type PropDraw = (ctx: Ctx, x: number, t: number, m: StageModel, W: number) => void;
+
+/** x: 땅에 놓는 소품의 가운데. 하늘·바다 소품은 화면 너비 W 로 자리를 잡는다 */
+const PROPS: Record<PropId, PropDraw> = {
+  castaway: (ctx, x) => {
+    // 하늘을 보고 쓰러진 사람
+    ctx.globalAlpha = 0.2;
+    r(ctx, '#000000', x - 13, FOOT, 27, 2);
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(x - 14, FOOT + 5);
+    ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(sprite(EXTRA, 'stand', false, true), 0, 0);
+    ctx.restore();
+  },
+  crewman: (ctx, x, t) => {
+    rock(ctx, x + 2, FOOT + 1, 12, 13);
+    drawPerson(ctx, { ...EXTRA, outfit: 'crew', variant: 7, bandage: true }, x, true, t, 5, { ...SEATED, bent: true });
+  },
+  hermit: (ctx, x, t) => {
+    drawPerson(ctx, { ...EXTRA, outfit: 'hermit', variant: 5 }, x + 4, true, t, 5, SEATED);
+    // 꼬치에 꿴 생선을 굽는 작은 불
+    campfire(ctx, x - 18, t, false);
+    r(ctx, '#6b4a2a', x - 16, FOOT - 9, 9, 1);
+    r(ctx, '#9fb9c9', x - 15, FOOT - 11, 5, 2);
+    r(ctx, INK, x - 11, FOOT - 11);
+  },
+  boar: (ctx, x, t) => art(ctx, BOAR, { K: INK, B: '#6b4a3a', b: '#8a6450', E: '#e4472f', W: '#f3f0e6' }, x + (t % 4 < 2 ? 0 : -1)),
+  monkey: (ctx, x, t) => art(ctx, MONKEY, { K: INK, M: '#8a5a2b', F: '#e3b98a', E: INK }, x, t % 8 < 2 ? 1 : 0),
+  snake: (ctx, x) => art(ctx, SNAKE, { K: INK, G: '#6aa84f', g: '#ffd84d', E: INK, R: '#e4472f' }, x),
+  turtle: (ctx, x) => art(ctx, TURTLE, { K: INK, S: '#5f8f4a', s: '#3f6b34', G: '#9fc27a', E: INK }, x),
+  crabs: (ctx, x, t) => {
+    const pal = { R: '#e4472f', K: INK };
+    for (const [dx, lift, k] of [[-8, -3, 0], [3, -5, 1], [11, -2, 2]]) {
+      art(ctx, CRAB, pal, x + dx + (Math.floor(t / 2 + k) % 2 ? 1 : -1), lift, false);
+    }
+  },
+  bats: (ctx, x, t, m) => {
+    const col = m.scene === 'cave' ? '#8a7aa8' : '#3a2a4a';
+    for (let k = 0; k < 5; k++) {
+      const bx = x - 22 + k * 10 + Math.round(Math.sin(t / 2 + k * 1.9) * 3);
+      const by = 14 + (k % 2) * 8 + Math.round(Math.cos(t / 3 + k) * 2);
+      const up = (t + k) % 2 === 0;
+      r(ctx, col, bx - 1, by, 3, 2);
+      r(ctx, col, bx - 3, by + (up ? -1 : 1), 2, 1);
+      r(ctx, col, bx + 2, by + (up ? -1 : 1), 2, 1);
+      r(ctx, '#e4472f', bx, by);
+    }
+  },
+  shark: (ctx, _x, t, m, W) => {
+    if (!hasSea(m)) return;
+    const x = Math.round(W * 0.6 + Math.sin(t / 9) * W * 0.12);
+    for (let i = 0; i < 6; i++) r(ctx, i < 2 ? '#7f8b98' : '#5f6b78', x - i, 35 + i, i + 2, 1);
+    r(ctx, '#f2fbff', x - 8, 41, 13, 1);
+    r(ctx, '#f2fbff', x - 11 - (t % 3), 42, 4, 1);
+  },
+  whale: (ctx, x) => {
+    // 모래에 올라온 고래
+    const base = FOOT + 1;
+    for (let i = 0; i < 40; i++) {
+      const h = Math.round(13 * Math.sin((Math.min(i, 34) / 34) * Math.PI) ** 0.6);
+      if (h < 1) continue;
+      r(ctx, INK, x - 16 + i, base - h - 1, 1, h + 1);
+      r(ctx, '#55606e', x - 16 + i, base - h, 1, h);
+      r(ctx, '#c9d3d9', x - 16 + i, base - Math.max(1, Math.round(h * 0.3)), 1, Math.max(1, Math.round(h * 0.3)));
+    }
+    r(ctx, INK, x + 21, base - 9, 5, 4);
+    r(ctx, '#55606e', x + 22, base - 8, 3, 2);
+    r(ctx, INK, x - 9, base - 8);
+  },
+  ship: (ctx, _x, t, m, W) => {
+    if (hasSea(m)) shipAt(ctx, Math.round(W * 0.5) + 22, t, false);
+  },
+  pirate: (ctx, _x, t, m, W) => {
+    if (hasSea(m)) shipAt(ctx, Math.round(W * 0.5) + 22, t, true);
+  },
+  plane: (ctx, _x, t, m, W) => {
+    if (m.scene === 'cave' || m.scene === 'jungle') return;
+    const x = ((t * 2 + Math.round(W * 0.35)) % (W + 40)) - 20;
+    r(ctx, INK, x - 1, 8, 14, 5);
+    r(ctx, '#f3f0e6', x, 9, 12, 3);
+    r(ctx, '#d23a24', x, 9, 12, 1);
+    r(ctx, INK, x - 1, 5, 3, 4);
+    r(ctx, '#d23a24', x, 6, 1, 3);
+    r(ctx, '#8fd0f0', x + 9, 10, 2, 1);
+    r(ctx, INK, x + 4, 12, 5, 2);
+    r(ctx, '#9fb9c9', x + 5, 12, 3, 1);
+    r(ctx, INK, x + 13, t % 2 ? 7 : 9, 1, t % 2 ? 7 : 3);
+  },
+  meteor: (ctx, _x, t, m, W) => {
+    if (m.scene === 'cave' || m.scene === 'jungle') return;
+    for (let k = 0; k < 4; k++) {
+      const phase = (t * 2 + k * 11) % 34;
+      if (phase > 13) continue;
+      const hx = Math.round(W * (0.3 + hash(k, 1, 61) * 0.65)) - phase * 2;
+      const hy = 2 + Math.floor(hash(k, 2, 61) * 8) + phase;
+      for (let i = 0; i < 6; i++) {
+        ctx.globalAlpha = 1 - i * 0.16;
+        r(ctx, i === 0 ? '#ffffff' : '#ffe27a', hx + i * 2, hy - i, 2, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+  },
+  bottle: (ctx, x) => {
+    const base = FOOT + 2;
+    r(ctx, INK, x - 3, base - 9, 6, 9);
+    r(ctx, '#7fd0b0', x - 2, base - 8, 4, 8);
+    r(ctx, '#d6f5e8', x - 2, base - 8, 1, 6);
+    r(ctx, '#f3f0e6', x - 1, base - 6, 2, 4);
+    r(ctx, INK, x - 2, base - 12, 4, 3);
+    r(ctx, '#7fd0b0', x - 1, base - 11, 2, 2);
+    r(ctx, '#c98a4b', x - 1, base - 13, 2, 2);
+  },
+  crate: (ctx, x) => {
+    crate(ctx, x - 9, FOOT + 2, 12);
+    crate(ctx, x + 4, FOOT + 3, 8);
+    r(ctx, '#3b6fd1', x - 6, FOOT - 11, 6, 2);
+  },
+  chest: (ctx, x, t) => {
+    const base = FOOT + 2;
+    r(ctx, INK, x - 8, base - 10, 16, 10);
+    r(ctx, '#8a5a2b', x - 7, base - 6, 14, 5);
+    r(ctx, '#a8743f', x - 7, base - 9, 14, 3);
+    r(ctx, '#c58d52', x - 7, base - 9, 14, 1);
+    r(ctx, INK, x - 8, base - 6, 16, 1);
+    for (const dx of [-5, 3]) r(ctx, '#e8c06a', x + dx, base - 9, 2, 8);
+    r(ctx, '#ffd84d', x - 1, base - 7, 2, 3);
+    if (t % 10 < 3) sparkle(ctx, x + 6, base - 12);
+  },
+  mushroom: (ctx, x) => {
+    const pal = { K: INK, R: '#e4472f', W: '#ffffff', C: '#f3e2bd' };
+    art(ctx, MUSHROOM, pal, x - 5, 0, false);
+    art(ctx, MUSHROOM.slice(0, 5).concat(['...KKK...']), pal, x + 6, -2, false);
+  },
+  statue: (ctx, x) => {
+    // 이끼 낀 돌 얼굴
+    const base = FOOT + 2;
+    r(ctx, INK, x - 6, base - 23, 12, 23);
+    r(ctx, '#8d8a84', x - 5, base - 22, 10, 22);
+    r(ctx, '#b3b0a8', x - 5, base - 22, 2, 22);
+    r(ctx, '#6a6761', x + 3, base - 22, 2, 22);
+    r(ctx, INK, x - 4, base - 18, 8, 1);
+    r(ctx, INK, x - 3, base - 16, 2, 2);
+    r(ctx, INK, x + 1, base - 16, 2, 2);
+    r(ctx, '#6a6761', x - 1, base - 14, 2, 4);
+    r(ctx, INK, x - 3, base - 8, 6, 1);
+    r(ctx, '#5fa35a', x - 5, base - 22, 4, 2);
+    r(ctx, '#5fa35a', x + 2, base - 5, 3, 3);
+    r(ctx, '#3f9a54', x - 5, base - 20, 2, 2);
+  },
+  footprints: (ctx, x) => {
+    for (let i = 0; i < 6; i++) {
+      const fx = x - 12 + i * 7;
+      const fy = FOOT + 2 + (i % 2) * 3;
+      r(ctx, '#9c8348', fx, fy, 3, 2);
+      r(ctx, '#9c8348', fx + 4, fy, 1, 1);
+    }
+  },
+  sos: (ctx, x) => {
+    // 돌 하나가 2×1px, 글자 하나가 6×5px
+    const stone = (gx: number, gy: number) => r(ctx, '#55524d', x - 11 + gx, FOOT + 3 + gy, 2, 1);
+    const S = [[1, 0], [2, 0], [0, 1], [1, 2], [2, 3], [0, 4], [1, 4]];
+    const O = [[1, 0], [0, 1], [2, 1], [0, 2], [2, 2], [0, 3], [2, 3], [1, 4]];
+    [S, O, S].forEach((letter, i) => letter.forEach(([gx, gy]) => stone(i * 8 + gx * 2, gy)));
+  },
+  volleyball: (ctx, x) => art(ctx, BALL, { K: INK, W: '#f3f0e6', E: '#34405e', e: '#34405e' }, x, 0, false),
+};
+
 // ─────────────── 한 프레임 ───────────────
 
 /** 주인공은 가운데 왼쪽, 사건 주인공은 마주 보는 자리, 나머지는 바깥으로 */
 const SLOTS = [-13, 9, 31, -37, 53];
+/** 저녁 모닥불: 불을 가운데 두고 양옆으로 둘러앉는다 */
+const FIRE_SLOTS = [-21, 21, -38, 38, -55];
+/** 폴짝 한 번 (프레임마다 높이) */
+const HOP = [0, -2, -4, -5, -4, -2, 0, 0];
+
+function acting(m: StageModel, i: number, t: number): Act {
+  const look = m.cast[i].look;
+  const down = look.sitting; // 체력이 바닥나 주저앉은 사람은 뛰지 못한다
+  const act: Act = {
+    pose: m.fireside || down ? 'sit' : 'stand',
+    bent: look.hunched || (m.fireside && down),
+    dy: 0,
+    lying: false,
+    mark: null,
+  };
+  const me = i === 0;
+  switch (m.reaction) {
+    case 'crit': // 다 같이 만세
+      if (!down) {
+        act.pose = 'cheer';
+        act.dy = HOP[(t + i * 3) % HOP.length];
+      }
+      if (me) act.mark = 'spark';
+      break;
+    case 'ok': // 주인공만 한 번 폴짝
+      if (me && t < 10) {
+        if (!down) {
+          act.pose = 'cheer';
+          act.dy = HOP[Math.min(t, HOP.length - 1)];
+        }
+        act.mark = 'spark';
+      }
+      break;
+    case 'fail':
+      if (me) {
+        act.bent = true;
+        act.mark = 'lines';
+      }
+      break;
+    case 'fumble': // 주인공은 꽈당, 나머지는 깜짝
+      if (me) {
+        if (t < 2 && !down) {
+          act.pose = 'stand';
+          act.dy = t - 3;
+        } else act.lying = true;
+      } else if (t >= 2 && t < 14) act.mark = 'bang';
+      break;
+    default:
+  }
+  return act;
+}
 
 let bgKey = '';
 let bg: HTMLCanvasElement | null = null;
@@ -864,17 +1367,32 @@ export function drawStage(ctx: Ctx, m: StageModel, W: number, t: number): void {
   if (m.scene === 'camp' || m.scene === 'beach' || m.scene === 'wreck') glints(ctx, W, 30, GY, t);
   const cx = Math.floor(W / 2);
   const solo = m.cast.length === 1;
-  // 주인공이 맨 앞에 보이도록 뒤에서부터 그린다
-  for (let i = Math.min(m.cast.length, SLOTS.length) - 1; i >= 0; i--) {
-    const slot = solo ? -4 : SLOTS[i];
-    drawPerson(ctx, m.cast[i].look, cx + slot, slot > 0, t, i);
+  const slots = m.fireside ? FIRE_SLOTS : SLOTS;
+  if (m.prop) {
+    // 소품은 사람들이 서지 않는 오른쪽 빈자리에 (다섯 명이 다 서면 왼쪽 끝)
+    const n = m.cast.length;
+    const at = m.fireside ? (n <= 2 ? 44 : 60) : n <= 2 ? 34 : n <= 4 ? 55 : -62;
+    PROPS[m.prop](ctx, cx + at, t, m, W);
   }
-  if (m.pet) drawPet(ctx, m.pet, cx + (solo ? -27 : -32), t);
+  // 주인공이 맨 앞에 보이도록 뒤에서부터 그린다
+  for (let i = Math.min(m.cast.length, slots.length) - 1; i >= 0; i--) {
+    const slot = solo && !m.fireside ? -4 : slots[i];
+    drawPerson(ctx, m.cast[i].look, cx + slot, slot > 0, t, i, acting(m, i, t));
+  }
+  if (m.pet) {
+    const hop = m.reaction === 'crit' ? HOP[(t + 4) % HOP.length] : 0;
+    // 불가에서는 사람들 앞줄에 엎드린다
+    if (m.fireside) drawPet(ctx, m.pet, cx - 36, t, 5, hop);
+    else drawPet(ctx, m.pet, cx + (solo ? -27 : -32), t, 0, hop);
+  }
   if (m.time === 'evening') {
     ctx.globalAlpha = m.scene === 'cave' ? 0.1 : 0.2;
     r(ctx, '#2c2054', 0, 0, W, STAGE_H);
     ctx.globalAlpha = 1;
   }
-  if (m.scene === 'camp' && m.camp.fire) campfire(ctx, Math.min(W - 14, cx + 72), t, m.time === 'evening');
+  if (m.scene === 'camp' && m.camp.fire) {
+    if (m.fireside) campfire(ctx, cx - 5, t, true);
+    else campfire(ctx, Math.min(W - 14, cx + 72), t, false);
+  }
   weatherFx(ctx, W, m, t);
 }

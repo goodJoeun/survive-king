@@ -1934,6 +1934,210 @@ kbd {
   color: var(--warn);
   font-weight: 700;
 }
+.option-body {
+  flex: 1;
+}
+/* 걸리는 시간 · 끝나는 시각 · 힘든 정도 */
+.option-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+  font-family: var(--pixel);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.time-dur {
+  font-weight: 700;
+  color: var(--ink);
+}
+.time-end {
+  color: var(--muted);
+}
+.effort {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1.5px solid var(--ink);
+  font-size: 10px;
+}
+.effort-light {
+  background: #d9f0d2;
+}
+.effort-normal {
+  background: #fff1b8;
+}
+.effort-hard {
+  background: #ffc9b8;
+}
+
+/* ═════════════ 시계 ═════════════ */
+.topbar-clock {
+  font-family: var(--pixel);
+  font-weight: 700;
+  font-size: 15px;
+  padding: 4px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--mustard);
+  white-space: nowrap;
+}
+.clockbar {
+  --sky: #fff6dc;
+  border: var(--line);
+  border-radius: 12px;
+  padding: 10px 12px 12px;
+  background: var(--sky);
+  box-shadow: var(--shadow-sm);
+  transition: background 0.6s;
+}
+.clockbar.part-dawn {
+  --sky: linear-gradient(90deg, #ffd9c2, #fff1d6);
+}
+.clockbar.part-morning {
+  --sky: linear-gradient(90deg, #e3f4ff, #fff8e0);
+}
+.clockbar.part-noon {
+  --sky: linear-gradient(90deg, #fff6c9, #fff1a8);
+}
+.clockbar.part-afternoon {
+  --sky: linear-gradient(90deg, #fff1c4, #ffd9a0);
+}
+.clockbar.part-dusk {
+  --sky: linear-gradient(90deg, #ffb27a, #c77aa6);
+}
+.clockbar.part-night {
+  --sky: linear-gradient(90deg, #26305a, #3c2f5e);
+  color: #f6eccf;
+}
+.clockbar {
+  background: var(--sky);
+}
+.clockbar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.clock-now {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--pixel);
+}
+.clock-now b {
+  font-size: 24px;
+  letter-spacing: 1px;
+}
+.clock-icon {
+  font-size: 18px;
+}
+.clock-part {
+  font-size: 13px;
+  font-weight: 700;
+}
+.clock-tide {
+  font-size: 12px;
+  padding: 1px 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.45);
+}
+.part-night .clock-tide {
+  background: rgba(0, 0, 0, 0.2);
+}
+.clock-left {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+}
+.clock-left.warn {
+  color: var(--bad);
+  animation: blink 1s steps(2) infinite;
+}
+.part-night .clock-left.warn,
+.part-dusk .clock-left.warn {
+  color: #fff;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+.clockbar-track {
+  position: relative;
+  height: 10px;
+  margin-top: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: repeating-linear-gradient(90deg, #fff 0 calc(100% / 13 - 1px), #e6d2a6 calc(100% / 13 - 1px) calc(100% / 13));
+  overflow: visible;
+}
+.clockbar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ffcf6b, #f08a3a);
+  transition: width 0.5s ease;
+}
+.clockbar-sunset {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 3px;
+  background: #7a3f8f;
+}
+.clockbar-sun {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #ffe066;
+  transition: left 0.5s ease;
+}
+.part-dusk .clockbar-sun,
+.part-night .clockbar-sun {
+  background: #f6eccf;
+}
+.here {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.here-emoji {
+  font-size: 30px;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: var(--line);
+  border-radius: 12px;
+  background: #fff;
+  flex-shrink: 0;
+}
+.here b {
+  font-size: 16px;
+}
+.here p {
+  margin: 2px 0 0;
+}
+.report-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.report-time {
+  font-family: var(--pixel);
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
 
 /* ═════════════ 일지 (줄 공책) ═════════════ */
 .journal-page {
@@ -2306,4 +2510,815 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* ═════════════ 섬의 하루: 화면 전체가 시간과 날씨를 따라 물든다 ═════════════ */
+body {
+  transition: background-color 1.2s ease;
+}
+body[data-part='dawn'] {
+  background-color: #f6b98f;
+  background-image:
+    radial-gradient(circle, #00000012 1.6px, transparent 1.8px),
+    radial-gradient(ellipse at 50% 100%, #ffe2b8 0%, transparent 65%);
+}
+body[data-part='morning'] {
+  background-color: #f7c84f;
+}
+body[data-part='noon'] {
+  background-color: #ffd23f;
+  background-image:
+    radial-gradient(circle, #00000012 1.6px, transparent 1.8px),
+    radial-gradient(ellipse at 50% 0%, #fff4b8 0%, transparent 55%);
+}
+body[data-part='afternoon'] {
+  background-color: #f0a83a;
+}
+body[data-part='dusk'] {
+  background-color: #d9735a;
+  background-image:
+    radial-gradient(circle, #00000018 1.6px, transparent 1.8px),
+    radial-gradient(ellipse at 50% 100%, #ffb26b 0%, #8a4f8f00 70%);
+}
+body[data-part='night'] {
+  background-color: #262a52;
+  background-image:
+    radial-gradient(circle, #ffffff10 1.6px, transparent 1.8px),
+    radial-gradient(ellipse at 80% 0%, #4a4f8a 0%, transparent 60%);
+}
+/* 밤하늘에 반짝이는 별 */
+body[data-part='night']::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent),
+    radial-gradient(1px 1px at 33% 8%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 58% 22%, #fff, transparent),
+    radial-gradient(1px 1px at 76% 12%, #fff, transparent),
+    radial-gradient(2px 2px at 90% 30%, #fff8d0, transparent),
+    radial-gradient(1px 1px at 22% 46%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 68% 58%, #fff, transparent),
+    radial-gradient(1px 1px at 44% 74%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 8% 82%, #fff, transparent),
+    radial-gradient(1px 1px at 86% 88%, #fff, transparent);
+  animation: twinkle 3s steps(3) infinite alternate;
+}
+@keyframes twinkle {
+  to {
+    opacity: 0.45;
+  }
+}
+body[data-part='night'] .island-screen .muted:not(.panel *):not(.modal *):not(.topbar *) {
+  color: #c9c2e6;
+}
+
+/* 날씨: 화면 위로 내리는 비, 번쩍이는 폭풍, 뿌연 안개, 일렁이는 더위 */
+body[data-weather]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+body[data-weather='rain']::after,
+body[data-weather='storm']::after {
+  background-image: repeating-linear-gradient(
+    105deg,
+    transparent 0 22px,
+    #ffffff2e 22px 23px,
+    transparent 23px 47px
+  );
+  background-size: 200px 200px;
+  animation: rainfall 0.45s linear infinite;
+}
+body[data-weather='storm']::after {
+  animation:
+    rainfall 0.3s linear infinite,
+    lightning 7s steps(1) infinite;
+}
+@keyframes rainfall {
+  to {
+    background-position: -40px 200px;
+  }
+}
+@keyframes lightning {
+  0%,
+  96%,
+  98.5% {
+    background-color: transparent;
+  }
+  96.5%,
+  99% {
+    background-color: #ffffff55;
+  }
+}
+body[data-weather='fog']::after {
+  background: linear-gradient(180deg, #ffffff40, #ffffff12 40%, #ffffff38);
+  animation: fogdrift 9s ease-in-out infinite alternate;
+}
+@keyframes fogdrift {
+  to {
+    opacity: 0.55;
+  }
+}
+body[data-weather='hot']::after {
+  background: radial-gradient(ellipse at 50% 0%, #ff8a3d22, transparent 60%);
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-weather]::after,
+  body[data-part='night']::before {
+    animation: none;
+  }
+}
+.island-screen {
+  position: relative;
+  z-index: 1;
+}
+
+/* ═════════════ 휴대폰: 지도 → 자원 → 할 일 → 몸 상태 순으로 ═════════════ */
+@media (max-width: 959px) {
+  .island-side {
+    display: contents;
+  }
+  .island-side > .map-wrap,
+  .island-side > :first-child {
+    order: 1;
+  }
+  .island-side > .res-bar {
+    order: 2;
+  }
+  .island-grid > .phase {
+    order: 3;
+  }
+  .island-side > .status-panel {
+    order: 4;
+  }
+  .island-side > .facilities {
+    order: 5;
+  }
+}
+@media (max-width: 520px) {
+  .topbar {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .topbar-stage {
+    display: none;
+  }
+  .topbar-btns {
+    margin-left: auto;
+    gap: 6px;
+  }
+  .topbar-btns .icon-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 17px;
+  }
+  .topbar-day {
+    min-width: 52px;
+  }
+  .topbar-day b {
+    font-size: 22px;
+  }
+  .topbar-weather,
+  .topbar-clock {
+    font-size: 13px;
+    padding: 3px 8px;
+  }
+  .option-time {
+    font-size: 10px;
+  }
+  .clock-now b {
+    font-size: 20px;
+  }
+}
+
+/* ═════════════ 시간이 흐르는 연출 ═════════════ */
+.actions-panel {
+  position: relative;
+}
+.time-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: inherit;
+  background: #231d17e6;
+  color: var(--paper);
+  pointer-events: none;
+  animation: tf-fade 1.4s ease forwards;
+}
+.time-flash b {
+  font-size: 18px;
+  color: var(--mustard);
+}
+.tf-range {
+  font-family: var(--pixel);
+  font-size: 22px;
+  letter-spacing: 1px;
+}
+.tf-dur {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.tf-clock {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border: 4px solid var(--paper);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--paper) 3px, transparent 4px), #3a2f26;
+  box-shadow: 0 0 0 3px var(--mustard);
+}
+.tf-hand {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 4px;
+  height: 24px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--mustard);
+  transform-origin: 50% 100%;
+  animation: tf-spin 1s cubic-bezier(0.3, 0.1, 0.2, 1) forwards;
+}
+@keyframes tf-spin {
+  to {
+    transform: rotate(calc(var(--turns, 1) * 360deg));
+  }
+}
+@keyframes tf-fade {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-hand {
+    animation: none;
+  }
+}
+
+/* 자원 변화가 숫자 위로 떠오른다 */
+.res {
+  position: relative;
+}
+.res-delta {
+  position: absolute;
+  top: -10px;
+  right: -4px;
+  padding: 0 5px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+  animation: res-pop 1.8s ease forwards;
+}
+.res-delta.up {
+  background: #c9ecc0;
+}
+.res-delta.down {
+  background: #ffc0b4;
+}
+@keyframes res-pop {
+  0% {
+    transform: translateY(6px) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    transform: translateY(0) scale(1.1);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(-4px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-12px);
+    opacity: 0;
+  }
+}
+.res-low {
+  border-color: var(--warn) !important;
+  background: #fff3cf !important;
+}
+.res-urgent {
+  animation: urgent 1s ease-in-out infinite;
+}
+@keyframes urgent {
+  50% {
+    box-shadow: 0 0 0 4px #e4472f66;
+  }
+}
+
+/* 게이지가 바닥나면 숨이 가쁘게 깜빡인다 */
+.gauge-fill.crit {
+  animation: gauge-crit 0.9s steps(2) infinite;
+}
+@keyframes gauge-crit {
+  50% {
+    filter: brightness(1.5);
+  }
+}
+
+/* 일지의 시각 딱지 */
+.jl-time {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1.5px solid var(--ink2);
+  border-radius: 4px;
+  font-family: var(--pixel);
+  font-size: 11px;
+  line-height: 1.5;
+  vertical-align: 1px;
+  background: #fff8e0;
+  color: var(--ink2);
+}
+
+/* 지금 서 있는 곳: 도트 무대 위에 주인공 */
+.here {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.here .event-stage {
+  min-height: 110px;
+}
+.here-text b {
+  font-size: 16px;
+}
+.here-text p {
+  margin: 2px 0 0;
+}
+.tab .tab-alert {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  animation: urgent 1s ease-in-out infinite;
+}
+.here-stage.night canvas {
+  filter: brightness(0.5) saturate(0.7) hue-rotate(200deg) contrast(1.1);
+  transition: filter 0.8s;
+}
+.here-stage.night .event-stage::after {
+  content: '🌙';
+  position: absolute;
+  right: 10px;
+  top: 6px;
+  font-size: 18px;
+}
+
+/* 아침 예보 카드 */
+.forecast {
+  border: var(--line);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffe7cf, #fff8ea);
+  box-shadow: var(--shadow-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fc-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.fc-weather {
+  font-size: 34px;
+  line-height: 1;
+}
+.fc-head b {
+  font-size: 15px;
+}
+.fc-head p {
+  margin: 2px 0 0;
+  color: var(--ink2);
+}
+.fc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fc-row span {
+  font-family: var(--pixel);
+  font-size: 11px;
+  padding: 2px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+  background: #fff;
+}
+
+/* 게이지 안의 몸 상태 말 */
+.status-me .gauge-track {
+  position: relative;
+  height: 18px;
+}
+.gauge-word {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 7px;
+  font-family: var(--pixel);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  text-shadow:
+    1px 0 #fff,
+    -1px 0 #fff,
+    0 1px #fff,
+    0 -1px #fff;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.gauge-word.crit {
+  color: var(--red2);
+}
+.fc-row .fc-shift {
+  background: #efe4ff;
+  border-style: dashed;
+}
+
+/* 힘든 정도를 선택지 왼쪽 띠 색으로 */
+.options .option.effort-line-light {
+  background-image: linear-gradient(90deg, #7cc46e 0 6px, transparent 6px);
+}
+.options .option.effort-line-normal {
+  background-image: linear-gradient(90deg, #f2b632 0 6px, transparent 6px);
+}
+.options .option.effort-line-hard {
+  background-image: linear-gradient(90deg, #e4472f 0 6px, transparent 6px);
+}
+.options .option {
+  padding-left: 16px;
+}
+
+/* 오늘의 시간표: 시계 막대 위에 한 일이 칸으로 쌓인다 */
+.clockbar-track {
+  height: 24px;
+  border-radius: 8px;
+}
+.clockbar-fill {
+  border-radius: 6px 0 0 6px;
+  opacity: 0.35;
+}
+.tl-block {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1;
+  border-right: 1.5px solid var(--ink);
+  background: #f3d9a4;
+}
+.tl-block:first-of-type {
+  border-left: 1.5px solid var(--ink);
+}
+.tl-travel {
+  background: repeating-linear-gradient(90deg, #f3e2bd 0 4px, #e6cc96 4px 8px);
+}
+.tl-task,
+.tl-fish,
+.tl-dig {
+  background: #b9e0a5;
+}
+.tl-survey,
+.tl-explore {
+  background: #c9b8f0;
+}
+.tl-build {
+  background: #ffc58f;
+}
+.tl-rest,
+.tl-night {
+  background: #a9c8f0;
+}
+.tl-signal {
+  background: #ffb0a0;
+}
+.tl-consume,
+.tl-rule,
+.tl-distill {
+  background: #e8f0c0;
+}
+.clockbar-sun {
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  margin-top: -9px;
+}
+.clockbar-sunset {
+  z-index: 1;
+}
+
+/* 피로 */
+.clock-fatigue {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.45);
+}
+.part-night .clock-fatigue {
+  background: rgba(0, 0, 0, 0.2);
+}
+.fat-bar {
+  display: inline-block;
+  width: 34px;
+  height: 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 99px;
+  overflow: hidden;
+}
+.fat-bar span {
+  display: block;
+  height: 100%;
+  background: #7cc46e;
+}
+.fat-1 .fat-bar span {
+  background: #f2b632;
+}
+.fat-2 .fat-bar span {
+  background: #f08a3a;
+}
+.fat-3 .fat-bar span {
+  background: var(--red);
+}
+.fat-3 {
+  color: var(--red2);
+  animation: urgent 1s ease-in-out infinite;
+}
+.part-night .fat-3,
+.part-dusk .fat-3 {
+  color: #fff;
+}
+
+/* 새 날이 밝는다 */
+.dawn-card {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #2b2f5c 0%, #c8667a 55%, #ffc98a 100%);
+  color: #fff8e8;
+  cursor: pointer;
+  animation: dawn-fade 2.2s ease forwards;
+}
+.dawn-sun {
+  width: 90px;
+  height: 45px;
+  border-radius: 90px 90px 0 0;
+  background: #ffd45a;
+  box-shadow: 0 0 40px 10px #ffb34788;
+  animation: dawn-rise 2.2s ease-out forwards;
+}
+.dawn-day {
+  font-family: var(--logo);
+  font-size: 64px;
+  letter-spacing: 2px;
+  text-shadow: 4px 4px 0 var(--ink);
+}
+.dawn-weather {
+  font-size: 18px;
+  font-weight: 800;
+}
+.dawn-left {
+  font-size: 13px;
+  opacity: 0.85;
+}
+@keyframes dawn-fade {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes dawn-rise {
+  from {
+    transform: translateY(30px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dawn-card,
+  .dawn-sun {
+    animation-duration: 0.01s;
+  }
+}
+
+/* 키보드 단축키 표시 (마우스·키보드 기기에서만) */
+.key-hint {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .option-emoji {
+    position: relative;
+  }
+  .key-hint {
+    display: inline-grid;
+    place-items: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 3px;
+    border: 1.5px solid var(--ink);
+    border-bottom-width: 3px;
+    border-radius: 4px;
+    background: #fff;
+    font-family: var(--pixel);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink2);
+  }
+  .option-emoji .key-hint {
+    position: absolute;
+    left: -10px;
+    top: -6px;
+  }
+  .key-hint.inline {
+    margin-right: 8px;
+    vertical-align: 2px;
+  }
+}
+
+/* 해 질 녘 경고 */
+.sunset-warn {
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: linear-gradient(90deg, #ffd19a, #f5a3a0);
+  font-size: 13px;
+  font-weight: 700;
+}
+.sunset-warn.late {
+  background: linear-gradient(90deg, #f08a5a, #a1567f);
+  color: #fff;
+  animation: urgent 1.4s ease-in-out infinite;
+}
+
+/* 가방: 지금 있는 곳에서 쓸모 있는 물건 */
+.bag-item.useful-here {
+  border-color: var(--teal) !important;
+  box-shadow: 0 0 0 3px #2a8c8c33;
+}
+.item-where {
+  color: var(--muted);
+  margin-top: 2px;
+}
+.item-where.here {
+  color: var(--teal2);
+  font-weight: 700;
+}
+
+/* 시각이 바뀌면 상단 시계가 한 번 반짝인다 */
+.topbar-clock {
+  animation: clock-tick 0.7s ease;
+}
+@keyframes clock-tick {
+  0% {
+    transform: scale(1.18);
+    background: var(--mustard);
+    color: var(--ink);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topbar-clock {
+    animation: none;
+  }
+}
+
+/* 휴대폰: 하루 마무리 버튼이 화면 아래에 붙어 있다 */
+@media (max-width: 959px) {
+  .actions-panel .end-day {
+    position: sticky;
+    bottom: 10px;
+    z-index: 4;
+    box-shadow:
+      var(--shadow),
+      0 -10px 18px #fbf3df;
+  }
+}
+
+/* 동료 일 맡기기 */
+.jobs {
+  border: 2px dashed var(--ink2);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fffaf0;
+}
+.jobs-title {
+  margin: 0;
+  font-size: 14px;
+}
+.job-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.job-row .alloc-name {
+  min-width: 80px;
+}
+.job-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+.job-btn {
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 17px;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.job-btn.on {
+  opacity: 1;
+  background: var(--mustard);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+.job-name {
+  color: var(--ink2);
+  font-weight: 700;
+}
+
+/* 일지 위 오늘의 시간표 */
+.journal-tl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+.jtl-track {
+  flex: 1;
+  margin-top: 0;
+  height: 20px;
+  background: #fffdf5;
+}
+.jtl-label {
+  font-family: var(--pixel);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+/* 키보드로 움직일 때 지금 고른 곳이 잘 보이게 */
+.option:focus-visible,
+.choice:focus-visible,
+.tab:focus-visible,
+.job-btn:focus-visible,
+.alloc-toggle:focus-visible,
+.end-day:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
 }

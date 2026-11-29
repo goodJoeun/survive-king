@@ -16,6 +16,14 @@ export const ZONE_IDS: ZoneId[] = ['beach', 'palm', 'jungle', 'cave', 'peak', 'w
 export type SceneId = 'camp' | ZoneId;
 export const SCENE_IDS: SceneId[] = ['camp', ...ZONE_IDS];
 
+/** 사건 무대에 세우는 소품 (src/island/islandArt.ts 의 PROPS) */
+export const PROP_IDS = [
+  'castaway', 'crewman', 'hermit', 'boar', 'monkey', 'snake', 'bats', 'turtle', 'crabs', 'shark', 'whale',
+  'ship', 'pirate', 'plane', 'meteor', 'bottle', 'crate', 'chest', 'mushroom', 'statue', 'footprints', 'sos',
+  'volleyball',
+] as const;
+export type PropId = (typeof PROP_IDS)[number];
+
 export type StatusId = 'injury' | 'heatstroke' | 'poisoning' | 'infection' | 'depression';
 export const STATUS_IDS: StatusId[] = ['injury', 'heatstroke', 'poisoning', 'infection', 'depression'];
 
@@ -276,6 +284,8 @@ export interface EventDef {
   fx?: Effect[];
   /** 사건 무대 배경. 없으면 오늘 간 구역·분류로 자동 선택 (src/island/scene.ts) */
   scene?: SceneId;
+  /** 사건 무대에 함께 그릴 소품 (멧돼지, 떠밀려 온 병, 수평선의 배 …) */
+  prop?: PropId;
   choices: ChoiceDef[];
 }
 

@@ -1,88 +1,204 @@
-import type { ZoneId } from '../../content/types';
-import { type RunState, ZONE_EMOJI, ZONE_LINKS, ZONE_NAMES } from '../../survival/state';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { MAP_H, MAP_W, type MapModel, drawIslandMap } from '../../island/mapArt';
+import { JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
+import {
+  DAY_PART_NAME,
+  PLACE_DESC,
+  PLACE_EMOJI,
+  PLACE_IDS,
+  PLACE_NAMES,
+  PLACE_TO,
+  type PlaceId,
+  dayPart,
+  findRoute,
+  fmtClock,
+  fmtDuration,
+  isKnown,
+  jobPlace,
+  neighbors,
+  placePos,
+  tideLevel,
+  tideName,
+} from '../../survival/world';
+import './islandMap.css';
 
-/** 안개가 걷히는 섬 지도. 판마다 좌우 배치가 바뀐다 (layout). */
-const POS: Record<ZoneId, [number, number]> = {
-  beach: [92, 150],
-  wreck: [30, 118],
-  palm: [150, 122],
-  jungle: [205, 88],
-  cave: [282, 104],
-  peak: [232, 40],
+const FPS = 6;
+
+/** 이름표를 점의 어느 쪽에 붙일지 (layout 0 기준. 뒤집히면 좌우도 바뀐다) — 캠프·해변·야자숲이 붙어 있어 겹치지 않게 */
+const ANCHOR: Record<PlaceId, 'below' | 'right' | 'left'> = {
+  camp: 'right',
+  beach: 'below',
+  palm: 'left',
+  jungle: 'below',
+  cave: 'below',
+  peak: 'below',
+  wreck: 'below',
 };
 
-export default function IslandMap({ run }: { run: RunState }) {
+interface Props {
+  run: RunState;
+  onTravel?: (to: PlaceId) => void;
+  canTravel?: boolean;
+}
+
+/** 도트 섬 지도 + 장소 이름표(누르면 이동). 지형은 캔버스, 글자와 버튼은 HTML로 얹는다 */
+export const ROUTE_PREVIEW_EVENT = 'island:route-preview';
+
+/** 다른 화면에서 지도에 길 미리보기를 띄운다 (null 이면 지운다) */
+export function previewRoute(to: PlaceId | null): void {
+  window.dispatchEvent(new CustomEvent(ROUTE_PREVIEW_EVENT, { detail: to }));
+}
+
+export default function IslandMap({ run, onTravel, canTravel }: Props) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const tick = useRef(0);
+  const [hover, setHover] = useState<PlaceId | null>(null);
   const flip = run.layout === 1;
-  const p = (z: ZoneId): [number, number] => {
-    const [x, y] = POS[z];
-    return [flip ? 320 - x : x, y];
-  };
-  const today = new Set(run.today.filter((t) => t.startsWith('at:')).map((t) => t.slice(3)));
-  const camp = run.facilities.includes('hut') ? '🛖' : run.facilities.includes('shelter') ? '🏕️' : '🎒';
+  const here: PlaceId = run.loc ?? 'camp';
+  const clock = run.clock ?? 390;
+
+  const known = useMemo(() => Object.fromEntries(PLACE_IDS.map((p) => [p, isKnown(run, p)])) as Record<PlaceId, boolean>, [run]);
+  const frontier = useMemo(
+    () => PLACE_IDS.filter((p) => !known[p] && neighbors(p).some((n) => known[n.to])),
+    [known],
+  );
+  const routes = useMemo(() => {
+    const out = {} as Record<PlaceId, ReturnType<typeof findRoute>>;
+    for (const p of PLACE_IDS) out[p] = p !== here && known[p] ? findRoute(run, here, p) : null;
+    return out;
+  }, [run, here, known]);
+
+  const travel = !!(canTravel && onTravel);
+  const model: MapModel = useMemo(
+    () => ({
+      flip,
+      found: known,
+      frontier,
+      here,
+      route: travel && hover ? (routes[hover]?.path ?? null) : null,
+      clock,
+      weather: run.weather,
+      camp: run.facilities.includes('hut') ? 'hut' : run.facilities.includes('shelter') ? 'shelter' : 'bag',
+      facilities: run.facilities,
+      tide: tideLevel(run.day, clock),
+      walked: run.walkedToday,
+    }),
+    [flip, known, frontier, here, travel, hover, routes, clock, run.weather, run.facilities, run.day, run.walkedToday],
+  );
+
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    drawIslandMap(ctx, model, tick.current);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => drawIslandMap(ctx, model, ++tick.current), 1000 / FPS);
+    return () => window.clearInterval(id);
+  }, [model]);
+
+  // 이동할 수 없게 되면 길 미리보기를 지운다
+  useEffect(() => {
+    if (!travel) setHover(null);
+  }, [travel]);
+
+  // 행동 화면의 이동 버튼에 마우스를 올려도 지도에 길이 그려진다
+  useEffect(() => {
+    const on = (e: Event) => setHover((e as CustomEvent<PlaceId | null>).detail);
+    window.addEventListener(ROUTE_PREVIEW_EVENT, on);
+    return () => window.removeEventListener(ROUTE_PREVIEW_EVENT, on);
+  }, []);
+
+  const tide = tideName(run.day, clock);
+  const w = WEATHER_INFO[run.weather];
+
+  const workers: Partial<Record<PlaceId, { name: string; emoji: string; job: string }[]>> = {};
+  for (const m of run.people.slice(1)) {
+    const job = run.jobs?.[m.id];
+    const at = job ? jobPlace(run, job) : null;
+    if (at) (workers[at] ??= []).push({ name: m.name, emoji: m.emoji, job: JOB_INFO[job!].name });
+  }
   return (
-    <svg className="island-map" viewBox="0 0 320 180" role="img" aria-label="섬 지도">
-      <defs>
-        <radialGradient id="sea" cx="50%" cy="50%" r="70%">
-          <stop offset="0%" stopColor="#2f7ea3" />
-          <stop offset="100%" stopColor="#123b52" />
-        </radialGradient>
-      </defs>
-      <rect width="320" height="180" fill="url(#sea)" rx="12" />
-      <path
-        d={
-          flip
-            ? 'M262 160 Q300 140 300 100 Q305 50 260 25 Q210 5 160 30 Q110 40 75 70 Q30 95 50 130 Q70 168 140 170 Q210 175 262 160 Z'
-            : 'M58 160 Q20 140 20 100 Q15 50 60 25 Q110 5 160 30 Q210 40 245 70 Q290 95 270 130 Q250 168 180 170 Q110 175 58 160 Z'
+    <div className="island-map imap">
+      <canvas
+        ref={ref}
+        width={MAP_W}
+        height={MAP_H}
+        role="img"
+        aria-label={`섬 지도. 지금 ${PLACE_NAMES[here]}, ${fmtClock(clock)} ${DAY_PART_NAME[dayPart(clock)]}, ${w.name}`}
+      />
+      <span className="imap-chip imap-time">
+        🕒 {fmtClock(clock)} <small>{DAY_PART_NAME[dayPart(clock)]}</small>
+      </span>
+      <span className="imap-chip imap-weather" title={`${w.name} · ${tide.name}`}>
+        {w.emoji} <small>{tide.name}</small>
+      </span>
+      {PLACE_IDS.map((p) => {
+        const [nx, ny] = placePos(p, run.layout);
+        let anchor = ANCHOR[p];
+        if (flip && anchor !== 'below') anchor = anchor === 'right' ? 'left' : 'right';
+        const edge = nx > 0.82 ? 'edge-r' : nx < 0.16 ? 'edge-l' : '';
+        const style = { left: `${nx * 100}%`, top: `${ny * 100}%` };
+        const cls = `imap-label at-${anchor} ${anchor === 'below' ? edge : ''}`;
+        if (!known[p]) {
+          if (!frontier.includes(p)) return null;
+          return (
+            <span key={p} className={`${cls} fog`} style={style} title="아직 가 보지 않은 곳. 행동에서 길을 개척한다">
+              ❔ 미지
+            </span>
+          );
         }
-        fill="#d9c58f"
-        stroke="#f2e3b3"
-        strokeWidth="3"
-      />
-      <path
-        d={flip ? 'M240 120 Q220 60 150 55 Q100 60 90 100 Q120 130 180 125 Z' : 'M80 120 Q100 60 170 55 Q220 60 230 100 Q200 130 140 125 Z'}
-        fill="#7da35e"
-        opacity="0.85"
-      />
-      {ZONE_LINKS.map(([a, b]) => {
-        const [x1, y1] = p(a);
-        const [x2, y2] = p(b);
-        const known = run.zones[a].found && run.zones[b].found;
+        if (p === here) {
+          return (
+            <span key={p} className={`${cls} here`} style={style} title={PLACE_DESC[p]}>
+              📍 {PLACE_NAMES[p]}
+            </span>
+          );
+        }
+        const route = routes[p];
+        if (!travel || !route) {
+          return (
+            <span key={p} className={cls} style={style} title={PLACE_DESC[p]}>
+              {PLACE_EMOJI[p]} {PLACE_NAMES[p]}
+            </span>
+          );
+        }
+        const via = route.path.length > 2 ? ` (${route.path.slice(1, -1).map((x) => PLACE_NAMES[x]).join('·')} 경유)` : '';
         return (
-          <line
-            key={a + b}
-            x1={x1}
-            y1={y1}
-            x2={x2}
-            y2={y2}
-            stroke={known ? '#fff6dc' : '#ffffff55'}
-            strokeWidth={known ? 2 : 1.5}
-            strokeDasharray={known ? '' : '3 4'}
-          />
+          <button
+            key={p}
+            type="button"
+            className={`${cls} go ${route.risky ? 'risky' : ''} ${hover === p ? 'hot' : ''}`}
+            style={style}
+            title={`${PLACE_DESC[p]}\n걸어서 ${fmtDuration(route.minutes)}${via}${route.risky ? ' · 위험한 길' : ''}`}
+            aria-label={`${PLACE_TO[p]} 이동, ${fmtDuration(route.minutes)}${route.risky ? ', 위험' : ''}`}
+            onMouseEnter={() => setHover(p)}
+            onMouseLeave={() => setHover((h) => (h === p ? null : h))}
+            onFocus={() => setHover(p)}
+            onBlur={() => setHover((h) => (h === p ? null : h))}
+            onClick={() => {
+              setHover(null);
+              onTravel!(p);
+            }}
+          >
+            {PLACE_EMOJI[p]} {PLACE_NAMES[p]} <b>{fmtDuration(route.minutes)}</b>
+            {route.risky && ' ⚠️'}
+          </button>
         );
       })}
-      {(Object.keys(POS) as ZoneId[]).map((z) => {
-        const [x, y] = p(z);
-        const found = run.zones[z].found;
-        return (
-          <g key={z} className={`zone ${found ? 'found' : 'fog'} ${today.has(z) ? 'today' : ''}`}>
-            <circle cx={x} cy={y} r={found ? 17 : 15} fill={found ? '#fffaf0' : '#5b6b74'} stroke={today.has(z) ? '#ffb547' : '#00000033'} strokeWidth={today.has(z) ? 3 : 1.5} />
-            <text x={x} y={y + 5} textAnchor="middle" fontSize="15">
-              {found ? ZONE_EMOJI[z] : '?'}
-            </text>
-            <text x={x} y={y + 29} textAnchor="middle" fontSize="10" fill="#fff" stroke="#000" strokeWidth="2.5" paintOrder="stroke">
-              {found ? ZONE_NAMES[z] : '안개'}
-            </text>
-          </g>
-        );
-      })}
-      {(() => {
-        const [x, y] = p('beach');
-        return (
-          <text x={x + (flip ? -24 : 24)} y={y - 6} fontSize="16" textAnchor="middle">
-            {camp}
-          </text>
-        );
-      })()}
-    </svg>
+      {/* 일을 맡긴 동료들이 낮 동안 가 있는 곳 */}
+      {(run.phase === 'actions' || run.phase === 'field') &&
+        Object.entries(workers).map(([p, names]) => {
+          const [nx, ny] = placePos(p as PlaceId, run.layout);
+          return (
+            <span
+              key={`w-${p}`}
+              className="imap-worker"
+              style={{ left: `${nx * 100}%`, top: `${ny * 100}%` }}
+              title={names.map((n) => `${n.name}: ${n.job}`).join('\n')}
+            >
+              {names.map((n) => n.emoji).join('')}
+            </span>
+          );
+        })}
+    </div>
   );
 }

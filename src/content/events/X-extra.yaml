@@ -24,6 +24,7 @@
 
 - id: X1
   cat: X
+  prop: hermit
   scene: cave
   title: 먼저 온 사람
   text: 동굴 너머에서 연기가 오른다. 가 보니 수염이 무릎까지 오는 노인이 생선을 굽고 있다. "9년 만의 손님이군."

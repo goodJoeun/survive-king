@@ -93,6 +93,12 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
           <b>{run.people.length - 1}</b>
           <small>남은 동료</small>
         </div>
+        {(run.stats.walkedMin ?? 0) > 0 && (
+          <div>
+            <b>{Math.round((run.stats.walkedMin ?? 0) / 60)}</b>
+            <small>시간 걸었다</small>
+          </div>
+        )}
       </div>
 
       <section>

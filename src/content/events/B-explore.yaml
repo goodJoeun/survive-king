@@ -2,6 +2,7 @@
 
 - id: B1
   cat: B
+  prop: footprints
   title: 해변의 발자국
   text: 모래 위에 내 것이 아닌 발자국이 있다. 맨발이다. 나도 맨발이다. 사이즈가 다르다.
   tone: neutral
@@ -43,6 +44,7 @@
 
 - id: B3
   cat: B
+  prop: mushroom
   title: 정글의 버섯
   text: 나무 밑동에 버섯이 탐스럽게 자랐다. 탐스러운 건 대체로 위험하다.
   tone: neutral
@@ -109,6 +111,7 @@
 
 - id: B5
   cat: B
+  prop: chest
   scene: cave
   title: 동굴 속 보물상자
   text: 녹슨 상자. 자물쇠가 걸려 있다. 흔들어 보니 뭔가 덜그럭거린다.
@@ -310,6 +313,7 @@
 
 - id: B13
   cat: B
+  prop: statue
   title: 이상한 석상
   text: 정글 한가운데 사람 얼굴을 한 석상이 서 있다. 표정이 나를 닮았다. 지친 표정.
   tone: neutral

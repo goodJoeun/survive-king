@@ -3,6 +3,7 @@
 
 - id: D1
   cat: D
+  prop: ship
   title: 수평선의 연기
   text: 멀리 배 연기가 보인다. 금방 지나갈 것 같다.
   tone: good
@@ -51,6 +52,7 @@
 
 - id: D2
   cat: D
+  prop: ship
   title: 다가오는 배
   text: 배가 이쪽으로 방향을 틀었다! 점점 커진다. 깃발은 아직 안 보인다.
   tone: good
@@ -72,6 +74,7 @@
 
 - id: D3
   cat: D
+  prop: pirate
   title: 해적선이었다
   text: 해골 깃발. 상륙한 선원들이 웃고 있다. 좋은 웃음이 아니다.
   tone: bad
@@ -140,6 +143,7 @@
 
 - id: D4
   cat: D
+  prop: plane
   title: 정찰기 소리
   text: 하늘 높이 작은 비행기가 지나간다. 엔진 소리가 점점 멀어진다.
   tone: good
@@ -235,13 +239,14 @@
 
 - id: D7
   cat: D
+  prop: sos
   title: 모래 위의 SOS
   text: 자재가 넉넉하다. 모래사장은 넓다. 생각이 하나 떠올랐다.
   tone: neutral
   when: { res: { materials: 10 }, noFlag: sos, dayMin: 4 }
   repeat: 10
   choices:
-    - label: 거대한 SOS를 만든다 (내일 행동 2회)
+    - label: 거대한 SOS를 만든다 (내일 오전 내내)
       cost: { materials: 10 }
       out:
         text: 하늘에서도 보일 만큼 큰 SOS를 만들었다. O가 조금 찌그러졌다. 하늘이 이해해 주길.
@@ -252,6 +257,7 @@
 
 - id: D8
   cat: D
+  prop: ship
   title: 구조선 도착
   text: 구조선이다. 진짜다. 그런데 구명정 자리가 부족하다.
   tone: good

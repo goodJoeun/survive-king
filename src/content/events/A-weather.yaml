@@ -227,6 +227,7 @@
 
 - id: A8
   cat: A
+  prop: meteor
   title: 유성우
   text: 밤하늘에서 별이 비처럼 쏟아진다. 이런 건 육지에서 본 적이 없다.
   tone: good
@@ -275,7 +276,7 @@
   time: morning
   when: { dayMin: 20, hasAny: [radio, smartphone], chance: 0.3 }
   choices:
-    - label: 대비한다 (행동 2회)
+    - label: 대비한다 (오늘 다섯 시간)
       out:
         text: 짐을 묶고 쉼터를 보강했다. 하루가 통째로 갔다. 내일은 덜 무섭다.
         fx: [{ actions: -2 }, { flag: typhoonReady }, { weatherNext: storm }]

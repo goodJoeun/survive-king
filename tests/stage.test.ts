@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
-import { SCENE_IDS } from '../src/content/types';
-import { lookFor, sceneFor, stageModel } from '../src/island/scene';
+import { PROP_IDS, SCENE_IDS } from '../src/content/types';
+import { WEAR_DAYS, lookFor, sceneFor, stageModel, wearOf } from '../src/island/scene';
 import { createRun } from '../src/survival/engine';
 import type { Person, RunState } from '../src/survival/state';
 
@@ -111,5 +111,55 @@ describe('사건 무대 등장인물', () => {
     expect(stageModel({ ...base, facilities: [] })!.camp).toEqual({ shelter: 'bag', fire: false });
     expect(stageModel({ ...base, facilities: ['campfire', 'shelter'] })!.camp).toEqual({ shelter: 'shelter', fire: true });
     expect(stageModel({ ...base, facilities: ['shelter', 'hut'] })!.camp.shelter).toBe('hut');
+  });
+});
+
+describe('사건 무대 반응', () => {
+  const base = { ...newRun(), facilities: ['campfire' as const] };
+
+  it('저녁 캠프에 모닥불이 있을 때만 불가에 둘러앉는다', () => {
+    const at = (over: Partial<RunState>) => stageModel({ ...base, current: { id: 'G2' }, ...over })!.fireside;
+    expect(at({ phase: 'evening' })).toBe(true);
+    expect(at({ phase: 'morning' })).toBe(false);
+    expect(at({ phase: 'evening', facilities: [] })).toBe(false);
+    // 캠프 밖 사건은 모닥불이 있어도 서서 겪는다
+    expect(at({ phase: 'evening', current: { id: 'B5' } })).toBe(false);
+  });
+
+  it('고르기 전과 판정 없는 선택지에는 반응이 없다', () => {
+    expect(stageModel({ ...base, current: { id: 'G2' } })!.reaction).toBeNull();
+    const plain = { choiceIndex: 0, text: '', deltas: {} };
+    expect(stageModel({ ...base, current: { id: 'G2', resolved: plain } })!.reaction).toBeNull();
+  });
+
+  it('판정 결과가 그대로 반응이 된다', () => {
+    for (const result of ['crit', 'ok', 'fail', 'fumble'] as const) {
+      const resolved = { choiceIndex: 0, text: '', deltas: {}, check: { chance: 50, roll: 10, result } };
+      expect(stageModel({ ...base, current: { id: 'G2', resolved } })!.reaction).toBe(result);
+    }
+  });
+});
+
+describe('사건 무대 세월과 소품', () => {
+  it('날이 갈수록 외모가 한 단계씩 바뀐다', () => {
+    expect(wearOf(1)).toBe(0);
+    expect(WEAR_DAYS.map((d) => wearOf(d - 1))).toEqual([0, 1, 2]);
+    expect(WEAR_DAYS.map(wearOf)).toEqual([1, 2, 3]);
+    expect(wearOf(40)).toBe(3);
+  });
+
+  it('무대에 선 모두가 오늘 날짜만큼 꾀죄죄하고, 수염은 주인공만 자란다', () => {
+    const run = { ...newRun(), day: WEAR_DAYS[1], current: { id: 'G2' } };
+    const cast = stageModel({ ...run, people: [run.people[0], mate()] })!.cast;
+    expect(cast.map((c) => c.look.wear)).toEqual([2, 2]);
+    expect(cast.map((c) => c.look.beardGrows)).toEqual([true, false]);
+    expect(stageModel({ ...run, day: 1 })!.cast[0].look.wear).toBe(0);
+  });
+
+  it('사건에 적힌 소품이 무대에 선다', () => {
+    const base = newRun();
+    expect(stageModel({ ...base, current: { id: 'E2' } })!.prop).toBe('boar');
+    expect(stageModel({ ...base, current: { id: 'G2' } })!.prop).toBeNull();
+    for (const ev of content.events) if (ev.prop) expect(PROP_IDS, ev.id).toContain(ev.prop);
   });
 });

@@ -3,12 +3,15 @@
  * - 어디서: 사건의 scene → 오늘 실제로 한 행동 중 사건 조건에 걸린 구역 → 분류별 기본값
  * - 누가: 캠프에서는 일행 전원, 다른 구역에서는 주인공과 사건 주인공(actor)만
  * - 어떤 모습: 직업·동료 유형은 옷으로, 상태이상과 게이지는 자세와 소품으로
+ * - 어떤 반응: 판정 결과(대성공·성공·실패·대실패)와 저녁 모닥불 자리
+ * - 얼마나 지났나: 날짜에 따라 그을리고, 머리가 자라고, 옷이 해진다
  */
 import { content } from '../content';
-import type { Cond, EventDef, JobId, SceneId, Weather, ZoneId } from '../content/types';
+import type { Cond, EventDef, JobId, PropId, SceneId, Weather, ZoneId } from '../content/types';
 import { ZONE_IDS } from '../content/types';
 import { petPresent } from '../survival/rules';
-import { type Person, type RunState, ZONE_EMOJI, ZONE_NAMES } from '../survival/state';
+import { type CheckResult, type Person, type RunState, ZONE_EMOJI, ZONE_NAMES } from '../survival/state';
+import { type PlaceId, SUNSET, jobPlace } from '../survival/world';
 
 export type Outfit = JobId | 'generic' | 'crew' | 'cook' | 'expert' | 'hermit';
 export type Face = 'normal' | 'red' | 'green' | 'pale';
@@ -29,6 +32,17 @@ export interface Look {
   hunched: boolean;
   /** 주저앉음 (체력 바닥) */
   sitting: boolean;
+  /** 섬에서 보낸 날이 쌓인 정도 0~3: 그을린 피부, 덥수룩한 머리, 해진 옷 */
+  wear: number;
+  /** 날이 갈수록 수염이 자라는가 (주인공만) */
+  beardGrows: boolean;
+}
+
+/** 이 날부터 외모가 한 단계씩 바뀐다 */
+export const WEAR_DAYS = [6, 14, 26];
+
+export function wearOf(day: number): number {
+  return WEAR_DAYS.filter((d) => day >= d).length;
 }
 
 export interface StageActor {
@@ -46,6 +60,11 @@ export interface StageModel {
   cast: StageActor[];
   pet: 'dog' | 'cat' | null;
   camp: { shelter: 'bag' | 'shelter' | 'hut'; fire: boolean };
+  /** 저녁 캠프에 모닥불이 있으면 불가에 둘러앉는다 */
+  fireside: boolean;
+  /** 선택지를 고른 뒤의 판정 결과. 주인공이 몸으로 반응한다 (판정 없는 선택지는 null) */
+  reaction: CheckResult['result'] | null;
+  prop: PropId | null;
 }
 
 export const SCENE_LABEL: Record<SceneId, { name: string; emoji: string }> = {
@@ -105,7 +124,7 @@ function strHash(s: string): number {
   return h >>> 0;
 }
 
-export function lookFor(p: Person, job: JobId): Look {
+export function lookFor(p: Person, job: JobId, day = 1): Look {
   const has = (id: string) => p.statuses.some((st) => st.id === id);
   return {
     outfit: p.isPlayer ? job : (p.template ?? 'generic'),
@@ -117,33 +136,85 @@ export function lookFor(p: Person, job: JobId): Look {
     germ: has('infection'),
     hunched: p.hunger <= 20,
     sitting: p.health <= 25,
+    // 동료도 같은 날 난파한 사람들이라 주인공과 같은 속도로 꾀죄죄해진다
+    wear: wearOf(day),
+    beardGrows: !!p.isPlayer,
+  };
+}
+
+/** 사건 없이 지금 서 있는 곳: 낮 행동 화면에 주인공이 그 자리에 서 있는 모습을 보여 준다 */
+export function placeStage(run: RunState): StageModel | null {
+  if (run.people.length === 0) return null;
+  const scene = run.loc as SceneId;
+  const me = run.people[0];
+  // 동료는 맡은 일터에 가 있고, 나머지는 캠프를 지킨다. 저녁이면 모두 캠프로 돌아온다
+  const evening = run.clock >= SUNSET;
+  const whereIs = (p: (typeof run.people)[number]): PlaceId => {
+    const job = run.jobs?.[p.id];
+    const at = job && !evening ? jobPlace(run, job) : null;
+    return at ?? 'camp';
+  };
+  const others = run.people.slice(1).filter((p) => whereIs(p) === scene);
+  const cast = [me, ...others].map((p) => ({
+    id: p.id,
+    name: p.name,
+    isPlayer: p === me,
+    look: lookFor(p, run.job, run.day),
+  }));
+  const pet = run.pet && petPresent(run) && (scene === 'camp' || run.pet.kind === 'dog') ? run.pet.kind : null;
+  const fire = run.facilities.includes('campfire');
+  const dusk = run.clock >= 17 * 60;
+  return {
+    scene,
+    weather: run.weather,
+    time: dusk ? 'evening' : 'morning',
+    cast,
+    pet,
+    camp: {
+      shelter: run.facilities.includes('hut') ? 'hut' : run.facilities.includes('shelter') ? 'shelter' : 'bag',
+      fire,
+    },
+    fireside: scene === 'camp' && dusk && fire,
+    reaction: null,
+    prop: null,
   };
 }
 
 export function stageModel(run: RunState): StageModel | null {
   const def = run.current ? content.eventMap[run.current.id] : undefined;
   if (!def || run.people.length === 0) return null;
-  const scene = sceneFor(def, run.today);
+  // 낮의 현장 사건은 지금 서 있는 곳이 무대다
+  const scene = run.phase === 'field' && !def.scene ? (run.loc as SceneId) : sceneFor(def, run.today);
   const me = run.people[0];
   const actor = run.people.find((p) => p.id === run.current?.actorId && p !== me);
-  const others = scene === 'camp' ? run.people.filter((p) => p !== me && p !== actor) : [];
+  // 캠프면 일행 전원, 낮의 현장이면 그곳에서 일하던 동료도 함께 선다
+  const workingHere = (p: Person) => {
+    const job = run.jobs?.[p.id];
+    return run.phase === 'field' && !!job && jobPlace(run, job) === scene;
+  };
+  const others = run.people.filter((p) => p !== me && p !== actor && (scene === 'camp' || workingHere(p)));
   const cast = [me, ...(actor ? [actor] : []), ...others].map((p) => ({
     id: p.id,
     name: p.name,
     isPlayer: p === me,
-    look: lookFor(p, run.job),
+    look: lookFor(p, run.job, run.day),
   }));
   // 개는 탐험에도 따라오고, 고양이는 캠프를 지킨다
   const pet = run.pet && petPresent(run) && (scene === 'camp' || run.pet.kind === 'dog') ? run.pet.kind : null;
+  const time = run.phase === 'morning' || (run.phase === 'field' && run.clock < 16 * 60 + 30) ? 'morning' : 'evening';
+  const fire = run.facilities.includes('campfire');
   return {
     scene,
     weather: run.weather,
-    time: run.phase === 'morning' ? 'morning' : 'evening',
+    time,
     cast,
     pet,
     camp: {
       shelter: run.facilities.includes('hut') ? 'hut' : run.facilities.includes('shelter') ? 'shelter' : 'bag',
-      fire: run.facilities.includes('campfire'),
+      fire,
     },
+    fireside: scene === 'camp' && time === 'evening' && fire,
+    reaction: run.current?.resolved?.check?.result ?? null,
+    prop: def.prop ?? null,
   };
 }

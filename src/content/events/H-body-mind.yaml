@@ -114,6 +114,7 @@
 
 - id: H5
   cat: H
+  prop: volleyball
   title: 배구공이 말을 건다
   text: '"오늘 좀 피곤해 보이네." 배구공이 말했다. 분명히 말했다.'
   tone: neutral

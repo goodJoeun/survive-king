@@ -462,7 +462,12 @@ export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
       s.blessedUntil = Math.max(s.blessedUntil, s.day + (e.blessing as number));
       ctx.notes.push(`🍀 ${e.blessing}일간 대실패 없음 (아마도)`);
     } else if ('skipActions' in e) s.skipNext += e.skipActions as number;
-    else if ('actions' in e) s.actionsLeft = Math.max(0, s.actionsLeft + (e.actions as number));
+    else if ('actions' in e) {
+      // 행동 1회 ≈ 두 시간 반. 아침 사건이면 출발이 늦어지고, 보너스면 해가 져도 더 버틴다
+      const n = e.actions as number;
+      if (n < 0) s.clock = Math.min(s.dayEnd - 30, s.clock + -n * 150);
+      else s.dayEnd += n * 120;
+    }
     else if ('weatherNext' in e) s.forcedWeather = e.weatherNext as Weather;
     else if ('ending' in e) s.pendingEnding = { id: resolveEndingId(s, e.ending as string) };
     else if ('found' in e) markFound(ctx, e.found as string);

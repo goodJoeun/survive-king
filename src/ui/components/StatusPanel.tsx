@@ -1,13 +1,29 @@
+import { useEffect, useRef, useState } from 'react';
 import { content } from '../../content';
+import type { ResId } from '../../content/types';
 import { GAUGE_INFO, type Person, RES_INFO, type RunState, STATUS_INFO, TRAIT_INFO, companions, player } from '../../survival/state';
 
-export function Gauge({ label, value, compact }: { label: string; value: number; compact?: boolean }) {
+/** 숫자 대신 몸이 느끼는 말 (높은 쪽부터: 70 / 40 / 20 / 그 아래) */
+const FEEL: Record<'hunger' | 'thirst' | 'health' | 'mental', [string, string, string, string]> = {
+  hunger: ['든든함', '출출함', '배고픔', '굶주림'],
+  thirst: ['촉촉함', '목마름', '갈증', '탈수 직전'],
+  health: ['멀쩡함', '지침', '비틀거림', '위독'],
+  mental: ['의욕', '그럭저럭', '울적함', '무너짐'],
+};
+
+function feel(kind: keyof typeof FEEL, v: number): string {
+  const w = FEEL[kind];
+  return v >= 70 ? w[0] : v >= 40 ? w[1] : v >= 20 ? w[2] : w[3];
+}
+
+export function Gauge({ label, value, compact, word }: { label: string; value: number; compact?: boolean; word?: string }) {
   const level = value <= 20 ? 'crit' : value <= 45 ? 'low' : 'ok';
   return (
     <div className={`gauge ${compact ? 'compact' : ''}`}>
       <span className="gauge-label">{label}</span>
       <div className="gauge-track">
         <div className={`gauge-fill ${level}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+        {word && <span className={`gauge-word ${level}`}>{word}</span>}
       </div>
       {!compact && <span className="gauge-num">{Math.round(value)}</span>}
     </div>
@@ -17,10 +33,10 @@ export function Gauge({ label, value, compact }: { label: string; value: number;
 function PersonGauges({ p }: { p: Person }) {
   return (
     <>
-      <Gauge label={`${GAUGE_INFO.hunger.emoji} ${GAUGE_INFO.hunger.name}`} value={p.hunger} />
-      <Gauge label={`${GAUGE_INFO.thirst.emoji} ${GAUGE_INFO.thirst.name}`} value={p.thirst} />
-      <Gauge label={`${GAUGE_INFO.health.emoji} ${GAUGE_INFO.health.name}`} value={p.health} />
-      <Gauge label={`${GAUGE_INFO.mental.emoji} ${GAUGE_INFO.mental.name}`} value={p.mental} />
+      <Gauge label={`${GAUGE_INFO.hunger.emoji} ${GAUGE_INFO.hunger.name}`} value={p.hunger} word={feel('hunger', p.hunger)} />
+      <Gauge label={`${GAUGE_INFO.thirst.emoji} ${GAUGE_INFO.thirst.name}`} value={p.thirst} word={feel('thirst', p.thirst)} />
+      <Gauge label={`${GAUGE_INFO.health.emoji} ${GAUGE_INFO.health.name}`} value={p.health} word={feel('health', p.health)} />
+      <Gauge label={`${GAUGE_INFO.mental.emoji} ${GAUGE_INFO.mental.name}`} value={p.mental} word={feel('mental', p.mental)} />
     </>
   );
 }
@@ -91,19 +107,53 @@ export default function StatusPanel({ run }: { run: RunState }) {
   );
 }
 
+/** 자원이 바뀌면 숫자 위로 +2 / -1 이 떠올랐다 사라진다 */
+function useResourceDeltas(res: RunState['res']): { delta: Partial<Record<ResId, number>>; tick: number } {
+  const prev = useRef(res);
+  const [state, setState] = useState<{ delta: Partial<Record<ResId, number>>; tick: number }>({ delta: {}, tick: 0 });
+  useEffect(() => {
+    const d: Partial<Record<ResId, number>> = {};
+    for (const k of Object.keys(res) as ResId[]) {
+      const diff = res[k] - (prev.current[k] ?? 0);
+      if (diff) d[k] = diff;
+    }
+    prev.current = res;
+    if (Object.keys(d).length) setState((s) => ({ delta: d, tick: s.tick + 1 }));
+  }, [res]);
+  return state;
+}
+
 export function ResourceBar({ run }: { run: RunState }) {
   const keys = (['water', 'food', 'ramen', 'rice', 'wood', 'materials', 'gold'] as const).filter(
     (k) => k === 'water' || k === 'food' || k === 'wood' || k === 'materials' || run.res[k] > 0,
   );
+  const { delta, tick } = useResourceDeltas(run.res);
+  const p = player(run);
+  // 오늘 밤을 넘기려면 물·식량이 얼마나 필요한가 (사람 수만큼)
+  const need = run.people.length;
   return (
     <div className="res-bar">
-      {keys.map((k) => (
-        <span key={k} className={`res ${run.res[k] === 0 && (k === 'water' || k === 'food') ? 'res-empty' : ''}`} title={RES_INFO[k].name}>
-          {RES_INFO[k].emoji}
-          <b>{run.res[k]}</b>
-          <small>{RES_INFO[k].name}</small>
-        </span>
-      ))}
+      {keys.map((k) => {
+        const low = (k === 'water' || k === 'food') && run.res[k] < need;
+        const urgent = (k === 'water' && p.thirst < 30) || (k === 'food' && p.hunger < 30);
+        return (
+          <span
+            key={k}
+            className={`res ${run.res[k] === 0 && (k === 'water' || k === 'food') ? 'res-empty' : ''} ${low ? 'res-low' : ''} ${urgent ? 'res-urgent' : ''}`}
+            title={`${RES_INFO[k].name}${low ? ` — 일행 ${need}명이 하루 버티기엔 모자라다` : ''}`}
+          >
+            {RES_INFO[k].emoji}
+            <b>{run.res[k]}</b>
+            <small>{RES_INFO[k].name}</small>
+            {delta[k] !== undefined && (
+              <span key={tick} className={`res-delta ${delta[k]! > 0 ? 'up' : 'down'}`}>
+                {delta[k]! > 0 ? '+' : ''}
+                {delta[k]}
+              </span>
+            )}
+          </span>
+        );
+      })}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 - id: E1
   cat: E
+  prop: monkey
   title: 원숭이 도둑
   text: 원숭이 한 마리가 캠프에서 뭔가를 낚아채 야자나무 위로 올라갔다. 나를 내려다보며 이를 드러낸다.
   tone: bad
@@ -53,6 +54,7 @@
 
 - id: E1K
   cat: X
+  prop: monkey
   title: 원숭이들의 행렬
   text: 아침에 눈을 뜨니 원숭이 수십 마리가 줄지어 앉아 있다. 맨 앞의 녀석이 코코넛 껍질 왕관을 내민다.
   tone: neutral
@@ -69,6 +71,7 @@
 
 - id: E2
   cat: E
+  prop: boar
   title: 멧돼지 습격
   text: 밤중에 덤불이 부서지는 소리. 멧돼지가 캠프를 들이받는다. 크다. 생각보다 훨씬.
   tone: bad
@@ -111,6 +114,7 @@
 
 - id: E3
   cat: E
+  prop: turtle
   title: 바다거북 산란
   text: 달빛 아래 바다거북이 모래를 파고 알을 낳는다. 눈물을 흘리고 있다. 원래 그렇다고 한다.
   tone: neutral
@@ -127,6 +131,7 @@
 
 - id: E3B
   cat: X
+  prop: turtle
   title: 거북의 보답
   text: 아침 해변에 새끼 거북들이 줄지어 바다로 간다. 그 뒤로 파도가 뭔가를 밀어 올렸다.
   tone: good
@@ -139,6 +144,7 @@
 
 - id: E4
   cat: E
+  prop: crabs
   title: 게 떼
   text: 해변에 게가 새까맣게 몰려나왔다. 옆으로 걷는 식량들이다.
   tone: good
@@ -205,6 +211,7 @@
 
 - id: E7
   cat: E
+  prop: bats
   title: 박쥐 떼
   text: 해 질 녘, 동굴에서 박쥐 떼가 회오리처럼 솟아오른다. 하늘이 잠깐 까매졌다.
   tone: bad
@@ -225,6 +232,7 @@
 
 - id: E8
   cat: E
+  prop: snake
   title: 독사
   text: 발밑에서 쉭 소리가 났다. 굵은 뱀이 고개를 들었다. 서로 놀랐다.
   tone: bad

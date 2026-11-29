@@ -35,7 +35,7 @@ jobs:
     name: 회사원
     emoji: "💼"
     trait: 야근 체질
-    traitDesc: 매일 30% 확률로 행동을 한 번 더 한다
+    traitDesc: 매일 30% 확률로 해가 져도 한 시간 반 더 움직인다
     goal: 구조돼서 월요일에 출근하기
     goalTitle: 월요일의 기적
   - id: chef

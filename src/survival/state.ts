@@ -10,16 +10,19 @@ import type {
   Weather,
   ZoneId,
 } from '../content/types';
+import type { PlaceId } from './world';
 
 /** 밸런싱 전 초안 수치. 한곳에 모아 두고 조정한다. */
 export const BALANCE = {
   maxDays: 40,
-  baseActions: 2,
-  /** 하루 감소량 */
-  hungerDrain: 18,
-  hungerDrainLabor: 6, // 몸 쓰는 행동 2회 이상이면 추가
-  thirstDrain: 22,
-  thirstDrainHot: 12,
+  /** 밤사이 감소량 (낮에는 움직인 시간만큼 따로 준다) */
+  hungerDrain: 11,
+  thirstDrain: 12,
+  thirstDrainHot: 5,
+  /** 낮 동안 시간당 감소량 [가벼운 일, 보통, 힘든 일]. 땡볕 아래 하루 종일 일하면 물 한 통으로는 모자라다 */
+  hungerPerHour: [0.7, 1.1, 1.6],
+  thirstPerHour: [1.0, 1.5, 2.2],
+  thirstHotMul: 1.6,
   /** 배급 회복량 */
   foodRestore: 35,
   waterRestore: 42,
@@ -123,6 +126,8 @@ export interface JournalLine {
 export interface JournalPage {
   day: number;
   weather: Weather;
+  /** 낮에 바뀐 날씨 (안개가 걷히거나 소나기가 오거나) */
+  weatherLater?: Weather;
   lines: JournalLine[];
   deltas: Record<string, number>;
 }
@@ -151,7 +156,27 @@ export interface ActiveEvent {
   };
 }
 
-export type Phase = 'allocate' | 'morning' | 'actions' | 'evening' | 'journal' | 'ended';
+/** field: 낮에 일하던 자리에서 벌어진 사건 */
+export type Phase = 'allocate' | 'morning' | 'actions' | 'field' | 'evening' | 'journal' | 'ended';
+
+export type CompanionJob = 'help' | 'water' | 'food' | 'wood' | 'rest';
+
+export const JOB_INFO: Record<CompanionJob, { name: string; emoji: string; desc: string }> = {
+  help: { name: '나를 돕는다', emoji: '🤝', desc: '내가 하는 채집에 일손을 보탠다' },
+  water: { name: '물 구하기', emoji: '💧', desc: '저녁에 물을 가져온다 (야자숲을 알면 더)' },
+  food: { name: '먹을 것 찾기', emoji: '🦀', desc: '저녁에 식량을 가져온다' },
+  wood: { name: '땔감 모으기', emoji: '🪵', desc: '저녁에 땔감을 가져온다 (도끼가 있으면 더)' },
+  rest: { name: '쉬게 한다', emoji: '😴', desc: '체력 +6, 멘탈 +6' },
+};
+
+export interface LastReport {
+  title: string;
+  text: string;
+  notes: string[];
+  deltas: Record<string, number>;
+  from?: number;
+  to?: number;
+}
 
 export interface Allocation {
   /** person id 또는 'pet' → 식량·물 배급 여부 */
@@ -168,6 +193,8 @@ export interface RunStats {
   fish: number;
   checks: number;
   companionsLost: number;
+  /** 섬에서 걸어 다닌 시간(분) */
+  walkedMin?: number;
 }
 
 export interface RunState {
@@ -200,9 +227,22 @@ export interface RunState {
   flags: Record<string, number>;
   weather: Weather;
   forcedWeather?: Weather;
-  actionsLeft: number;
-  actionsUsed: number;
+  /** 지금 있는 곳 */
+  loc: PlaceId;
+  /** 지금 시각 (자정부터 분) */
+  clock: number;
+  /** 오늘 움직일 수 있는 마지막 시각. 해 질 녘 기준, 야근 체질이면 더 버틴다 */
+  dayEnd: number;
+  /** 다음 날 아침을 통째로 잃는 횟수 (일사병 등). 1 = 3시간 */
   skipNext: number;
+  /** 방금 한 행동의 결과 (행동 화면 위에 보여 준다) */
+  lastReport?: LastReport;
+  /** 동료에게 맡긴 오늘 일 (동료 id → 일). 없으면 나를 따라다니며 돕는다 */
+  jobs?: Record<string, CompanionJob>;
+  /** 오늘 걸은 길 (지도에 발자국) */
+  walkedToday?: [PlaceId, PlaceId][];
+  /** 오늘 한 일의 시간표 (시계 막대에 칸으로 그린다) */
+  timeline?: { from: number; to: number; emoji: string; title: string; kind: string }[];
   today: string[];
   morningQueue: string[];
   eveningQueue: string[];
@@ -267,8 +307,8 @@ export const WEATHER_INFO: Record<Weather, { name: string; emoji: string }> = {
 
 export const STATUS_INFO: Record<StatusId, { name: string; emoji: string; desc: string }> = {
   injury: { name: '부상', emoji: '🩹', desc: '매일 체력 -3, 몸 쓰는 판정 -10%. 이틀 방치하면 감염 위험' },
-  heatstroke: { name: '일사병', emoji: '🥵', desc: '하루 행동 불가. 쉼터와 물이 있으면 빨리 회복' },
-  poisoning: { name: '식중독', emoji: '🤢', desc: '이틀간 체력 감소, 행동 -1' },
+  heatstroke: { name: '일사병', emoji: '🥵', desc: '그날은 힘든 일을 못 하고, 다음 날 낮 12시 반까지 누워 있어야 한다' },
+  poisoning: { name: '식중독', emoji: '🤢', desc: '이틀간 체력 감소, 아침마다 두 시간 늦게 일어난다' },
   infection: { name: '감염', emoji: '🦠', desc: '매일 체력 -8. 항생제로 치료' },
   depression: { name: '우울', emoji: '🌧️', desc: '매일 멘탈 -4. 멘탈이 50을 넘으면 회복' },
 };

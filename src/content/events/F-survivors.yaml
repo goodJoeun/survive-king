@@ -4,6 +4,7 @@
 
 - id: F1
   cat: F
+  prop: castaway
   scene: beach
   title: 해변의 생존자
   text: 해변에 사람이 쓰러져 있다. 같은 배 승객이다. 손에 칫솔을 꼭 쥐고 있다. 칫솔을 챙겼구나.
@@ -52,6 +53,7 @@
 
 - id: F2
   cat: F
+  prop: crewman
   scene: wreck
   title: 부상당한 승무원
   text: 난파선 근처 바위에 제복 입은 승무원이 기대 앉아 있다. 다리에서 피가 난다. "손님, 괜찮으십니까?"

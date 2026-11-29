@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
 import { Rng } from '../src/core/rng';
-import { listActions, performAction } from '../src/survival/actions';
+import { findOption, listActions, performAction } from '../src/survival/actions';
 import {
   applyAllocation,
   chooseOption,
@@ -16,9 +16,11 @@ import {
   endActions,
   eventView,
   nextDay,
+  setCompanionJob,
 } from '../src/survival/engine';
 import type { RunState } from '../src/survival/state';
 import { player } from '../src/survival/state';
+import { type PlaceId, isKnown } from '../src/survival/world';
 
 const NON_PET = content.items.filter((i) => i.tag !== 'pet').map((i) => i.id);
 
@@ -31,25 +33,66 @@ function randomBag(rng: Rng): string[] {
   return bag;
 }
 
+type Want = [kind: string, arg: string | undefined, place: PlaceId];
+const WATER: Want[] = [
+  ['task', 'coconut', 'palm'],
+  ['distill', undefined, 'camp'],
+  ['task', 'spring', 'jungle'],
+  ['task', 'drip', 'cave'],
+];
+const FOOD: Want[] = [
+  ['fish', undefined, 'beach'],
+  ['task', 'shellfish', 'beach'],
+  ['task', 'coconut', 'palm'],
+  ['task', 'fruit', 'jungle'],
+];
+
+/** 조금 똑똑한 정책: 필요한 게 있으면 그걸 할 수 있는 곳으로 걸어간다 */
 function smartAction(s: RunState, rng: Rng): { kind: string; arg?: string } | null {
   const groups = listActions(s);
   const options = groups.flatMap((g) => g.options).filter((o) => !o.disabled);
   if (options.length === 0) return null;
   const p = player(s);
   const find = (kind: string, arg?: string) => options.find((o) => o.kind === kind && (arg === undefined || o.arg === arg));
-  if (p.health < 30 && find('rest') && rng.chance(0.7)) return find('rest')!;
+  const want = (list: Want[]) => {
+    for (const [k, a] of list) {
+      const o = find(k, a);
+      if (o) return o;
+    }
+    // 그 일을 실제로 할 수 있는 곳으로만 걸어간다
+    for (const [k, a, place] of list) {
+      if (place === s.loc || !isKnown(s, place)) continue;
+      const there = findOption({ ...s, loc: place }, k as never, a);
+      if (!there || there.disabled) continue;
+      const t = find('travel', place);
+      if (t) return t;
+    }
+    // 갈 곳이 없으면 새 길을 낸다
+    return find('explore');
+  };
+  if (p.health < 30 && rng.chance(0.7)) {
+    const o = find('rest', 'long') ?? find('travel', 'camp');
+    if (o) return o;
+  }
   if (s.res.water < 2) {
-    const o = find('gather', 'palm') ?? find('distill') ?? find('gather', 'jungle');
+    const o = want(WATER);
     if (o) return o;
   }
   if (s.res.food + s.res.ramen < 2) {
-    const o = find('fish') ?? find('gather', 'beach') ?? find('gather', 'palm');
+    const o = want(FOOD);
     if (o) return o;
   }
   const builds = options.filter((o) => o.kind === 'build');
   if (builds.length && rng.chance(0.45)) return rng.pick(builds);
+  if (s.loc !== 'camp' && rng.chance(0.15)) {
+    const home = find('travel', 'camp');
+    if (home) return home;
+  }
   const voyage = find('voyage');
   if (voyage && s.res.water >= s.people.length * 3 && rng.chance(0.5)) return voyage;
+  // 사람은 목적 없이 섬을 헤매지 않는다: 대부분은 지금 있는 곳에서 일을 한다
+  const work = options.filter((o) => o.kind !== 'voyage' && o.kind !== 'travel');
+  if (work.length && rng.chance(0.8)) return rng.pick(work);
   const nonVoyage = options.filter((o) => o.kind !== 'voyage');
   return rng.pick(nonVoyage.length ? nonVoyage : options);
 }
@@ -71,9 +114,14 @@ export function playRun(seed: string): RunState {
   for (let step = 0; step < 5000; step++) {
     switch (s.phase) {
       case 'allocate':
+        // 동료 절반에게는 오늘 일을 맡긴다
+        for (const m of s.people.slice(1)) {
+          if (rng.chance(0.5)) s = setCompanionJob(s, m.id, rng.pick(['help', 'water', 'food', 'wood', 'rest'] as const));
+        }
         s = applyAllocation(s, defaultAllocation(s));
         break;
       case 'morning':
+      case 'field':
       case 'evening': {
         if (!s.current) throw new Error(`no current event in ${s.phase}`);
         if (s.current.resolved) s = continueEvent(s);
@@ -86,7 +134,7 @@ export function playRun(seed: string): RunState {
         break;
       }
       case 'actions': {
-        if (s.actionsLeft <= 0 || s.pendingEnding) {
+        if (s.clock >= s.dayEnd || s.pendingEnding) {
           s = endActions(s);
           break;
         }

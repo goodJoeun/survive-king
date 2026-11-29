@@ -1,6 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { WEATHERS } from '../../content/types';
 import { play } from '../../core/sfx';
-import { type ActionOption, type ActionReport, listActions, performAction } from '../../survival/actions';
+import { type ActionOption, FATIGUE_LIMIT, effortName, fatigue, listActions, performAction } from '../../survival/actions';
+import {
+  DAWN,
+  DAY_PART_NAME,
+  PLACE_DESC,
+  PLACE_EMOJI,
+  PLACE_NAMES,
+  SUNSET,
+  dayPart,
+  findRoute,
+  fmtClock,
+  fmtDuration,
+  isDark,
+  lowTides,
+  type PlaceId,
+  tideName,
+  WEATHER_HINT,
+} from '../../survival/world';
 import {
   applyAllocation,
   chooseOption,
@@ -10,11 +28,13 @@ import {
   eventView,
   foodSupply,
   nextDay,
+  setCompanionJob,
 } from '../../survival/engine';
 import { petPresent } from '../../survival/rules';
-import { type Allocation, type RunState, WEATHER_INFO } from '../../survival/state';
+import { type Allocation, type CompanionJob, JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
 import { CAT_NAME, deltaList } from '../format';
 import EventStage from './EventStage';
+import { previewRoute } from './IslandMap';
 
 type OnChange = (r: RunState) => void;
 
@@ -37,6 +57,7 @@ function Deltas({ d }: { d?: Record<string, number> }) {
 
 export function AllocationPanel({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const [alloc, setAlloc] = useState<Allocation>(() => defaultAllocation(run));
+  useEnterKey(() => onChange(applyAllocation(run, alloc)));
   const supplyFood = foodSupply(run);
   const usedFood = Object.values(alloc.food).filter(Boolean).length;
   const usedWater = Object.entries(alloc.water).filter(([, v]) => v).length;
@@ -71,6 +92,25 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
           ))}
         </div>
       )}
+      <div className="forecast">
+        <div className="fc-head">
+          <span className="fc-weather">{WEATHER_INFO[run.weather].emoji}</span>
+          <div>
+            <b>오늘의 섬 · {WEATHER_INFO[run.weather].name}</b>
+            <p className="small">{WEATHER_HINT[run.weather]}</p>
+          </div>
+        </div>
+        <div className="fc-row">
+          <span>🌅 해 뜸 {fmtClock(DAWN)}</span>
+          <span>🌇 해 짐 {fmtClock(SUNSET)}</span>
+          <span>🌊 썰물 {lowTides(run.day).map(fmtClock).join(' · ') || '없음'}</span>
+          {run.flags.wxAt !== undefined && (
+            <span className="fc-shift">
+              🔮 {DAY_PART_NAME[dayPart(run.flags.wxAt)]}쯤 {WEATHER_INFO[WEATHERS[run.flags.wxTo ?? 0]].emoji} 날씨가 바뀔 것 같다
+            </span>
+          )}
+        </div>
+      </div>
       <h3 className="panel-title">물·식량 배분</h3>
       <p className="muted small">
         식량 {supplyFood - usedFood}/{supplyFood} 남음 · 물 {run.res.water - usedWater}/{run.res.water} 남음
@@ -93,8 +133,42 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
           </div>
         ))}
       </div>
+      {run.people.length > 1 && (
+        <div className="jobs">
+          <h4 className="jobs-title">동료에게 오늘 일 맡기기</h4>
+          {run.people.slice(1).map((m) => {
+            const cur = run.jobs?.[m.id] ?? 'help';
+            return (
+              <div key={m.id} className="job-row">
+                <span className="alloc-name">
+                  {m.emoji} {m.name}
+                </span>
+                <span className="job-btns" role="radiogroup" aria-label={`${m.name}의 오늘 일`}>
+                  {(Object.keys(JOB_INFO) as CompanionJob[]).map((j) => (
+                    <button
+                      key={j}
+                      role="radio"
+                      aria-checked={cur === j}
+                      className={`job-btn ${cur === j ? 'on' : ''}`}
+                      title={`${JOB_INFO[j].name} — ${JOB_INFO[j].desc}`}
+                      onClick={() => {
+                        play('click');
+                        onChange(setCompanionJob(run, m.id, j));
+                      }}
+                    >
+                      {JOB_INFO[j].emoji}
+                    </button>
+                  ))}
+                </span>
+                <span className="job-name small">{JOB_INFO[cur].name}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
       <p className="muted small">
-        배부름·수분은 밤마다 줄어든다 (허기 -18, 갈증 -22, 더운 날 더). 0이 되면 체력이 깎인다 — 갈증은 이틀이면 치명적이다.
+        배부름·수분은 움직인 시간만큼, 그리고 밤사이 줄어든다. 땡볕에 힘든 일을 하면 훨씬 빨리 목마르다 — 낮에도 「몸 챙기기」에서
+        마실 수 있다. 0이 되면 체력이 깎이고, 갈증은 이틀이면 치명적이다.
       </p>
       <button className="btn btn-primary btn-big" onClick={() => onChange(applyAllocation(run, alloc))}>
         배분하고 하루 시작
@@ -109,34 +183,54 @@ const RESULT_NAME = { crit: '대성공!', ok: '성공', fail: '실패', fumble: 
 
 export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const v = eventView(run);
+  const pick = (index: number) => {
+    play('click');
+    const next = chooseOption(run, index);
+    const res = next.current?.resolved?.check?.result;
+    if (res === 'crit' || res === 'ok') play('good');
+    else if (res === 'fail' || res === 'fumble') play('bad');
+    onChange(next);
+  };
+  // 키보드: 숫자로 선택지, Enter 로 계속
+  useEnterKey(v?.resolved ? () => onChange(continueEvent(run)) : null);
+  useEffect(() => {
+    if (!v || v.resolved) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!/^[1-9]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
+      const c = v.choices[Number(e.key) - 1];
+      if (c && !c.disabled) {
+        e.preventDefault();
+        pick(c.index);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   if (!v) return null;
   const r = v.resolved;
   return (
     <div className={`panel event-card tone-${v.tone ?? 'neutral'}`}>
       <div className="event-meta">
         <span className="chip">{CAT_NAME[v.cat] ?? v.cat}</span>
-        <span className="muted small">{run.phase === 'morning' ? '아침' : '저녁'}</span>
+        <span className="muted small">
+          {run.phase === 'morning'
+            ? `아침 · ${fmtClock(DAWN + 15)}`
+            : run.phase === 'field'
+              ? `${fmtClock(run.clock)} · ${PLACE_NAMES[run.loc]}에서 · ⏱ 30분쯤`
+              : `저녁 · ${fmtClock(Math.max(run.clock, SUNSET))}`}
+        </span>
       </div>
       <EventStage run={run} />
       <h3 className="event-title">{v.title}</h3>
       <p className="event-text">{v.text}</p>
       {!r && (
         <div className="choices">
-          {v.choices.map((c) => (
-            <button
-              key={c.index}
-              className="choice"
-              disabled={!!c.disabled}
-              onClick={() => {
-                play('click');
-                const next = chooseOption(run, c.index);
-                const res = next.current?.resolved?.check?.result;
-                if (res === 'crit' || res === 'ok') play('good');
-                else if (res === 'fail' || res === 'fumble') play('bad');
-                onChange(next);
-              }}
-            >
-              <span className="choice-label">{c.label}</span>
+          {v.choices.map((c, idx) => (
+            <button key={c.index} className="choice" disabled={!!c.disabled} onClick={() => pick(c.index)}>
+              <span className="choice-label">
+                {idx < 9 && <kbd className="key-hint inline">{idx + 1}</kbd>}
+                {c.label}
+              </span>
               <span className="choice-tags">
                 {c.cost && <span className="chip chip-small">{c.cost}</span>}
                 {c.usesItem && <span className="chip chip-small">{c.usesItem} 사용</span>}
@@ -189,41 +283,232 @@ function oddsClass(c: number): string {
 
 // ─────────────── 행동 ───────────────
 
+/** 해 뜰 녘부터 오늘 버틸 수 있는 시각까지, 지금이 어디쯤인지 */
+export function ClockBar({ run }: { run: RunState }) {
+  const span = run.dayEnd - DAWN;
+  const pct = Math.max(0, Math.min(100, ((run.clock - DAWN) / span) * 100));
+  const sunsetPct = Math.min(100, ((SUNSET - DAWN) / span) * 100);
+  const left = run.dayEnd - run.clock;
+  const part = dayPart(run.clock);
+  const tide = tideName(run.day, run.clock);
+  const fat = fatigue(run);
+  return (
+    <div className={`clockbar part-${part}`}>
+      <div className="clockbar-row">
+        <span className="clock-now">
+          <span className="clock-icon" aria-hidden>
+            {part === 'night' ? '🌙' : part === 'dusk' ? '🌇' : part === 'dawn' ? '🌅' : '☀️'}
+          </span>
+          <b>{fmtClock(run.clock)}</b>
+          <span className="clock-part">{DAY_PART_NAME[part]}</span>
+        </span>
+        <span className="clock-tide" title="물때: 썰물이면 갯벌이 드러나고 난파선까지 걸어서 간다">
+          🌊 {tide.name}
+        </span>
+        <span
+          className={`clock-fatigue fat-${fat.ratio < 0.5 ? 0 : fat.ratio < 0.8 ? 1 : fat.ratio < 1 ? 2 : 3}`}
+          title={`오늘 몸을 쓴 시간 ${fmtDuration(fat.min)} / ${fmtDuration(FATIGUE_LIMIT)}. 넘으면 시간당 체력 -2, 멘탈 -1. 쉬면 풀린다`}
+        >
+          😮‍💨 {fat.word}
+          <span className="fat-bar">
+            <span style={{ width: `${Math.min(100, fat.ratio * 100)}%` }} />
+          </span>
+        </span>
+        <span className={`clock-left ${left <= 90 ? 'warn' : ''}`}>
+          {left > 0 ? `해 지기까지 ${fmtDuration(left)}` : '해가 졌다'}
+        </span>
+      </div>
+      <div className="clockbar-track" aria-hidden>
+        <div className="clockbar-fill" style={{ width: `${pct}%` }} />
+        {(run.timeline ?? []).map((b, i) => {
+          const l = ((b.from - DAWN) / span) * 100;
+          const w = ((b.to - b.from) / span) * 100;
+          return (
+            <span
+              key={i}
+              className={`tl-block tl-${b.kind}`}
+              style={{ left: `${l}%`, width: `${w}%` }}
+              title={`${fmtClock(b.from)}~${fmtClock(b.to)} ${b.title}`}
+            >
+              {w > 4 ? b.emoji : ''}
+            </span>
+          );
+        })}
+        {sunsetPct < 100 && <div className="clockbar-sunset" style={{ left: `${sunsetPct}%` }} />}
+        <div className="clockbar-sun" style={{ left: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+const EFFORT_CLASS = ['light', 'normal', 'hard'] as const;
+
+/** 단축키를 무시할 때: 글 입력 중, 꾹 누르고 있음, 모달이나 새벽 카드가 떠 있음 */
+function isTyping(e: KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null;
+  if (e.repeat || document.querySelector('.modal-back, .dawn-card')) return true;
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+}
+
+/** Enter·Space 로 '계속' 같은 다음 단계 버튼을 누른다. 모달이 떠 있으면 무시 */
+function useEnterKey(action: (() => void) | null): void {
+  useEffect(() => {
+    if (!action) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
+      if ((e.target as HTMLElement | null)?.tagName === 'BUTTON') return; // 포커스된 버튼은 브라우저가 누른다
+      e.preventDefault();
+      action();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+}
+/** 이미 보여 준 시간 연출 (새로고침해도 다시 돌리지 않도록 세션에 기억) */
+let shownFlash = (() => {
+  try {
+    return sessionStorage.getItem('island-flash') ?? '';
+  } catch {
+    return '';
+  }
+})();
+function rememberFlash(key: string): void {
+  shownFlash = key;
+  try {
+    sessionStorage.setItem('island-flash', key);
+  } catch {
+    /* 저장 불가 — 무시 */
+  }
+}
+
+/** 일지 한 줄: 'HH:MM ' 으로 시작하면 시각 딱지를 붙인다 */
+export function JournalLineText({ text }: { text: string }) {
+  const m = /^(\d{2}:\d{2}) ([\s\S]*)$/.exec(text);
+  if (!m) return <>{text}</>;
+  return (
+    <>
+      <span className="jl-time">{m[1]}</span>
+      {m[2]}
+    </>
+  );
+}
+
 export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const groups = useMemo(() => listActions(run), [run]);
-  const [tab, setTab] = useState<string>(() => groups[0]?.kind ?? 'explore');
-  const [report, setReport] = useState<ActionReport | null>(null);
-  const [confirm, setConfirm] = useState<ActionOption | null>(null);
+  const [tab, setTab] = useState<string>(() => groups[0]?.kind ?? 'travel');
+  const [confirm, setConfirm] = useState<string | null>(null);
   const current = groups.find((g) => g.kind === tab) ?? groups[0];
+  // 해가 지는 순간 고른 탭이 다 막히면 저녁 탭을 한 번 열어 준다 (그 뒤로는 자유롭게 옮겨 다닌다)
+  const isLate = run.clock >= run.dayEnd;
+  useEffect(() => {
+    if (!isLate) return;
+    const night = groups.find((g) => g.kind === 'night');
+    if (night && !current?.options.some((o) => !o.disabled)) setTab('night');
+  }, [isLate]);
+  const report = run.lastReport;
 
   const doIt = (o: ActionOption) => {
-    if (o.confirm && confirm !== o) {
-      setConfirm(o);
+    const key = `${o.kind}-${o.arg}`;
+    if (o.confirm && confirm !== key) {
+      setConfirm(key);
       return;
     }
     setConfirm(null);
-    play('click');
-    // 행동을 다 써도 결과를 먼저 보여 주고, 아래 버튼으로 저녁으로 넘어간다
+    play(o.kind === 'travel' || o.kind === 'explore' ? 'step' : 'click');
     const { state, report: rep } = performAction(run, o.kind, o.arg);
-    setReport(rep);
+    const gained = Object.entries(rep.deltas).some(([k, v]) => v > 0 && !['hunger', 'thirst', 'health', 'mental'].includes(k));
+    if (gained) window.setTimeout(() => play('pickup'), 180);
+    if (rep.notes.some((n) => /날씨|안개|소나기|비가|폭풍|구름|해가 났다|숨이 턱/.test(n))) window.setTimeout(() => play('warn'), 360);
     onChange(state);
   };
 
-  const done = run.actionsLeft <= 0 || !!run.pendingEnding;
+  // 시간이 흐르는 연출: 새 행동 결과가 생기면 시계 바늘이 돌아간다 (같은 결과는 다시 돌리지 않는다)
+  const [flash, setFlash] = useState<{ from: number; to: number; title: string } | null>(null);
+  useEffect(() => {
+    if (!report || report.from === undefined || report.to === undefined) return;
+    const key = `${run.seed}:${run.day}:${report.from}:${report.to}:${report.title}`;
+    if (shownFlash === key) return;
+    rememberFlash(key);
+    if (report.to - report.from < 10) return;
+    setFlash({ from: report.from, to: report.to, title: report.title });
+  }, [report, run.seed, run.day]);
+  useEffect(() => {
+    if (!flash) return;
+    const id = window.setTimeout(() => setFlash(null), 1400);
+    return () => window.clearTimeout(id);
+  }, [flash]);
+
+  // 키보드: 숫자로 고르고, ←/→ 로 탭을 바꾼다
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (done || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
+      if (/^[1-9]$/.test(e.key)) {
+        const o = current?.options[Number(e.key) - 1];
+        if (o && !o.disabled) {
+          e.preventDefault();
+          doIt(o);
+        }
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const i = groups.findIndex((g) => g.kind === current?.kind);
+        const next = groups[(i + (e.key === 'ArrowRight' ? 1 : groups.length - 1)) % groups.length];
+        if (next) {
+          e.preventDefault();
+          setTab(next.kind);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const late = run.clock >= run.dayEnd;
+  // 해가 져도 캠프에서는 모닥불 가 저녁 일이 남아 있다
+  const anyOpen = groups.some((g) => g.options.some((o) => !o.disabled && (!late || o.kind === 'night')));
+  const done = (late && !anyOpen) || !!run.pendingEnding;
   const showNumbers = run.items.some((i) => i.id === 'encyclopedia');
+  const home = run.loc === 'camp' ? null : findRoute(run, run.loc, 'camp');
   return (
-    <div className="panel">
-      <div className="panel-title-row">
-        <h3 className="panel-title">오늘의 행동</h3>
-        <span className="action-pips" aria-label={`남은 행동 ${run.actionsLeft}`}>
-          {Array.from({ length: run.actionsLeft + run.actionsUsed }).map((_, i) => (
-            <span key={i} className={`pip ${i < run.actionsUsed ? 'used' : ''}`} />
-          ))}
-        </span>
+    <div className="panel actions-panel">
+      {flash && (
+        <div className="time-flash" aria-hidden key={`${flash.from}-${flash.to}`}>
+          <div className="tf-clock">
+            <span className="tf-hand" style={{ ['--turns' as string]: `${Math.max(1, (flash.to - flash.from) / 60)}` }} />
+          </div>
+          <b>{flash.title}</b>
+          <span className="tf-range">
+            {fmtClock(flash.from)} → {fmtClock(flash.to)}
+          </span>
+          <span className="tf-dur">{fmtDuration(flash.to - flash.from)} 흘렀다</span>
+        </div>
+      )}
+      <ClockBar run={run} />
+      <div className="here">
+        <div className={`here-stage ${isDark(run.clock) ? 'night' : ''}`}>
+          <EventStage run={run} place />
+        </div>
+        <div className="here-text">
+          <b>
+            {PLACE_EMOJI[run.loc]} 지금 {PLACE_NAMES[run.loc]}에 있다
+          </b>
+          <p className="muted small">{PLACE_DESC[run.loc]}</p>
+        </div>
       </div>
+      {home && !late && run.clock + home.minutes >= SUNSET - 30 && (
+        <div className={`sunset-warn ${run.clock + home.minutes > SUNSET ? 'late' : ''}`} role="status">
+          🌇 해가 기운다. 캠프까지 {fmtDuration(home.minutes)} —{' '}
+          {run.clock + home.minutes > SUNSET ? '지금 떠나도 어두워진 뒤에 닿는다. 숲길은 위험하다.' : '슬슬 돌아갈 채비를 하자.'}
+        </div>
+      )}
       {report && (
-        <div className="report">
-          <b>{report.title}</b>
+        <div className="report" aria-live="polite">
+          <div className="report-head">
+            <b>{report.title}</b>
+            {report.from !== undefined && report.to !== undefined && (
+              <span className="report-time">
+                {fmtClock(report.from)} → {fmtClock(report.to)}
+              </span>
+            )}
+          </div>
           <p>{report.text}</p>
           {report.notes.length > 0 && (
             <ul className="notes">
@@ -238,44 +523,82 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
       {!done && (
         <>
           <div className="tabs" role="tablist">
-            {groups.map((g) => (
-              <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => setTab(g.kind)}>
-                {g.emoji} {g.label}
-              </button>
-            ))}
+            {groups.map((g) => {
+              const me = run.people[0];
+              const alert = g.kind === 'body' && (me.thirst < 30 || me.hunger < 30) && g.options.some((o) => !o.disabled);
+              return (
+                <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => setTab(g.kind)}>
+                  {g.emoji} {g.label}
+                  {alert && (
+                    <span className="tab-alert" aria-label="목마르거나 배고프다">
+                      !
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
           <div className="options">
             {current?.options.length === 0 && <p className="muted small">할 수 있는 것이 없다.</p>}
-            {current?.options.map((o) => (
-              <button key={`${o.kind}-${o.arg}`} className={`option ${confirm === o ? 'confirming' : ''}`} disabled={!!o.disabled} onClick={() => doIt(o)}>
-                <span className="option-emoji">{o.emoji}</span>
-                <span className="option-body">
-                  <span className="option-label">
-                    {o.label}
-                    {o.odds && (
-                      <span className={`chip chip-odds odds-${oddsClass(o.odds.chance)}`}>
-                        {o.odds.verbal}
-                        {showNumbers ? ` ${o.odds.chance}%` : ''}
-                      </span>
-                    )}
+            {current?.options.map((o, idx) => {
+              const key = `${o.kind}-${o.arg}`;
+              return (
+                <button
+                  key={key}
+                  className={`option effort-line-${EFFORT_CLASS[o.effort]} ${confirm === key ? 'confirming' : ''}`}
+                  disabled={!!o.disabled}
+                  onClick={() => {
+                    if (o.kind === 'travel') previewRoute(null);
+                    doIt(o);
+                  }}
+                  onMouseEnter={o.kind === 'travel' ? () => previewRoute(o.arg as PlaceId) : undefined}
+                  onMouseLeave={o.kind === 'travel' ? () => previewRoute(null) : undefined}
+                  onFocus={o.kind === 'travel' ? () => previewRoute(o.arg as PlaceId) : undefined}
+                  onBlur={o.kind === 'travel' ? () => previewRoute(null) : undefined}
+                >
+                  <span className="option-emoji">
+                    {o.emoji}
+                    {idx < 9 && <kbd className="key-hint">{idx + 1}</kbd>}
                   </span>
-                  {o.desc && <span className="option-desc">{o.desc}</span>}
-                  {o.disabled && <span className="option-desc bad">{o.disabled}</span>}
-                  {confirm === o && <span className="option-desc warn">⚠️ {o.confirm} — 한 번 더 누르면 실행</span>}
-                </span>
-              </button>
-            ))}
+                  <span className="option-body">
+                    <span className="option-label">
+                      {o.label}
+                      {o.odds && (
+                        <span className={`chip chip-odds odds-${oddsClass(o.odds.chance)}`}>
+                          {o.odds.verbal}
+                          {showNumbers ? ` ${o.odds.chance}%` : ''}
+                        </span>
+                      )}
+                    </span>
+                    {o.desc && <span className="option-desc">{o.desc}</span>}
+                    {o.disabled && <span className="option-desc bad">{o.disabled}</span>}
+                    {confirm === key && <span className="option-desc warn">⚠️ {o.confirm} — 한 번 더 누르면 실행</span>}
+                  </span>
+                  <span className="option-time">
+                    <span className="time-dur">⏱ {fmtDuration(o.minutes)}</span>
+                    <span className="time-end">~{fmtClock(run.clock + o.minutes)}</span>
+                    {o.kind !== 'travel' && <span className={`effort effort-${EFFORT_CLASS[o.effort]}`}>{effortName(o.effort)}</span>}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </>
       )}
       <button
-        className={`btn btn-big ${done ? 'btn-primary' : ''}`}
+        className={`btn btn-big end-day ${done ? 'btn-primary' : ''}`}
         onClick={() => {
-          setReport(null);
+          play('click');
           onChange(endActions(run));
         }}
       >
-        {done ? '저녁이 된다 →' : `남은 행동 ${run.actionsLeft}회 포기하고 하루 마무리`}
+        {run.pendingEnding
+          ? '마지막 밤으로 →'
+          : home
+            ? `${late ? '해가 졌다 — ' : ''}캠프로 돌아가 하루 마무리 (${fmtDuration(home.minutes)})`
+            : late
+              ? '해가 졌다 — 저녁을 맞는다 →'
+              : '일찍 하루를 마무리하고 저녁을 맞는다'}
       </button>
     </div>
   );
@@ -285,6 +608,7 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
 
 export function JournalView({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const page = run.page;
+  useEnterKey(() => onChange(nextDay(run)));
   return (
     <div className="panel">
       <article className="journal-page">
@@ -292,13 +616,41 @@ export function JournalView({ run, onChange }: { run: RunState; onChange: OnChan
           <span className="journal-day">{page.day}일째</span>
           <span className="journal-weather">
             {WEATHER_INFO[page.weather].emoji} {WEATHER_INFO[page.weather].name}
+            {page.weatherLater && page.weatherLater !== page.weather && (
+              <>
+                {' → '}
+                {WEATHER_INFO[page.weatherLater].emoji} {WEATHER_INFO[page.weatherLater].name}
+              </>
+            )}
           </span>
         </header>
+        {(run.timeline?.length ?? 0) > 0 && page.day === run.day && (
+          <div className="journal-tl" aria-label="오늘의 시간표">
+            <span className="jtl-label">06시</span>
+            <div className="clockbar-track jtl-track">
+              {run.timeline!.map((b, i) => {
+                const span = SUNSET + 120 - DAWN;
+                return (
+                  <span
+                    key={i}
+                    className={`tl-block tl-${b.kind}`}
+                    style={{ left: `${((b.from - DAWN) / span) * 100}%`, width: `${((b.to - b.from) / span) * 100}%` }}
+                    title={`${fmtClock(b.from)}~${fmtClock(b.to)} ${b.title}`}
+                  >
+                    {(b.to - b.from) / span > 0.05 ? b.emoji : ''}
+                  </span>
+                );
+              })}
+              <div className="clockbar-sunset" style={{ left: `${((SUNSET - DAWN) / (SUNSET + 120 - DAWN)) * 100}%` }} />
+            </div>
+            <span className="jtl-label">20시</span>
+          </div>
+        )}
         <div className="journal-body">
           <div className="journal-lines">
             {page.lines.map((l, i) => (
               <p key={i} className={`jl jl-${l.kind ?? 'plain'}`}>
-                {l.text}
+                <JournalLineText text={l.text} />
               </p>
             ))}
           </div>

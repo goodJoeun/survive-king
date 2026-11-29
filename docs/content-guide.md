@@ -42,6 +42,7 @@
 - `actor: any | prefer:thief | lazy` — 사건 주인공 동료. 문장에서 `{actor}` 로 이름을 쓴다. `{pet}` 은 반려동물 이름
 - `fx` (사건 레벨) — 카드가 나타나는 순간 적용
 - `scene: camp | beach | palm | jungle | cave | peak | wreck` — 사건 카드 위 도트 무대의 배경. 안 적으면 `when` 의 `today` 중 오늘 실제로 한 행동의 구역 → 분류 기본값(B 탐험은 오늘 마지막으로 간 구역, C 바다·D 구조는 해변, 나머지는 캠프) 순으로 고른다. 연쇄 전용 사건처럼 장소가 문장에만 나오는 카드에 적어 주세요
+- `prop: boar` — 무대에 함께 그릴 소품. castaway(쓰러진 조난자), crewman(다친 승무원), hermit(먼저 온 노인), boar, monkey, snake, bats, turtle, crabs, shark, whale, ship, pirate, plane, meteor, bottle, crate, chest, mushroom, statue, footprints, sos, volleyball. 배·상어는 바다가 보이는 무대(캠프·해변·난파선)에서만, 비행기·유성은 하늘이 보이는 무대에서만 나온다
 - 결과에 `pick: [{ w: 2, text, fx }, …]` — 가중치 무작위 결과, `cases: [{ when: 조건, text, fx }, …]` — 조건 분기
 - 대성공·대실패 결과를 따로 적지 않으면 대성공은 좋은 수치 ×1.5, 대실패는 나쁜 수치 ×1.5 + 체력 -5
 
@@ -50,11 +51,11 @@
 | 키 | 뜻 |
 |---|---|
 | `dayMin` / `dayMax` | 날짜 범위 |
-| `weather: [sunny, cloudy, rain, storm, hot, fog]` | 오늘 날씨 중 하나 |
+| `weather: [sunny, cloudy, rain, storm, hot, fog]` | 지금 날씨 중 하나 (낮에 날씨가 바뀌면 바뀐 날씨로 본다: 안개가 걷히거나 오후 소나기) |
 | `has` / `hasAny` / `lacks` | 물건 보유 (배열이면 전부 / 하나라도 / 없음) |
 | `facility` / `facilityAny` / `noFacility` | 시설 |
 | `zone` / `noZone` | 발견한 구역 (beach, palm, jungle, cave, peak, wreck) |
-| `today: [explore:cave, gather:palm, at:beach, fish, signal, rest, dig]` | 오늘 한 행동 |
+| `today: [explore:cave, gather:palm, at:beach, fish, signal, rest, dig]` | 오늘 한 행동. `explore:구역` = 그 구역에서 '둘러보기' 또는 '길 내기' 성공, `gather:구역` = 그 구역의 일거리(조개잡기·코코넛·나무 베기…), `at:구역` = 그 구역에 들렀다. **저녁 사건에 `today`를 적으면 낮에 그 일을 한 직후 그 자리에서 '현장 사건'으로도 나올 수 있다** (하루 최대 2장, 무대는 그 장소) |
 | `people` / `peopleMax` | 전체 인원(주인공 포함) |
 | `pet: dog / cat / any`, `noPet` | 반려동물 |
 | `status` / `noStatus` | 상태이상 (injury, heatstroke, poisoning, infection, depression) |
@@ -84,7 +85,7 @@
 | 섬·거점 | `{ discoverZone: all }` `{ facility: shelter }` `{ breakFacility: random }` `{ spring: safe }` |
 | 반려동물 | `{ pet: lose / return / die }` |
 | 운 | `{ curse: 7 }` (불운) `{ blessing: 3 }` (대실패 없음) `{ moment: 엔딩에 남길 한 줄 }` |
-| 행동 | `{ actions: -1 }` (오늘, 아침 사건용) `{ skipActions: 1 }` (내일) |
+| 시간 | `{ actions: -1 }` (오늘 출발이 2시간 30분 늦어진다, 아침 사건용 / `+1`이면 해가 져도 2시간 더 움직인다) `{ skipActions: 1 }` (내일 아침 3시간을 잃는다) |
 | 날씨·엔딩 | `{ weatherNext: storm }` `{ ending: pirate }` (`rescue` 는 상황에 맞는 구조 엔딩으로 자동 선택) |
 | 도감 | `{ found: pot }` — 물건의 **숨은 용도**를 발견했다고 기록 (다음 판 배에서 힌트) |
 | 조건부 | `{ if: { has: pot }, fx: [ … ], else: [ … ] }` |

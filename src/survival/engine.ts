@@ -1,11 +1,11 @@
 /**
  * 생존 단계 상태 머신.
- * 하루 = 배분(allocate) → 아침 사건(morning) → 행동 2회(actions) → 저녁 사건(evening) → 밤 정산 → 일지(journal)
+ * 하루 = 배분(allocate) → 아침 사건(morning) → 06:30~해 질 녘까지 시계가 흐르는 행동(actions, 현장 사건 field) → 저녁 사건(evening) → 밤 정산 → 일지(journal)
  * 모든 공개 함수는 RunState를 받아 새 RunState를 돌려준다 (입력은 바꾸지 않는다).
  */
 import { content } from '../content';
 import type { Difficulty, EventDef, JobId, ResId, Weather } from '../content/types';
-import { ZONE_IDS } from '../content/types';
+import { WEATHERS, ZONE_IDS } from '../content/types';
 import { Rng } from '../core/rng';
 import { addLine, pickLine } from './journal';
 import {
@@ -34,6 +34,9 @@ import {
   type Allocation,
   BALANCE,
   type CheckResult,
+  type CompanionJob,
+  JOB_INFO,
+  RES_INFO,
   type Person,
   type RunState,
   STATUS_INFO,
@@ -45,6 +48,8 @@ import {
   player,
 } from './state';
 import { computeTitles } from './titles';
+import { passTime, returnToCamp } from './actions';
+import { DAY_START, SUNSET, WEATHER_SHIFTS, fmtClock } from './world';
 
 const clone = (s: RunState): RunState => structuredClone(s);
 
@@ -106,8 +111,9 @@ export function createRun(o: NewRunOptions): RunState {
     rules: [],
     flags: {},
     weather: 'sunny',
-    actionsLeft: BALANCE.baseActions,
-    actionsUsed: 0,
+    loc: 'camp',
+    clock: DAY_START,
+    dayEnd: SUNSET,
     skipNext: 0,
     today: [],
     morningQueue: [],
@@ -223,18 +229,41 @@ function startDay(s: RunState, first = false): void {
 
   addLine(s, `${WEATHER_INFO[s.weather].emoji} ${pickLine(ctx, `weather.${s.weather}`)}`, 'weather');
 
-  let actions: number = BALANCE.baseActions;
+  // 시계: 해 뜨면 캠프에서 시작한다. 몸이 안 좋으면 늦게 일어난다
+  s.loc = 'camp';
+  s.lastReport = undefined;
+  s.timeline = [];
+  s.walkedToday = [];
+  s.flags.workMin = 0;
+  // 밤사이 열매가 다시 열리고 파도가 새 표류물을 가져온다
+  for (const k of Object.keys(s.flags)) if (k.startsWith('hv_')) delete s.flags[k];
+  s.flags.fieldEvents = 0;
+  s.dayEnd = SUNSET;
+  let start = DAY_START + s.skipNext * 180;
   if (s.job === 'office' && ctx.rng.chance(0.3)) {
-    actions++;
-    addLine(s, '야근 체질 발동. 오늘은 한 번 더 움직일 수 있다.', 'bonus');
+    s.dayEnd += 90;
+    addLine(s, '야근 체질 발동. 오늘은 해가 져도 한 시간 반은 더 버틸 수 있다.', 'bonus');
   }
-  actions -= s.skipNext;
+  if (s.skipNext > 0) addLine(s, `몸이 말을 듣지 않아 ${fmtClock(start)}이 되어서야 겨우 일어났다.`, 'alert');
   s.skipNext = 0;
   const p = player(s);
-  if (p.statuses.some((st) => st.id === 'heatstroke')) actions = 0;
-  if (p.statuses.some((st) => st.id === 'poisoning')) actions--;
-  s.actionsLeft = Math.max(0, actions);
-  s.actionsUsed = 0;
+  // 일사병은 그날 밤에 낫지만 skipNext(2 = 여섯 시간)로 다음 날 낮 12시 반까지 누워 있게 된다
+  if (p.statuses.some((st) => st.id === 'poisoning')) {
+    start += 120;
+    addLine(s, '배를 움켜쥐고 오전 내내 끙끙 앓았다.', 'alert');
+  }
+  s.clock = Math.min(start, s.dayEnd - 60);
+
+  // 하루 중 날씨 변화 (안개는 대개 오전에 걷히고, 무더운 날은 오후에 소나기 폭풍이 온다)
+  delete s.flags.wxAt;
+  delete s.flags.wxTo;
+  for (const [to, chance, from, until] of WEATHER_SHIFTS[s.weather]) {
+    if (ctx.rng.chance(chance)) {
+      s.flags.wxAt = ctx.rng.int(from, until);
+      s.flags.wxTo = WEATHERS.indexOf(to);
+      break;
+    }
+  }
 
   // 자칭 생존 전문가의 조언 (절반은 틀린다)
   const expert = companions(s).find((m) => m.template === 'expert');
@@ -521,6 +550,14 @@ export function continueEvent(state: RunState): RunState {
   }
   if (s.phase === 'morning') {
     if (!advanceQueue(ctx, 'morning')) s.phase = 'actions';
+  } else if (s.phase === 'field') {
+    // 현장 사건을 수습하느라 반 시간쯤 흘렀다
+    passTime(ctx, FIELD_EVENT_MINUTES, 1);
+    if (ctx.notes.length) addLine(s, ctx.notes.join(' '), 'alert');
+    ctx.notes = [];
+    checkDeath(ctx);
+    s.current = null;
+    s.phase = 'actions';
   } else if (s.phase === 'evening') {
     if (!advanceQueue(ctx, 'evening')) runNight(ctx);
   }
@@ -633,15 +670,104 @@ export function applyAllocation(state: RunState, alloc: Allocation): RunState {
 
 // ─────────────── 행동 끝 → 저녁 ───────────────
 
+/**
+ * 낮에 하던 일 자리에서 사건이 벌어진다. 방금 한 일(tags)이 조건에 걸린 저녁 사건 중 하나를 바로 꺼낸다.
+ * 하루 사건 예산을 같이 쓰므로, 낮에 많이 겪으면 저녁은 조용해진다.
+ */
+// ─────────────── 동료 일 맡기기 ───────────────
+
+export function setCompanionJob(state: RunState, id: string, job: CompanionJob): RunState {
+  const s = clone(state);
+  s.jobs = { ...(s.jobs ?? {}), [id]: job };
+  return s;
+}
+
+/** 해 질 녘, 일을 맡긴 동료들이 캠프로 돌아와 가져온 것을 내놓는다 */
+function companionsReturn(ctx: Ctx): void {
+  const s = ctx.s;
+  for (const m of companions(s)) {
+    const job = s.jobs?.[m.id] ?? 'help';
+    if (job === 'help') continue;
+    const info = JOB_INFO[job];
+    if (job === 'rest') {
+      changeGauge(ctx, m, 'health', 6);
+      changeGauge(ctx, m, 'mental', 6);
+      addLine(s, `${info.emoji} ${m.name}은(는) 하루 푹 쉬었다. 얼굴이 한결 낫다.`, 'action');
+      continue;
+    }
+    if (m.trait === 'lazy' && !s.rules.includes('work') && ctx.rng.chance(0.6)) {
+      addLine(s, `😴 ${m.name}은(는) ${info.name}에 나간다더니 그늘에서 자고 있었다.`, 'alert');
+      continue;
+    }
+    let n = ctx.rng.int(1, 2);
+    if (m.trait === 'diligent') n++;
+    if (m.template === 'hermit') n++;
+    if (s.weather === 'storm') n = Math.floor(n / 2);
+    const res: ResId = job === 'water' ? 'water' : job === 'food' ? 'food' : 'wood';
+    if (job === 'water' && !s.zones.palm.found) n = Math.max(0, n - 1);
+    if (job === 'wood' && hasItem(s, 'axe')) n++;
+    let note = '';
+    if (m.trait === 'thief' && n > 1 && ctx.rng.chance(0.25)) {
+      n--;
+      note = ' 그런데 어째 말하는 것보다 양이 적다.';
+    }
+    changeGauge(ctx, m, 'hunger', -4);
+    changeGauge(ctx, m, 'thirst', -5);
+    if (n > 0) {
+      changeRes(ctx, res, n);
+      addLine(s, `${info.emoji} ${m.name}이(가) ${info.name}에서 돌아왔다: ${RES_INFO[res].name} +${n}.${note}`, 'action');
+    } else {
+      addLine(s, `${info.emoji} ${m.name}이(가) ${info.name}에 나갔다가 빈손으로 돌아왔다. ${s.weather === 'storm' ? '이 폭풍에는 어쩔 수 없다.' : '마땅한 곳을 못 찾았단다.'}`, 'action');
+    }
+  }
+}
+
+/** 현장 사건 하나를 겪는 데 드는 시간(분) */
+export const FIELD_EVENT_MINUTES = 30;
+
+export function startFieldEvent(ctx: Ctx, tags: string[], chance: number): boolean {
+  const s = ctx.s;
+  if (s.phase !== 'actions' || s.current || !tags.length) return false;
+  if ((s.flags.fieldEvents ?? 0) >= 2) return false;
+  if ((s.flags.drawn ?? 0) >= (s.flags.eventBudget ?? 1) + 1) return false;
+  if (!ctx.rng.chance(chance)) return false;
+  const pool = content.events.filter((ev) => {
+    if (ev.priority || (ev.time ?? 'evening') !== 'evening' || !ev.when?.today) return false;
+    const want = Array.isArray(ev.when.today) ? ev.when.today : [ev.when.today];
+    return want.some((t) => tags.includes(t)) && isEligible(ctx, ev);
+  });
+  const pick = ctx.rng.weighted(pool, (ev) => eventWeight(s, ev));
+  if (!pick) return false;
+  s.flags.fieldEvents = (s.flags.fieldEvents ?? 0) + 1;
+  s.flags.drawn = (s.flags.drawn ?? 0) + 1;
+  s.phase = 'field';
+  setCurrent(ctx, pick.id);
+  return true;
+}
+
 export function endActions(state: RunState): RunState {
   if (state.phase !== 'actions') return state;
   const s = clone(state);
   const ctx = makeCtx(s, { queue: 'evening' });
+  // 결말이 정해졌으면 (출항, 길을 잃음, 쓰러짐) 캠프로 돌아오지 않고 바로 마지막 밤으로
   if (s.pendingEnding) {
     runNight(ctx);
     commit(ctx);
     return s;
   }
+  const back = returnToCamp(ctx);
+  if (back) addLine(s, back, 'action');
+  ctx.notes = [];
+  // 일찍 접어도 해 질 녘까지는 캠프에서 시간이 흐른다 (그만큼 목도 마르고 배도 고프다)
+  if (s.clock < SUNSET - 30) passTime(ctx, SUNSET - 30 - s.clock, 0);
+  ctx.notes = [];
+  checkDeath(ctx);
+  if (s.pendingEnding) {
+    runNight(ctx);
+    commit(ctx);
+    return s;
+  }
+  companionsReturn(ctx);
   // 우선 사건 (폭풍, 첫 회의, 상처 감염…)
   for (const ev of content.events) {
     if ((ev.time ?? 'evening') === 'evening' && ev.priority && isEligible(ctx, ev)) {
@@ -664,7 +790,7 @@ export function endActions(state: RunState): RunState {
 
 // ─────────────── 밤 정산 ───────────────
 
-function checkDeath(ctx: Ctx): void {
+export function checkDeath(ctx: Ctx): void {
   const s = ctx.s;
   const p = player(s);
   if (p.health > 0 || s.pendingEnding) return;
@@ -693,12 +819,17 @@ function runNight(ctx: Ctx): void {
     }
   }
 
-  const labor = s.flags.labor ?? 0;
   const alone = companions(s).length === 0;
+  // 주인공은 낮 동안 움직인 만큼 이미 줄었다. 동료는 하루치 보통 일을 한 것으로 친다
+  const dayHours = Math.max(0, (Math.min(s.clock, SUNSET) - DAY_START) / 60);
   for (const m of s.people) {
-    const hungerDrain = BALANCE.hungerDrain + (m.isPlayer && labor >= 2 ? BALANCE.hungerDrainLabor : 0);
-    let thirstDrain = BALANCE.thirstDrain + (s.weather === 'hot' ? BALANCE.thirstDrainHot : 0);
-    if (s.weather === 'rain') thirstDrain -= 5;
+    let hungerDrain: number = BALANCE.hungerDrain;
+    let thirstDrain: number = BALANCE.thirstDrain + (s.weather === 'hot' ? BALANCE.thirstDrainHot : 0);
+    if (s.weather === 'rain') thirstDrain -= 3;
+    if (!m.isPlayer) {
+      hungerDrain += Math.round(BALANCE.hungerPerHour[1] * dayHours);
+      thirstDrain += Math.round(BALANCE.thirstPerHour[1] * dayHours * (s.weather === 'hot' ? BALANCE.thirstHotMul : 1));
+    }
     changeGauge(ctx, m, 'hunger', -hungerDrain);
     changeGauge(ctx, m, 'thirst', -thirstDrain);
     if (m.hunger <= 0) changeGauge(ctx, m, 'health', -BALANCE.starveDamage);

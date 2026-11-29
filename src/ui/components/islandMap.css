@@ -1,0 +1,146 @@
+/* 도트 섬 지도 (IslandMap.tsx). 캔버스는 192×128 원본을 그대로 키운다 */
+.imap {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 192 / 128;
+  line-height: 0;
+  user-select: none;
+  background: #1a4878;
+}
+.imap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.imap-chip {
+  position: absolute;
+  top: 6px;
+  z-index: 3;
+  font-family: var(--pixel);
+  font-size: 11px;
+  line-height: 1.3;
+  color: #fff6dc;
+  background: rgba(35, 29, 23, 0.8);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.imap-chip small {
+  font-size: 10px;
+  opacity: 0.85;
+}
+.imap-time {
+  left: 6px;
+}
+.imap-weather {
+  right: 6px;
+  pointer-events: auto;
+}
+
+.imap-label {
+  position: absolute;
+  z-index: 2;
+  font-family: var(--pixel);
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: var(--ink);
+  background: #fffaf0;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  padding: 1px 5px;
+  box-shadow: 2px 2px 0 var(--ink);
+  margin: 0;
+}
+/* 점 아래 / 오른쪽 / 왼쪽. margin %는 너비 기준이라 지도 크기에 맞춰 같이 커진다 */
+.imap-label.at-below {
+  transform: translate(-50%, 0);
+  margin-top: 2.6%;
+}
+.imap-label.at-below.edge-r {
+  transform: translate(-82%, 0);
+}
+.imap-label.at-below.edge-l {
+  transform: translate(-18%, 0);
+}
+.imap-label.at-right {
+  transform: translate(0, -50%);
+  margin-left: 3.4%;
+}
+.imap-label.at-left {
+  transform: translate(-100%, -50%);
+  margin-left: -3.4%;
+}
+
+.imap-label.here {
+  background: var(--ink);
+  color: #ffe14d;
+  z-index: 4;
+}
+.imap-label.fog {
+  background: rgba(255, 255, 255, 0.55);
+  border-style: dashed;
+  color: #4a3d30;
+  box-shadow: none;
+}
+
+button.imap-label {
+  cursor: pointer;
+  font-family: var(--pixel);
+}
+button.imap-label b {
+  font-weight: 400;
+  color: #a8321f;
+  margin-left: 2px;
+}
+button.imap-label.risky {
+  background: #ffe3d6;
+}
+button.imap-label:hover,
+button.imap-label:focus-visible,
+button.imap-label.hot {
+  background: #ffe14d;
+  z-index: 5;
+  box-shadow: 1px 1px 0 var(--ink);
+  outline: none;
+}
+button.imap-label:active {
+  box-shadow: none;
+}
+
+@media (min-width: 520px) {
+  .imap-label {
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+}
+
+/* 일하러 나간 동료 */
+.imap-worker {
+  position: absolute;
+  transform: translate(-50%, -150%);
+  padding: 0 4px;
+  border: 2px solid #2b2220;
+  border-radius: 99px;
+  background: #fff8e0;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: auto;
+  animation: worker-bob 1.6s ease-in-out infinite;
+}
+@keyframes worker-bob {
+  50% {
+    transform: translate(-50%, -170%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .imap-worker {
+    animation: none;
+  }
+}

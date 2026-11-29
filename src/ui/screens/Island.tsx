@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { content } from '../../content';
 import type { Meta } from '../../core/save';
+import { play } from '../../core/sfx';
+import { performAction } from '../../survival/actions';
 import { useItemNow, usableItems } from '../../survival/engine';
 import { BALANCE, type RunState, WEATHER_INFO, baseStage } from '../../survival/state';
+import { type DayPart, ITEM_USE_AT, PLACE_NAMES, dayPart, fmtClock } from '../../survival/world';
 import IslandMap from '../components/IslandMap';
-import { ActionsPanel, AllocationPanel, EventCard, JournalView } from '../components/Panels';
+import { ActionsPanel, AllocationPanel, EventCard, JournalLineText, JournalView } from '../components/Panels';
 import StatusPanel, { ResourceBar } from '../components/StatusPanel';
 import { deltaList } from '../format';
 
@@ -18,8 +21,40 @@ interface Props {
 
 const STAGE_NAME = ['', '버티기', '자리잡기', '갈림길'];
 
+/** 화면 전체가 섬의 하루를 따라 물든다: 배분·아침 사건은 새벽, 낮에는 시계, 저녁 사건·일지는 밤 */
+function ambientPart(run: RunState): DayPart {
+  if (run.phase === 'allocate' || run.phase === 'morning') return 'dawn';
+  if (run.phase === 'evening') return dayPart(run.clock) === 'night' ? 'night' : 'dusk';
+  if (run.phase === 'journal' || run.phase === 'ended') return 'night';
+  return dayPart(run.clock);
+}
+
 export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props) {
   const [modal, setModal] = useState<'bag' | 'journal' | 'menu' | null>(null);
+  const part = ambientPart(run);
+  // 새 날이 밝으면 잠깐 'DAY N' 카드가 떠오른다
+  const lastDay = useRef(run.day);
+  const [dawnCard, setDawnCard] = useState<number | null>(null);
+  useEffect(() => {
+    if (run.day !== lastDay.current) {
+      lastDay.current = run.day;
+      setDawnCard(run.day);
+    }
+  }, [run.day]);
+  useEffect(() => {
+    if (dawnCard === null) return;
+    const id = window.setTimeout(() => setDawnCard(null), 2200);
+    return () => window.clearTimeout(id);
+  }, [dawnCard]);
+  useEffect(() => {
+    const b = document.body.dataset;
+    b.part = part;
+    b.weather = run.weather;
+    return () => {
+      delete b.part;
+      delete b.weather;
+    };
+  }, [part, run.weather]);
   const stage = baseStage(run);
   const pathText = run.path === 'escape' ? ' · 떠나는 길' : run.path === 'settle' ? ' · 남는 길' : '';
   return (
@@ -33,6 +68,11 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         <div className="topbar-weather">
           {WEATHER_INFO[run.weather].emoji} {WEATHER_INFO[run.weather].name}
         </div>
+        {(run.phase === 'actions' || run.phase === 'field') && (
+          <div className="topbar-clock" aria-label="지금 시각" key={run.clock}>
+            ⏰ {fmtClock(run.clock)}
+          </div>
+        )}
         <div className="topbar-stage muted small">
           거점 {stage}단계 {STAGE_NAME[stage]}
           {pathText}
@@ -52,7 +92,14 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
 
       <div className="island-grid">
         <aside className="island-side">
-          <IslandMap run={run} />
+          <IslandMap
+            run={run}
+            canTravel={run.phase === 'actions' && run.clock < run.dayEnd && !run.pendingEnding}
+            onTravel={(to) => {
+              play('step');
+              onChange(performAction(run, 'travel', to).state);
+            }}
+          />
           <ResourceBar run={run} />
           <StatusPanel run={run} />
           {run.facilities.length > 0 && (
@@ -73,12 +120,22 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
 
         <main className="phase">
           {run.phase === 'allocate' && <AllocationPanel key={`a${run.day}`} run={run} onChange={onChange} />}
-          {(run.phase === 'morning' || run.phase === 'evening') && <EventCard run={run} onChange={onChange} />}
-          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}`} run={run} onChange={onChange} />}
+          {(run.phase === 'morning' || run.phase === 'evening' || run.phase === 'field') && <EventCard run={run} onChange={onChange} />}
+          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} />}
           {run.phase === 'journal' && <JournalView run={run} onChange={onChange} />}
         </main>
       </div>
 
+      {dawnCard !== null && (
+        <div className="dawn-card" aria-live="polite" onClick={() => setDawnCard(null)}>
+          <div className="dawn-sun" aria-hidden />
+          <span className="dawn-day">DAY {dawnCard}</span>
+          <span className="dawn-weather">
+            {WEATHER_INFO[run.weather].emoji} {WEATHER_INFO[run.weather].name} · 06:00 해가 뜬다
+          </span>
+          <span className="dawn-left">섬에서 맞는 {dawnCard}번째 아침</span>
+        </div>
+      )}
       {modal && (
         <div className="modal-back" onClick={() => setModal(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
@@ -146,14 +203,22 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
         {run.items.map((it) => {
           const d = content.itemMap[it.id];
           if (!d) return null;
+          const useAt = ITEM_USE_AT[it.id];
+          const here = useAt && useAt[0].includes(run.loc);
           return (
-            <div key={it.uid} className={`bag-item ${it.charges === 0 ? 'spent' : ''}`}>
+            <div key={it.uid} className={`bag-item ${it.charges === 0 ? 'spent' : ''} ${here ? 'useful-here' : ''}`}>
               <span className="item-emoji">{d.emoji}</span>
               <div>
                 <b>{d.name}</b>
                 {it.fromBag && <span className="chip chip-small">챙겨 온 것</span>}
                 {it.charges !== undefined && <span className="chip chip-small">{it.charges === 0 ? '다 씀' : `남은 ${it.charges}회`}</span>}
                 <div className="small">{d.use}</div>
+                {useAt && (
+                  <div className={`small item-where ${here ? 'here' : ''}`}>
+                    {here ? `📍 여기(${PLACE_NAMES[run.loc]})서 쓸모: ` : `🗺️ ${useAt[0].map((p) => PLACE_NAMES[p]).join('·')}: `}
+                    {useAt[1]}
+                  </div>
+                )}
                 <div className={`small ${known.has(it.id) ? 'hint' : 'muted'}`}>{known.has(it.id) ? `💡 ${d.hidden}` : '💡 숨은 용도: ???'}</div>
               </div>
             </div>
@@ -181,7 +246,7 @@ function JournalHistory({ run }: { run: RunState }) {
           </header>
           {p.lines.map((l, i) => (
             <p key={i} className={`jl jl-${l.kind ?? 'plain'}`}>
-              {l.text}
+              <JournalLineText text={l.text} />
             </p>
           ))}
           <div className="journal-margin inline">

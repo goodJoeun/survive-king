@@ -16,7 +16,7 @@ import type {
   RuleDef,
   ScenarioDef,
 } from './types';
-import { RES_IDS, SCENE_IDS, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
+import { PROP_IDS, RES_IDS, SCENE_IDS, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
 
 const eventFiles = import.meta.glob('./events/*.yaml', {
   query: '?raw',
@@ -233,6 +233,7 @@ export function validateContent(c: Content = content): string[] {
       err(w, `actor 형식 오류 '${ev.actor}'`);
     }
     if (ev.scene && !SCENE_IDS.includes(ev.scene)) err(w, `scene: 없는 무대 '${String(ev.scene)}'`);
+    if (ev.prop && !PROP_IDS.includes(ev.prop)) err(w, `prop: 없는 소품 '${String(ev.prop)}'`);
     ev.choices?.forEach((ch, i) => {
       const cw = `${w}.choice[${i}] '${ch.label}'`;
       if (!ch.label) err(cw, 'label 누락');
