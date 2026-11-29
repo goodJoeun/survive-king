@@ -3398,3 +3398,179 @@ input { caret-color: var(--teal2); }
   color: var(--good);
   font-weight: 700;
 }
+
+/* ═════════════ 작업대 (손수 만들기) ═════════════ */
+.workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wb-head b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+}
+.wb-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.wb-slot {
+  min-height: 78px;
+  border: 3px dashed var(--ink2);
+  border-radius: 10px;
+  background: var(--paper2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.wb-slot.filled {
+  border-style: solid;
+  border-color: var(--ink);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+.wb-slot:disabled {
+  cursor: default;
+}
+.wb-empty {
+  font-size: 22px;
+  color: var(--muted);
+}
+.wb-slot-name {
+  font-size: 12px;
+  font-weight: 700;
+}
+.wb-tray {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.wb-ing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.wb-ing:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.wb-ing-name {
+  flex: 1;
+  min-width: 0;
+}
+.wb-ing-count {
+  font-family: var(--pixel);
+  font-weight: 700;
+}
+.wb-ing-count.none {
+  color: var(--muted);
+}
+.wb-go {
+  align-self: stretch;
+}
+.wb-tries ul,
+.wb-ideas ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wb-try {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-left: 4px solid var(--muted);
+  background: #fff;
+}
+.wb-try.made {
+  border-left-color: var(--good);
+}
+.wb-try.near {
+  border-left-color: var(--warn);
+}
+.wb-try-mix {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+.wb-idea {
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+.wb-idea.known {
+  background: var(--paper);
+}
+.wb-idea .chip {
+  margin-left: 6px;
+}
+.wb-idea-slots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.wb-mini {
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid var(--ink2);
+  border-radius: 6px;
+  background: var(--paper2);
+  font-family: var(--pixel);
+  font-size: 13px;
+}
+.wb-hint {
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+.mats-title {
+  margin: 18px 0 2px;
+}
+.mats-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.mat-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+.mat-item.none {
+  opacity: 0.55;
+}

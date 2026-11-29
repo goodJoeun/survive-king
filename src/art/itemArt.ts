@@ -221,6 +221,37 @@ const ITEMS: Record<string, Draw> = {
   },
 };
 const EXTRAS: Record<string, Draw> = {
+  // 손수 만들기 재료
+  mat_fiber: p => {
+    p.oval(3, 6, 18, 14, P.wood);
+    for (let x = 5; x <= 17; x += 3) p.line(P.cream, x, 8, x + 2, 17);
+    p.line(P.woodDark, 4, 13, 19, 12); p.r(P.cream, 8, 5, 6, 1);
+  },
+  mat_vine: p => {
+    p.line(P.ink, 3, 20, 20, 3, 3); p.line(P.green, 4, 20, 20, 4, 1);
+    p.oval(4, 6, 7, 5, P.green); p.oval(13, 14, 7, 5, P.green);
+    p.r(P.greenDark, 6, 8, 3, 1); p.r(P.greenDark, 15, 16, 3, 1);
+  },
+  mat_stone: p => {
+    p.box(5, 9, 15, 11, P.grey); p.box(8, 5, 9, 6, P.grey);
+    p.r(P.metal, 9, 6, 4, 2); p.r(P.metal, 7, 11, 3, 2);
+    p.line(P.ink, 13, 12, 17, 17); p.r(P.metal, 14, 11, 1, 1);
+  },
+  mat_shell: p => {
+    p.oval(3, 5, 18, 15, P.cream); p.box(9, 18, 6, 4, P.cream);
+    for (const x of [7, 10, 13, 16]) p.line(P.wood, 12, 19, x, 8);
+    p.r(P.white, 6, 9, 2, 3);
+  },
+  mat_scrap: p => {
+    p.box(3, 6, 13, 10, P.grey); p.r(P.redDark, 5, 8, 4, 2); p.r(P.wood, 10, 11, 3, 2);
+    p.box(14, 12, 7, 9, P.metal); p.r(P.ink, 16, 14, 3, 3);
+    p.line(P.ink, 6, 18, 11, 21, 2); p.r(P.metal, 6, 17, 2, 1);
+  },
+  mat_herb: p => {
+    p.line(P.greenDark, 12, 21, 12, 10, 2);
+    p.oval(4, 4, 9, 9, P.green); p.oval(12, 4, 9, 9, P.green); p.oval(8, 11, 9, 8, P.green);
+    p.r(P.greenDark, 7, 7, 3, 1); p.r(P.greenDark, 15, 7, 3, 1); p.r(P.cream, 11, 14, 2, 1);
+  },
   unknown: p => {
     p.box(5, 4, 14, 17, P.grey); p.r(P.metal, 8, 7, 7, 2);
     p.r(P.metal, 13, 9, 2, 3); p.r(P.metal, 10, 11, 5, 2);
@@ -255,6 +286,8 @@ const EXTRAS: Record<string, Draw> = {
   },
 };
 export const ITEM_ART_IDS: readonly string[] = Object.keys(ITEMS);
+/** 손수 만들기 재료 도트 */
+export const MAT_ART_IDS: readonly string[] = Object.keys(EXTRAS).filter((id) => id.startsWith('mat_'));
 export const RESOURCE_ART: Record<string, string> = {
   water: 'resource_water', food: 'resource_food', ramen: 'ramen', rice: 'rice',
   wood: 'resource_wood', materials: 'resource_materials', gold: 'resource_gold',

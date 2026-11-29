@@ -7,7 +7,15 @@ import { FACILITY_ART, WEATHER_ART } from '../../art/uiArt';
 import { play, setTheme } from '../../core/sfx';
 import { performAction } from '../../survival/actions';
 import { useItemNow, usableItems } from '../../survival/engine';
-import { BALANCE, type RunState, WEATHER_INFO, baseStage } from '../../survival/state';
+import { MAT_PLACES } from '../../survival/craft';
+
+/** 손수 만든 물건의 한계: 횟수가 적거나, 쓰다 보면 망가진다 */
+function craftNote(itemId: string): string | undefined {
+  const r = content.recipes.find((x) => x.item === itemId);
+  if (!r) return undefined;
+  return r.quality ?? (r.wear ? '손으로 만든 것이라 언젠가 망가진다. 재료가 있으면 다시 만들 수 있다' : undefined);
+}
+import { BALANCE, type RunState, WEATHER_INFO, ZONE_NAMES, baseStage } from '../../survival/state';
 import { type DayPart, ITEM_USE_AT, PLACE_NAMES, dayPart, fmtClock } from '../../survival/world';
 import IslandMap from '../components/IslandMap';
 import { ActionsPanel, AllocationPanel, EventCard, JournalLineText, JournalView } from '../components/Panels';
@@ -131,7 +139,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         <main className="phase">
           {run.phase === 'allocate' && <AllocationPanel key={`a${run.day}`} run={run} onChange={onChange} />}
           {(run.phase === 'morning' || run.phase === 'evening' || run.phase === 'field') && <EventCard run={run} onChange={onChange} />}
-          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} />}
+          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} knownRecipes={meta.recipesFound ?? []} />}
           {run.phase === 'journal' && <JournalView run={run} onChange={onChange} />}
         </main>
       </div>
@@ -231,8 +239,10 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
               <div>
                 <b>{d.name}</b>
                 {it.fromBag && <span className="chip chip-small">챙겨 온 것</span>}
+                {it.crafted && <span className="chip chip-small">손수 만든 것</span>}
                 {it.charges !== undefined && <span className="chip chip-small">{it.charges === 0 ? '다 씀' : `남은 ${it.charges}회`}</span>}
                 <div className="small">{d.use}</div>
+                {it.crafted && craftNote(it.id) && <div className="small muted">🔧 {craftNote(it.id)}</div>}
                 {useAt && (
                   <div className={`small item-where ${here ? 'here' : ''}`}>
                     <PixelText text={here ? `📍 여기(${PLACE_NAMES[run.loc]})서 쓸모: ` : `🗺️ ${useAt[0].map((p) => PLACE_NAMES[p]).join('·')}: `} />
@@ -240,6 +250,22 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
                   </div>
                 )}
                 <div className={`small ${known.has(it.id) ? 'hint' : 'muted'}`}><PixelText text={known.has(it.id) ? `💡 ${d.hidden}` : '💡 숨은 용도: ???'} /></div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <h4 className="mats-title">섬 재료</h4>
+      <p className="muted small">일거리를 하다 보면 덤으로 챙긴다. 캠프 작업대에서 맞춰 보면 도구가 될지도 모른다.</p>
+      <div className="mats-list">
+        {content.mats.map((m) => {
+          const n = run.mats?.[m.id] ?? 0;
+          return (
+            <div key={m.id} className={`mat-item ${n ? '' : 'none'}`} title={m.desc}>
+              <ItemIcon id={`mat_${m.id}`} size={32} />
+              <div>
+                <b>{m.name}</b> <span className="chip chip-small">{n}</span>
+                <div className="small muted">{MAT_PLACES[m.id].map((z) => ZONE_NAMES[z]).join('·')}에서 난다</div>
               </div>
             </div>
           );

@@ -91,7 +91,8 @@ function smartAction(s: RunState, rng: Rng): { kind: string; arg?: string } | nu
   const voyage = find('voyage');
   if (voyage && s.res.water >= s.people.length * 3 && rng.chance(0.5)) return voyage;
   // 사람은 목적 없이 섬을 헤매지 않는다: 대부분은 지금 있는 곳에서 일을 한다
-  const work = options.filter((o) => o.kind !== 'voyage' && o.kind !== 'travel');
+  // 작업대는 재료 조합을 골라야 하는 화면이라 무작위 정책에서는 뺀다
+  const work = options.filter((o) => o.kind !== 'voyage' && o.kind !== 'travel' && o.kind !== 'craft');
   if (work.length && rng.chance(0.8)) return rng.pick(work);
   const nonVoyage = options.filter((o) => o.kind !== 'voyage');
   return rng.pick(nonVoyage.length ? nonVoyage : options);

@@ -13,6 +13,7 @@ export const DELTA_LABEL: Record<string, string> = {
   materials: '🧱자재',
   gold: '🪙금화',
   trust: '🤝신뢰',
+  ...Object.fromEntries(content.mats.map((m) => [`mat_${m.id}`, `${m.emoji}${m.name}`])),
 };
 
 export function deltaList(d: Record<string, number> | undefined): { key: string; label: string; value: number }[] {

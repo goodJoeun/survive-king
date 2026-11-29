@@ -38,12 +38,13 @@ import { petPresent } from '../../survival/rules';
 import { type Allocation, type CompanionJob, JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
 import { CAT_NAME, deltaList } from '../format';
 import EventStage from './EventStage';
+import Workbench from './Workbench';
 import { previewRoute } from './IslandMap';
 
 const actionSound: Record<ActionOption['kind'], Sfx> = {
   travel: 'step', explore: 'step', survey: 'search', task: 'gather', fish: 'water',
   build: 'build', signal: 'signal', rest: 'rest', rule: 'page', distill: 'water',
-  dig: 'gather', voyage: 'water', consume: 'pickup', night: 'embers',
+  dig: 'gather', voyage: 'water', consume: 'pickup', night: 'embers', craft: 'build',
 };
 
 type OnChange = (r: RunState) => void;
@@ -402,8 +403,10 @@ export function JournalLineText({ text }: { text: string }) {
   );
 }
 
-export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnChange }) {
+export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunState; onChange: OnChange; knownRecipes?: readonly string[] }) {
   const groups = useMemo(() => listActions(run), [run]);
+  const [bench, setBench] = useState(false);
+  const craftOpt = groups.flatMap((g) => g.options).find((o) => o.kind === 'craft');
   const [tab, setTab] = useState<string>(() => groups[0]?.kind ?? 'travel');
   const [confirm, setConfirm] = useState<string | null>(null);
   const current = groups.find((g) => g.kind === tab) ?? groups[0];
@@ -417,6 +420,11 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
   const report = run.lastReport;
 
   const doIt = (o: ActionOption) => {
+    // 작업대는 재료를 고르는 화면을 먼저 연다
+    if (o.kind === 'craft' && !o.arg) {
+      setBench(true);
+      return;
+    }
     const key = `${o.kind}-${o.arg}`;
     if (o.confirm && confirm !== key) {
       setConfirm(key);
@@ -450,7 +458,7 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
   // 키보드: 숫자로 고르고, ←/→ 로 탭을 바꾼다
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (done || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
+      if (done || bench || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
       if (/^[1-9]$/.test(e.key)) {
         const o = current?.options[Number(e.key) - 1];
         if (o && !o.disabled) {
@@ -529,7 +537,16 @@ export function ActionsPanel({ run, onChange }: { run: RunState; onChange: OnCha
           <Deltas d={report.deltas} />
         </div>
       )}
-      {!done && (
+      {!done && bench && craftOpt && (
+        <Workbench
+          run={run}
+          knownRecipes={knownRecipes}
+          blocked={craftOpt.disabled}
+          onCraft={(mix) => doIt({ ...craftOpt, arg: mix.join('+') })}
+          onClose={() => setBench(false)}
+        />
+      )}
+      {!done && !(bench && craftOpt) && (
         <>
           <div className="tabs" role="tablist">
             {groups.map((g) => {

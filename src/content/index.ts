@@ -4,6 +4,7 @@ import facilitiesRaw from './facilities.yaml?raw';
 import endingsRaw from './endings.yaml?raw';
 import setupRaw from './setup.yaml?raw';
 import linesRaw from './lines.yaml?raw';
+import craftingRaw from './crafting.yaml?raw';
 import type {
   Cond,
   Effect,
@@ -12,11 +13,13 @@ import type {
   FacilityDef,
   ItemDef,
   JobDef,
+  MatDef,
+  RecipeDef,
   Outcome,
   RuleDef,
   ScenarioDef,
 } from './types';
-import { PROP_IDS, RES_IDS, SCENE_IDS, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
+import { MAT_IDS, PROP_IDS, RES_IDS, SCENE_IDS, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
 
 const eventFiles = import.meta.glob('./events/*.yaml', {
   query: '?raw',
@@ -40,6 +43,10 @@ export interface Content {
   rules: RuleDef[];
   ruleMap: Record<string, RuleDef>;
   lines: Lines;
+  mats: MatDef[];
+  matMap: Record<string, MatDef>;
+  recipes: RecipeDef[];
+  recipeMap: Record<string, RecipeDef>;
 }
 
 function byId<T extends { id: string }>(list: T[]): Record<string, T> {
@@ -65,6 +72,7 @@ function buildContent(): Content {
     'setup.yaml',
   );
   const lines = parseYaml<Lines>(linesRaw, 'lines.yaml');
+  const crafting = parseYaml<{ mats: MatDef[]; recipes: RecipeDef[] }>(craftingRaw, 'crafting.yaml');
   const events: EventDef[] = [];
   for (const [file, raw] of Object.entries(eventFiles).sort(([a], [b]) => a.localeCompare(b))) {
     const list = parseYaml<EventDef[]>(raw, file);
@@ -84,6 +92,10 @@ function buildContent(): Content {
     rules: setup.rules,
     ruleMap: byId(setup.rules),
     lines,
+    mats: crafting.mats,
+    matMap: byId(crafting.mats),
+    recipes: crafting.recipes,
+    recipeMap: byId(crafting.recipes),
   };
 }
 
@@ -261,6 +273,26 @@ export function validateContent(c: Content = content): string[] {
   }
 
   for (const f of c.facilities) checkCond(`facility ${f.id}`, f.requires);
+
+  // 손수 만들기: 재료·결과 물건이 있고, 두 레시피가 같은 재료 묶음을 쓰지 않는다
+  for (const m of c.mats) {
+    if (!MAT_IDS.includes(m.id)) err(`mat ${m.id}`, '타입에 없는 재료 id');
+    for (const k of ['name', 'emoji', 'desc'] as const) if (!m[k]) err(`mat ${m.id}`, `${k} 누락`);
+  }
+  for (const id of MAT_IDS) if (!c.matMap[id]) err(`mat ${id}`, 'crafting.yaml 에 정의 없음');
+  const mixes = new Map<string, string>();
+  for (const r of c.recipes) {
+    const w = `recipe ${r.id}`;
+    if (!itemOk(r.item)) err(w, `없는 물건 '${r.item}'`);
+    if (!r.hint) err(w, 'hint 누락');
+    if (!Array.isArray(r.mix) || r.mix.length < 2 || r.mix.length > 3) err(w, 'mix 는 재료 2~3개');
+    for (const g of r.mix ?? []) if (g !== 'wood' && !c.matMap[g]) err(w, `없는 재료 '${g}'`);
+    const key = [...(r.mix ?? [])].sort().join('+');
+    if (mixes.has(key)) err(w, `${mixes.get(key)} 와 재료 묶음이 같음`);
+    mixes.set(key, r.id);
+    if (r.charges !== undefined && !c.itemMap[r.item]?.charges) err(w, 'charges 는 사용 횟수가 있는 물건에만');
+    if (r.wear !== undefined && !(r.wear > 0 && r.wear < 1)) err(w, 'wear 는 0~1 사이 확률');
+  }
   return errors;
 }
 

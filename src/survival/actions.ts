@@ -8,6 +8,7 @@ import { content } from '../content';
 import type { CheckDef, FacilityDef, FacilityId, Mod, RuleId, ZoneId } from '../content/types';
 import { WEATHERS } from '../content/types';
 import { checkDeath, startFieldEvent } from './engine';
+import { CRAFT_MINUTES, craftBlock, doCraft, gatherFromDig, gatherFromSurvey, gatherFromTask, ingredientCount, INGREDIENT_IDS, taskMatHint } from './craft';
 import { addLine, pickLine } from './journal';
 import {
   addStatus,
@@ -58,6 +59,7 @@ export type ActionKind =
   | 'dig'
   | 'voyage'
   | 'consume'
+  | 'craft'
   | 'night';
 
 /** 0 가벼운 일, 1 보통, 2 힘든 일 — 허기·갈증이 이만큼 빨리 준다 */
@@ -576,13 +578,15 @@ export function listActions(s: RunState): ActionGroup[] {
     for (const t of TASKS) {
       if (t.place !== here || (t.show && !t.show(s))) continue;
       const picked = s.flags[`hv_${here}`] ?? 0;
+      const mat = taskMatHint(t.id);
+      const desc = `${t.desc}${mat ? ` · ${mat}도 챙긴다` : ''}`;
       local.push(
         opt({
           kind: 'task',
           arg: t.id,
           emoji: t.emoji,
           label: t.label,
-          desc: picked ? `${t.desc} · 오늘 남은 수확: ${harvestLeft(s, here as ZoneId)}` : t.desc,
+          desc: picked ? `${desc} · 오늘 남은 수확: ${harvestLeft(s, here as ZoneId)}` : desc,
           minutes: t.minutes,
           effort: t.effort,
           disabled: t.block?.(s),
@@ -682,6 +686,22 @@ export function listActions(s: RunState): ActionGroup[] {
     );
     if (hasItem(s, 'pot') && (hasItem(s, 'lighter') || hasItem(s, 'matches') || s.facilities.includes('campfire'))) {
       camp.push(opt({ kind: 'distill', emoji: '⚗️', label: '바닷물 끓여 증류', desc: '땔감 1 → 물 2', minutes: 60, effort: 0, disabled: s.res.wood < 1 ? '땔감 부족' : undefined }));
+    }
+    {
+      const stock = INGREDIENT_IDS.reduce((n, g) => n + (g === 'wood' ? 0 : ingredientCount(s, g)), 0);
+      camp.push(
+        opt({
+          kind: 'craft',
+          emoji: '🔩',
+          label: '작업대에서 만들어 보기',
+          desc: stock
+            ? `주워 온 재료(${stock}개)와 땔감을 이리저리 맞춰 본다. 맞으면 도구가 되고, 틀리면 재료 하나를 망친다`
+            : '아직 쓸 만한 재료가 없다. 섬 곳곳에서 일하다 보면 섬유·덩굴·돌 같은 게 손에 들어온다',
+          minutes: CRAFT_MINUTES,
+          effort: 0,
+          disabled: stock + s.res.wood < 2 ? '재료가 없다' : undefined,
+        }),
+      );
     }
     if (s.people.length >= 3) {
       for (const r of content.rules) {
@@ -853,7 +873,8 @@ export function listActions(s: RunState): ActionGroup[] {
   for (const g of groups) {
     for (const o of g.options) {
       if (o.disabled) continue;
-      const free = o.kind === 'travel' || o.kind === 'night' || o.kind === 'consume';
+      // 모닥불 가에서 손을 놀리는 일(만들기)은 해가 져도 할 수 있다
+      const free = o.kind === 'travel' || o.kind === 'night' || o.kind === 'consume' || o.kind === 'craft';
       if (late && !free) o.disabled = '해가 졌다. 오늘은 캠프로 돌아갈 시간';
       else if (late && o.kind === 'travel' && o.arg !== 'camp') o.disabled = '밤에는 캠프로 돌아가는 길만 걷는다';
       else if (s.clock + o.minutes > CURFEW) o.disabled = '그러다간 한밤중이 된다';
@@ -890,7 +911,8 @@ export function voyageCheck(s: RunState): CheckDef {
 // ─────────────── 수행 ───────────────
 
 export function findOption(s: RunState, kind: ActionKind, arg?: string): ActionOption | undefined {
-  for (const g of listActions(s)) for (const o of g.options) if (o.kind === kind && o.arg === arg) return o;
+  // 만들기는 재료 조합이 arg 로 온다: 작업대 선택지 하나로 받는다
+  for (const g of listActions(s)) for (const o of g.options) if (o.kind === kind && (kind === 'craft' || o.arg === arg)) return o;
   return undefined;
 }
 
@@ -900,6 +922,11 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
   const o = findOption(state, kind, arg);
   if (!o) return blocked('여기서는 할 수 없는 일이다.');
   if (o.disabled) return blocked(o.disabled);
+  const mix = kind === 'craft' ? (arg ?? '').split('+').filter(Boolean) : [];
+  if (kind === 'craft') {
+    const why = craftBlock(state, mix);
+    if (why) return blocked(why);
+  }
   const s = clone(state);
   const ctx = makeCtx(s);
   const report: ActionReport = { title: '', text: '', notes: [], deltas: {}, from: s.clock };
@@ -1010,6 +1037,9 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
     case 'voyage':
       doVoyage(ctx, report);
       break;
+    case 'craft':
+      minutes = doCraft(ctx, mix, report);
+      break;
   }
   if (kind === 'travel') minutes = 0; // doTravel 이 구간마다 직접 시간을 흘린다
   if (minutes) passTime(ctx, minutes, o.effort);
@@ -1103,6 +1133,7 @@ function doSurvey(ctx: Ctx, report: ActionReport): void {
   s.today.push(`explore:${z}`, `at:${z}`);
   report.text = pickLine(ctx, 'explore.revisit', { zone: ZONE_NAMES[z] });
   if (ctx.rng.chance(0.4)) changeRes(ctx, z === 'jungle' || z === 'palm' ? 'wood' : z === 'beach' ? 'food' : 'materials', 1);
+  gatherFromSurvey(ctx, z);
 }
 
 function doTask(ctx: Ctx, t: TaskDef, report: ActionReport): void {
@@ -1142,6 +1173,8 @@ function doTask(ctx: Ctx, t: TaskDef, report: ActionReport): void {
   if (s.job === 'chef' && add.food) put('food', 1);
   if (s.weather === 'rain' && add.wood) put('wood', -1);
   for (const [k, v] of Object.entries(add)) changeRes(ctx, k as never, v);
+  // 일하는 김에 손수 만들기 재료도 챙긴다
+  gatherFromTask(ctx, t.id);
 }
 
 function doFish(ctx: Ctx, report: ActionReport): void {
@@ -1367,6 +1400,7 @@ function doDig(ctx: Ctx, report: ActionReport): void {
     changeRes(ctx, 'gold', 3);
     markFound(ctx, 'shovel');
   }
+  gatherFromDig(ctx);
 }
 
 function doVoyage(ctx: Ctx, report: ActionReport): void {

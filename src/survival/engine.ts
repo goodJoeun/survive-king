@@ -48,6 +48,7 @@ import {
   player,
 } from './state';
 import { computeTitles } from './titles';
+import { wearCraftedTools } from './craft';
 import { passTime, returnToCamp } from './actions';
 import { DAY_START, SUNSET, WEATHER_SHIFTS, fmtClock } from './world';
 
@@ -806,6 +807,11 @@ function runNight(ctx: Ctx): void {
   const p = player(s);
   const night = (key: string, vars: Record<string, string | number> = {}, kind: 'night' | 'alert' | 'bonus' = 'night') =>
     addLine(s, pickLine(ctx, key, vars), kind);
+
+  // 손수 만든 도구는 쓰다 보면 망가진다
+  for (const id of wearCraftedTools(ctx)) {
+    addLine(s, `손수 만든 ${itemName(id)}이(가) 끝내 망가졌다. 만드는 법은 손이 기억한다.`, 'alert');
+  }
 
   // 모닥불 연료
   let fireLit = false;

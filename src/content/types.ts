@@ -115,6 +115,35 @@ export interface ItemDef {
   charges?: [number, number];
 }
 
+/** 섬 재료 (src/content/crafting.yaml) */
+export type MatId = 'fiber' | 'vine' | 'stone' | 'shell' | 'scrap' | 'herb';
+export const MAT_IDS: MatId[] = ['fiber', 'vine', 'stone', 'shell', 'scrap', 'herb'];
+/** 레시피 재료: 섬 재료 또는 땔감 */
+export type IngredientId = MatId | 'wood';
+
+export interface MatDef {
+  id: MatId;
+  name: string;
+  emoji: string;
+  desc: string;
+}
+
+export interface RecipeDef {
+  id: string;
+  /** 만들어지는 물건 id */
+  item: string;
+  /** 재료 묶음 (순서 없음, 같은 재료를 여러 번 적으면 그만큼 필요) */
+  mix: IngredientId[];
+  /** 플레이어에게 보이는 실마리 */
+  hint: string;
+  /** 사용 횟수가 있는 물건이면 손수 만든 것의 횟수 */
+  charges?: number;
+  /** 손수 만든 물건의 한계 */
+  quality?: string;
+  /** 손수 만든 도구가 밤사이 망가질 확률 */
+  wear?: number;
+}
+
 export interface FacilityDef {
   id: FacilityId;
   name: string;

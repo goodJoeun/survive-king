@@ -3,6 +3,7 @@ import type {
   Difficulty,
   FacilityId,
   JobId,
+  MatId,
   ResId,
   RuleId,
   StatusId,
@@ -101,9 +102,19 @@ export interface OwnedItem {
   /** 핸드백 진품 여부 같은 숨은 값 */
   secret?: number;
   fromBag: boolean;
+  /** 섬에서 손수 만든 것 */
+  crafted?: boolean;
 }
 
 export type Resources = Record<ResId, number>;
+
+export interface CraftTry {
+  day: number;
+  mix: string[];
+  /** 'made' 성공 / 'near' 아깝다 / 'far' 엉뚱하다 */
+  result: 'made' | 'near' | 'far';
+  note: string;
+}
 
 export interface ZoneState {
   found: boolean;
@@ -262,6 +273,12 @@ export interface RunState {
   stats: RunStats;
   /** 이번 판에 처음 발견한 숨은 용도 */
   discoveries: string[];
+  /** 섬 재료 (덩굴·돌…). 예전 저장에는 없다 */
+  mats?: Partial<Record<MatId, number>>;
+  /** 이번 판에 알아낸 레시피 id */
+  recipes?: string[];
+  /** 작업대에서 해 본 조합과 그 느낌 (최근 것부터) */
+  craftTries?: CraftTry[];
   pendingEnding?: { id: string; cause?: string };
   ending?: { id: string; day: number; titles: string[] };
   /** 오늘 배급 결과 */

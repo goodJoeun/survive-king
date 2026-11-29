@@ -16,6 +16,7 @@ const SYMBOL_ASSETS: Record<string, string> = {
   ...UI_SYMBOLS,
   '💧': 'resource_water', '🍖': 'resource_food', '🪵': 'resource_wood',
   '🧱': 'resource_materials', '🪙': 'resource_gold',
+  ...Object.fromEntries(content.mats.map(m => [m.emoji, `mat_${m.id}`])),
 };
 /** 이전 저장·콘텐츠의 그림 기호도 같은 도트로 표시한다. */
 export function ItemSymbol({ symbol, size = 24 }: { symbol: string; size?: number }) {

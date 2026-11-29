@@ -21,6 +21,8 @@ export interface Meta {
   runs: number;
   itemsSeen: string[];
   hiddenFound: string[];
+  /** 한 번이라도 만들어 본 레시피 */
+  recipesFound: string[];
   eventsSeen: string[];
   endings: Record<string, EndingRecord>;
   titles: string[];
@@ -28,7 +30,7 @@ export interface Meta {
 }
 
 export function emptyMeta(): Meta {
-  return { v: 1, runs: 0, itemsSeen: [], hiddenFound: [], eventsSeen: [], endings: {}, titles: [], bestDay: 0 };
+  return { v: 1, runs: 0, itemsSeen: [], hiddenFound: [], recipesFound: [], eventsSeen: [], endings: {}, titles: [], bestDay: 0 };
 }
 
 function read<T>(key: string): T | null {
@@ -91,6 +93,7 @@ export function recordRun(meta: Meta, run: RunState): { meta: Meta; diff: RunRec
   m.itemsSeen = union(m.itemsSeen, ownedIds);
   const newHidden = run.discoveries.filter((id) => !m.hiddenFound.includes(id));
   m.hiddenFound = union(m.hiddenFound, run.discoveries);
+  m.recipesFound = union(m.recipesFound ?? [], run.recipes ?? []);
   const seenEvents = Object.keys(run.seen);
   const newEvents = seenEvents.filter((id) => !m.eventsSeen.includes(id)).length;
   m.eventsSeen = union(m.eventsSeen, seenEvents);
