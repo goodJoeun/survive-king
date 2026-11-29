@@ -679,11 +679,26 @@ export function listActions(s: RunState): ActionGroup[] {
         arg: 'long',
         emoji: '😴',
         label: '푹 쉬기',
-        desc: `체력 +${BALANCE.restHeal}, 멘탈 +${BALANCE.restMental}. 일사병이 낫는다`,
+        desc: `체력 +${BALANCE.restHeal}, 멘탈 +${BALANCE.restMental}. 일사병이 낫는다${p.statuses.some((st) => st.id === 'infection') ? ' · 감염 열이 내릴 수도' : ''}`,
         minutes: 180,
         effort: 0,
       }),
     );
+    // 구급상자가 없어도 상처는 돌볼 수 있다: 매일 씻어 주면 덧나지 않고, 시간이 지나면 아문다
+    if (p.statuses.some((st) => st.id === 'injury')) {
+      camp.push(
+        opt({
+          kind: 'rest',
+          arg: 'tend',
+          emoji: '🩹',
+          label: '상처 씻고 동여매기',
+          desc: '물 1. 매일 깨끗이 돌보면 덧나지 않는다. 운이 좋으면 이걸로 아문다',
+          minutes: 45,
+          effort: 0,
+          disabled: s.today.includes('tend') ? '오늘은 이미 붕대를 갈았다' : s.res.water < 1 ? '씻을 물이 없다' : undefined,
+        }),
+      );
+    }
     if (hasItem(s, 'pot') && (hasItem(s, 'lighter') || hasItem(s, 'matches') || s.facilities.includes('campfire'))) {
       camp.push(opt({ kind: 'distill', emoji: '⚗️', label: '바닷물 끓여 증류', desc: '땔감 1 → 물 2', minutes: 60, effort: 0, disabled: s.res.wood < 1 ? '땔감 부족' : undefined }));
     }
@@ -960,7 +975,7 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
       doSignal(ctx, arg ?? 'shout', report);
       break;
     case 'rest':
-      doRest(ctx, (arg as 'nap' | 'long' | 'shade') ?? 'nap', report);
+      doRest(ctx, (arg as 'nap' | 'long' | 'shade' | 'tend') ?? 'nap', report);
       break;
     case 'rule': {
       const r = arg as RuleId;
@@ -1342,9 +1357,23 @@ function doSignal(ctx: Ctx, method: string, report: ActionReport): void {
   }
 }
 
-function doRest(ctx: Ctx, kind: 'nap' | 'long' | 'shade', report: ActionReport): void {
+function doRest(ctx: Ctx, kind: 'nap' | 'long' | 'shade' | 'tend', report: ActionReport): void {
   const s = ctx.s;
   const p = player(s);
+  if (kind === 'tend') {
+    report.title = '상처 돌보기';
+    s.today.push('tend');
+    changeRes(ctx, 'water', -1);
+    // 깨끗이 돌본 상처는 '방치'가 아니다 (상처 감염 사건 H2 는 방치 이틀째에 온다)
+    s.flags.injuryDays = 0;
+    if (ctx.rng.chance(BALANCE.tendCure)) {
+      cureStatus(ctx, p, 'injury');
+      report.text = '상처를 물로 씻고 천을 찢어 단단히 동여맸다. 붓기가 빠지고 새살이 돋았다. 이제 괜찮다.';
+    } else {
+      report.text = '상처를 물로 씻고 천을 찢어 단단히 동여맸다. 아직 욱신거리지만 덧나지는 않을 것이다.';
+    }
+    return;
+  }
   s.today.push('rest');
   // 쉬면 피로가 풀린다
   s.flags.workMin = Math.max(0, (s.flags.workMin ?? 0) - (kind === 'shade' ? 30 : kind === 'nap' ? 90 : 240));
@@ -1369,6 +1398,11 @@ function doRest(ctx: Ctx, kind: 'nap' | 'long' | 'shade', report: ActionReport):
   changeGauge(ctx, p, 'health', heal);
   changeGauge(ctx, p, 'mental', BALANCE.restMental);
   cureStatus(ctx, p, 'heatstroke');
+  const infected = p.statuses.some((st) => st.id === 'infection');
+  if (infected && ctx.rng.chance(BALANCE.restInfectionCure)) {
+    cureStatus(ctx, p, 'infection');
+    ctx.notes.push('푹 자고 일어나니 열이 내렸다. 감염이 가라앉았다.');
+  }
   const pois = p.statuses.find((st) => st.id === 'poisoning');
   if (pois) pois.days++;
   if (hasItem(s, 'magnifier')) {

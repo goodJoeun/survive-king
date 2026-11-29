@@ -65,7 +65,7 @@ const GATHER: Record<string, [MatId, number, number][]> = {
   shellfish: [['shell', 0.35, 1]],
   driftwood: [['scrap', 0.25, 1], ['shell', 0.2, 1]],
   coconut: [['fiber', 0.35, 1]],
-  fronds: [['fiber', 0.75, 2]],
+  fronds: [['fiber', 0.75, 2], ['herb', 0.4, 1]],
   chop: [['vine', 0.3, 1]],
   vines: [['vine', 0.9, 2]],
   fruit: [['herb', 0.5, 1]],
@@ -86,7 +86,7 @@ export function taskMatHint(taskId: string): string | undefined {
 /** 둘러보기 때 눈에 띄는 재료 */
 const SURVEY: Partial<Record<ZoneId, MatId[]>> = {
   beach: ['shell'],
-  palm: ['fiber'],
+  palm: ['fiber', 'herb'],
   jungle: ['vine', 'herb'],
   cave: ['stone'],
   peak: ['stone'],
@@ -100,7 +100,7 @@ export const MAT_PLACES: Record<MatId, ZoneId[]> = {
   stone: ['cave', 'peak'],
   shell: ['beach'],
   scrap: ['wreck', 'beach'],
-  herb: ['jungle'],
+  herb: ['palm', 'jungle'],
 };
 
 export function gatherFromTask(ctx: Ctx, taskId: string): void {

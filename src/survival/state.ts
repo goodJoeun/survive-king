@@ -37,6 +37,10 @@ export const BALANCE = {
   sleepingBagHeal: 3,
   restHeal: 14,
   restMental: 8,
+  /** 구급상자 없이 상처 돌보기: 그 자리에서 아물 확률 (매일 돌보면 감염은 오지 않는다) */
+  tendCure: 0.3,
+  /** 푹 쉬면 감염이 가라앉을 확률 (항생제가 없어도 버틸 길) */
+  restInfectionCure: 0.3,
   /** 멘탈 */
   lonelyMental: -4,
   groupMental: -1,
@@ -323,10 +327,10 @@ export const WEATHER_INFO: Record<Weather, { name: string; emoji: string }> = {
 };
 
 export const STATUS_INFO: Record<StatusId, { name: string; emoji: string; desc: string }> = {
-  injury: { name: '부상', emoji: '🩹', desc: '매일 체력 -3, 몸 쓰는 판정 -10%. 이틀 방치하면 감염 위험' },
+  injury: { name: '부상', emoji: '🩹', desc: '매일 체력 -3, 몸 쓰는 판정 -10%. 이틀 방치하면 감염 위험. 캠프에서 씻고 동여매면 덧나지 않는다' },
   heatstroke: { name: '일사병', emoji: '🥵', desc: '그날은 힘든 일을 못 하고, 다음 날 낮 12시 반까지 누워 있어야 한다' },
   poisoning: { name: '식중독', emoji: '🤢', desc: '이틀간 체력 감소, 아침마다 두 시간 늦게 일어난다' },
-  infection: { name: '감염', emoji: '🦠', desc: '매일 체력 -8. 항생제로 치료' },
+  infection: { name: '감염', emoji: '🦠', desc: '매일 체력 -8. 항생제로 치료하거나, 캠프에서 푹 쉬면 가라앉기도 한다' },
   depression: { name: '우울', emoji: '🌧️', desc: '매일 멘탈 -4. 멘탈이 50을 넘으면 회복' },
 };
 

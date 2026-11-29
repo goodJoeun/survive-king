@@ -33,7 +33,7 @@ mats:
   - id: herb
     name: 약초
     emoji: "☘️"
-    desc: 정글 그늘에서 자라는 쓴 잎
+    desc: 야자숲과 정글 그늘에서 자라는 쓴 잎
 
 recipes:
   - id: rope
