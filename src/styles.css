@@ -3387,3 +3387,14 @@ input { caret-color: var(--teal2); }
 .alloc-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .alloc-name > span { min-width: 0; overflow-wrap: anywhere; }
 .mate-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* 텃밭 수확까지 남은 날 */
+.garden-count {
+  margin-left: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.garden-count.ripe {
+  color: var(--good);
+  font-weight: 700;
+}

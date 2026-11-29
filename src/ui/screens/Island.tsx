@@ -116,6 +116,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
               {run.facilities.map((f) => (
                 <span key={f} className="chip" title={content.facilityMap[f].desc}>
                   <ItemIcon id={FACILITY_ART[f]} size={16} /> {content.facilityMap[f].name}
+                  {f === 'garden' && run.gardenDay !== undefined && <GardenCountdown run={run} />}
                 </span>
               ))}
               {run.rules.map((r) => (
@@ -178,6 +179,13 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
       )}
     </div>
   );
+}
+
+/** 텃밭 칩 옆: 첫 수확까지 남은 날 (수확은 심은 날부터 gardenDays 째 밤에 시작) */
+function GardenCountdown({ run }: { run: RunState }) {
+  const left = run.gardenDay! + BALANCE.gardenDays - run.day;
+  const text = left > 0 ? `수확까지 ${left}일` : left === 0 ? '오늘 밤 첫 수확' : '매일 밤 수확 중';
+  return <span className={`garden-count ${left <= 0 ? 'ripe' : ''}`}>· {text}</span>;
 }
 
 function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange: (r: RunState) => void }) {

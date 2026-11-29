@@ -763,6 +763,7 @@ export function listActions(s: RunState): ActionGroup[] {
         }
       }
       if (!o.disabled && f.id === 'campfire' && !hasFireSource(s)) o.desc += ' · 불씨 없음: 나무를 비벼야 한다 (낮은 확률)';
+      if (!o.disabled && f.id === 'garden') o.desc += ' · 완성하면 가방의 씨앗을 심는다';
       if (f.path && s.path === 'none' && !o.disabled) {
         o.confirm =
           f.path === 'escape'
@@ -1236,6 +1237,9 @@ function doBuild(ctx: Ctx, id: FacilityId, report: ActionReport): void {
       s.gardenDay = s.day;
       s.items = s.items.filter((it) => it.id !== 'seeds');
       markFound(ctx, 'seeds');
+      ctx.notes.push(
+        `🌱 챙겨 온 씨앗을 텃밭에 전부 심었다 (가방에서 빠짐). ${BALANCE.gardenDays}일 뒤, ${s.day + BALANCE.gardenDays}일째 밤부터 매일 수확할 수 있다.`,
+      );
     }
     if (id === 'well') markFound(ctx, 'shovel');
     if (f.path) s.path = f.path;
