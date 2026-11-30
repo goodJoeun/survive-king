@@ -38,8 +38,20 @@ describe('리더십', () => {
     s.phase = 'allocate';
     const fair = applyAllocation(s, defaultAllocation(s));
     expect(leadershipOf(fair)).toBeGreaterThan(leadershipOf(s));
-    const selfish = applyAllocation(s, { food: { p: true }, water: { p: true } });
+    const selfish = applyAllocation(s, { food: { p: 1 }, water: { p: 1 } });
     expect(leadershipOf(selfish)).toBeLessThan(leadershipOf(s));
+  });
+
+  it('식량이 넉넉할 때 기본 배분대로 나누면 불공평하다는 말을 듣지 않는다', () => {
+    for (let hunger = 30; hunger < 100; hunger += 3) {
+      const s = camp(three({ hunger }));
+      s.phase = 'allocate';
+      s.res.food = 20;
+      player(s).hunger = 40;
+      const after = applyAllocation(s, defaultAllocation(s));
+      expect(after.flags.unfair, `배부름 ${hunger}`).toBeUndefined();
+      expect(leadershipOf(after)).toBeGreaterThanOrEqual(leadershipOf(s));
+    }
   });
 
   it('높을수록 더디게 오르고, 잃을 때는 그대로 잃는다', () => {
@@ -245,9 +257,13 @@ describe('해적의 끄나풀', () => {
     s.current = { id: 'S5', actorId: 'c1' };
     expect(eventView(s)!.choices.some((c) => c.label.includes('모두를 깨워'))).toBe(true);
     s.current = { id: 'S7', actorId: 'c1' };
-    const has = () => eventView(s)!.choices.some((c) => c.label.includes('추방을 표결'));
+    const choice = () => eventView(s)!.choices.find((c) => c.label.includes('추방을 표결'));
+    const has = () => !!choice() && !choice()!.locked;
     s.leadership = 24;
     expect(has()).toBe(false);
+    // 왜 못 고르는지 보이고, 억지로 고를 수도 없다
+    expect(choice()!.locked).toContain('리더십 25');
+    expect(chooseOption(s, choice()!.index)).toBe(s);
     s.leadership = 25;
     expect(has()).toBe(true);
     s.leader = 'c2';

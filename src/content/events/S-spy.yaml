@@ -65,7 +65,7 @@
     - label: 모두를 모아 추궁한다
       check: { base: 40, kind: social }
       ok:
-        text: 다들 어리둥절했다. 한 사람만 어리둥절한 척했다. {actor}였다.
+        text: 다들 어리둥절했다. 한 사람만 어리둥절한 척했다. 바로 {actor}.
         fx: [{ suspect: actor }, { trust: -2 }]
       fail:
         text: 서로를 노려보다 해가 떴다. 범인은 속으로 웃었을 것이다.
@@ -87,7 +87,7 @@
   choices:
     - label: 제자리에 두고 지켜본다
       out:
-        text: 금화를 도로 접어 넣었다. 저녁에 {actor}가 담요를 펴다 멈칫했다. 나는 파도를 보는 척했다.
+        text: 금화를 도로 접어 넣었다. 저녁에 {actor}이(가) 담요를 펴다 멈칫했다. 나는 파도를 보는 척했다.
         fx: [{ suspect: actor }]
     - label: 둘이 있을 때 조용히 묻는다
       check: { base: 45, kind: social, mods: [{ actorTrustMin: 55, add: 15 }] }
@@ -107,7 +107,7 @@
   cat: S
   scene: camp
   title: 엇갈리는 이야기
-  text: 누군가 내 소매를 잡아끌었다. "어젯밤 {actor}가 바다 쪽에 서 있는 걸 봤어요. 손에 뭘 들고요." 말하는 사람의 눈도 조금 떨린다.
+  text: 누군가 내 소매를 잡아끌었다. "어젯밤 {actor}이(가) 바다 쪽에 서 있는 걸 봤어요. 손에 뭘 들고요." 말하는 사람의 눈도 조금 떨린다.
   tone: neutral
   when: { people: 3, dayMin: 6, any: [{ spy: hidden }, { chance: 0.3 }] }
   weight: 3
@@ -119,7 +119,7 @@
         text: 하루 종일 그림자처럼 따라붙었다. 해 질 녘이 되자 알 만한 것을 알게 됐다.
         fx: [{ suspect: actor, by: 2 }]
       fail:
-        text: '{actor}가 돌아보며 물었다. "저 따라오세요?" 조개를 줍는 중이라고 했다. 조개는 없었다.'
+        text: '{actor}이(가) 돌아보며 물었다. "저 따라오세요?" 조개를 줍는 중이라고 했다. 조개는 없었다.'
         fx: [{ actorTrust: -10 }]
     - label: 그 말을 믿는다
       out:
@@ -136,7 +136,7 @@
   prop: lantern
   scene: beach
   title: 끄나풀의 정체
-  text: 이제 안다. {actor}는 밤마다 등불로 바다에 신호를 보내고 있었다. 해적의 끄나풀이다. 웃던 얼굴, 나눠 먹던 물, 전부 저 등불 하나로 다시 읽힌다.
+  text: 이제 안다. {actor}은(는) 밤마다 등불로 바다에 신호를 보내고 있었다. 해적의 끄나풀이다. 웃던 얼굴, 나눠 먹던 물, 전부 저 등불 하나로 다시 읽힌다.
   tone: bad
   trigger: true
   actor: spy
@@ -148,15 +148,15 @@
         fx: [{ spy: exposed }, { chain: S7, delay: 0 }]
     - label: 못 본 척하고 때를 기다린다
       out:
-        text: 뒷걸음으로 돌아와 누웠다. {actor}가 옆에 와서 누웠다. 둘 다 자는 척을 했다.
+        text: 뒷걸음으로 돌아와 누웠다. {actor}이(가) 옆에 와서 누웠다. 둘 다 자는 척을 했다.
         fx: [{ spy: known }, { arc: raid, days: 5 }, { chain: S6, delay: 1 }]
     - label: 단둘이 담판을 짓는다
       check: { base: 34, kind: social, mods: [{ actorTrustMin: 50, add: 12 }, { actorTrustMin: 70, add: 18 }] }
       ok:
-        text: '"가족이 저쪽에 잡혀 있어요." 등불을 사이에 두고 오래 이야기했다. 새벽에 {actor}가 등불을 나에게 건넸다.'
+        text: '"가족이 저쪽에 잡혀 있어요." 등불을 사이에 두고 오래 이야기했다. 새벽에 {actor}이(가) 등불을 나에게 건넸다.'
         fx: [{ spy: turned }, { leadership: 6 }, { chain: S11, delay: 1 }, { moment: 해적의 끄나풀을 우리 편으로 돌려세웠다 }]
       fail:
-        text: '{actor}가 웃었다. "그럼 더 있을 이유가 없네요." 등불이 꺼졌고, 발소리가 멀어졌다.'
+        text: '{actor}이(가) 웃었다. "그럼 더 있을 이유가 없네요." 등불이 꺼졌고, 발소리가 멀어졌다.'
         fx: [{ spy: flee, days: 2 }]
     - label: 그 밤으로 몰래 떠날 채비를 한다
       out:
@@ -172,14 +172,14 @@
         fx: [{ spy: flee, days: 3 }, { hp: -8 }]
     - label: 나도 끼워 달라고 한다
       out:
-        text: '{actor}가 한참 나를 보다 어깨를 두드렸다. "그럴 줄 알았어요. 내일 배가 와요."'
+        text: '{actor}이(가) 한참 나를 보다 어깨를 두드렸다. "그럴 줄 알았어요. 내일 배가 와요."'
         fx: [{ spy: known }, { mental: -6 }, { chain: P3, delay: 1 }]
 
 - id: S6
   cat: S
   scene: camp
   title: 아는 사람과 모르는 사람
-  text: '{actor}는 내가 아는 줄 모른다. 오늘도 물을 떠다 주며 웃는다. 이 하루를 어떻게 쓸까.'
+  text: '{actor}은(는) 내가 아는 줄 모른다. 오늘도 물을 떠다 주며 웃는다. 이 하루를 어떻게 쓸까.'
   tone: neutral
   trigger: true
   actor: spy
@@ -187,10 +187,10 @@
     - label: 가짜 소식을 흘린다
       check: { base: 52, kind: social, mods: [{ has: sea_map, add: 10 }] }
       ok:
-        text: '"우리 사흘 뒤에 섬 반대편으로 옮겨." {actor}가 고개를 끄덕였다. 그날 밤 불빛은 엉뚱한 해변을 불렀다.'
+        text: '"우리 사흘 뒤에 섬 반대편으로 옮겨." {actor}이(가) 고개를 끄덕였다. 그날 밤 불빛은 엉뚱한 해변을 불렀다.'
         fx: [{ flag: ambush }, { arcDelay: raid, by: 1 }, { mental: 5 }]
       fail:
-        text: 말이 매끄럽지 못했다. {actor}는 저녁을 먹지 않고 사라졌다.
+        text: 말이 매끄럽지 못했다. {actor}은(는) 저녁을 먹지 않고 사라졌다.
         fx: [{ spy: flee, days: 2 }]
     - label: 한 사람씩 내 편으로 만든다
       need: { people: 3 }
@@ -210,7 +210,7 @@
   cat: S
   scene: camp
   title: 끄나풀의 재판
-  text: 모닥불을 가운데 두고 {actor}가 섰다. 꺼진 등불, 풀린 매듭, 해골 금화. 이제 전부 설명된다. 모두가 나를 본다.
+  text: 모닥불을 가운데 두고 {actor}이(가) 섰다. 꺼진 등불, 풀린 매듭, 해골 금화. 이제 전부 설명된다. 모두가 나를 본다.
   tone: neutral
   trigger: true
   actor: spy
@@ -220,10 +220,10 @@
       need: { people: 3, leader: me, leadershipMin: 25 }
       check: { base: 50, kind: vote, mods: [{ rule: exile, add: 12 }, { flagMin: { raidDay: 1 }, add: 8 }] }
       ok:
-        text: 손이 하나씩 올라갔다. {actor}는 마지막까지 웃으려고 했다. 정글 쪽으로 걸어가는 등이 어둠에 녹았다.
+        text: 손이 하나씩 올라갔다. {actor}은(는) 마지막까지 웃으려고 했다. 정글 쪽으로 걸어가는 등이 어둠에 녹았다.
         fx: [{ expel: actor }, { moment: 해적의 끄나풀을 무리에서 추방했다 }]
       fail:
-        text: 손이 모자랐다. "증거가 등불 하나잖아요." 누군가 그렇게 말했다. 그날 밤 {actor}는 스스로 사라졌다. 우리 식량과 함께.
+        text: 손이 모자랐다. "증거가 등불 하나잖아요." 누군가 그렇게 말했다. 그날 밤 {actor}은(는) 스스로 사라졌다. 우리 식량과 함께.
         fx: [{ leadership: -8 }, { spy: flee, days: 3 }]
     - label: 묶어 두고 인질로 삼는다
       need: { any: [{ has: rope }, { people: 3 }] }
@@ -238,10 +238,10 @@
       need: { leadershipMin: 45 }
       check: { base: 46, kind: social, mods: [{ actorTrustMin: 50, add: 15 }, { trustMin: 60, add: 10 }] }
       ok:
-        text: '"여기서는 배신해도 밥은 같이 먹습니다." 내 말에 {actor}가 무너졌다. 저쪽의 신호를 전부 털어놓았다.'
+        text: '"여기서는 배신해도 밥은 같이 먹습니다." 내 말에 {actor}이(가) 무너졌다. 저쪽의 신호를 전부 털어놓았다.'
         fx: [{ spy: turned }, { leadership: 8 }, { trust: 5 }, { chain: S11, delay: 1 }, { moment: 해적의 끄나풀을 용서하고 품었다 }]
       fail:
-        text: '{actor}가 고개를 숙였다. 우는 줄 알았다. 웃고 있었다. 그날 밤 사라졌다.'
+        text: '{actor}이(가) 고개를 숙였다. 우는 줄 알았다. 웃고 있었다. 그날 밤 사라졌다.'
         fx: [{ leadership: -5 }, { spy: flee, days: 2 }]
     - label: 아침까지 떠나라고 한다
       out:
@@ -375,7 +375,7 @@
   prop: lantern
   scene: beach
   title: 이중첩자의 제안
-  text: '{actor}가 등불을 들고 왔다. "저쪽은 아직 저를 믿어요. 이 불빛으로 무슨 말이든 할 수 있어요. 뭐라고 할까요?"'
+  text: '{actor}이(가) 등불을 들고 왔다. "저쪽은 아직 저를 믿어요. 이 불빛으로 무슨 말이든 할 수 있어요. 뭐라고 할까요?"'
   tone: good
   trigger: true
   actor: spy
@@ -398,11 +398,11 @@
         text: 사흘 밤 바다에 대고 SOS를 보냈다. 나흘째, 해적의 신호가 아닌 불빛이 대답했다.
         fx: [{ flag: shipSafe }, { arc: ship, days: 4 }, { mental: 10 }]
       fail:
-        text: 대답한 것은 해적이었다. "거기서 뭐 하나." {actor}가 급히 둘러댔지만 저쪽은 확인하러 온다.
+        text: 대답한 것은 해적이었다. "거기서 뭐 하나." {actor}이(가) 급히 둘러댔지만 저쪽은 확인하러 온다.
         fx: [{ arc: raid, days: 3 }]
     - label: 다 끝났다고 전해 달라고 한다
       out:
-        text: '''섬에 아무것도 없음. 철수 바람.'' 불빛이 세 번 깜빡이고 꺼졌다. {actor}가 등불을 모래에 묻었다.'
+        text: '''섬에 아무것도 없음. 철수 바람.'' 불빛이 세 번 깜빡이고 꺼졌다. {actor}이(가) 등불을 모래에 묻었다.'
         fx: [{ endArc: raid }, { trust: 5 }, { actorTrust: 10 }, { mental: 6 }]
 
 - id: S12
@@ -639,7 +639,7 @@
   cat: S
   scene: camp
   title: 도전자
-  text: '{actor}가 모두가 있는 자리에서 말했다. "솔직히, 왜 저 사람이 정하는지 모르겠어요." 아무도 대신 대답해 주지 않는다.'
+  text: '{actor}이(가) 모두가 있는 자리에서 말했다. "솔직히, 왜 저 사람이 정하는지 모르겠어요." 아무도 대신 대답해 주지 않는다.'
   tone: bad
   when: { people: 3, dayMin: 8, leader: me, leadershipMax: 42 }
   repeat: 9
@@ -648,7 +648,7 @@
     - label: 투표로 다시 정하자고 한다
       check: { base: 46, kind: vote }
       ok:
-        text: 손을 셌다. 한 표 차이. 이긴 쪽인데도 손바닥에 땀이 났다. {actor}가 고개를 끄덕였다.
+        text: 손을 셌다. 한 표 차이. 이긴 쪽인데도 손바닥에 땀이 났다. {actor}이(가) 고개를 끄덕였다.
         fx: [{ leadership: 12 }, { actorTrust: 6 }]
       fail:
         text: 손을 셌다. 다시 셌다. 다시 세도 같았다.
@@ -670,14 +670,14 @@
   cat: S
   scene: camp
   title: 등을 보는 사람들
-  text: 해 질 녘, {actor}가 옆에 와서 앉았다. "있잖아요. 무서울 때 다들 어디 보는지 아세요? 그쪽 등이요."
+  text: 해 질 녘, {actor}이(가) 옆에 와서 앉았다. "있잖아요. 무서울 때 다들 어디 보는지 아세요? 그쪽 등이요."
   tone: good
   when: { people: 2, leadershipMin: 55, trustMin: 50 }
   actor: innocent
   choices:
     - label: 나도 무섭다고 말한다
       out:
-        text: '"알아요." {actor}가 웃었다. "그래도 앞에 서 있잖아요." 파도가 두 번 오갈 동안 아무 말도 하지 않았다.'
+        text: '"알아요." {actor}이(가) 웃었다. "그래도 앞에 서 있잖아요." 파도가 두 번 오갈 동안 아무 말도 하지 않았다.'
         fx: [{ mental: 14 }, { actorTrust: 12 }, { leadership: 3 }]
     - label: 무거우면 나눠 들자고 한다
       out:

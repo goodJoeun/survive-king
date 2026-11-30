@@ -157,6 +157,104 @@ describe('배', () => {
   });
 });
 
+describe('수색 단서와 국면', () => {
+  const answer = (patch: (s: RunState) => void, label: string) => {
+    for (let i = 0; i < 60; i++) {
+      const s = run(`LEAD${i}`, 13);
+      s.phase = 'evening';
+      s.current = { id: 'D2' };
+      patch(s);
+      const c = eventView(s)!.choices.find((x) => x.label.includes(label));
+      if (!c) return null;
+      const after = chooseOption(s, c.index);
+      const r = after.current!.resolved!.check?.result;
+      if (!r || r === 'ok' || r === 'crit') return after;
+    }
+    throw new Error('성공한 판이 없다');
+  };
+
+  it('단서가 모자라면 국면 대신 단서가 쌓이고, 기다리자는 선택지는 나오지 않는다', () => {
+    const s = answer(() => {}, '달려나간다')!;
+    expect(s.arcs?.ship).toBeUndefined();
+    expect(s.flags.rescueLead).toBe(1);
+    expect(answer(() => {}, '두 팔을 흔들어')).toBeNull();
+  });
+
+  it('단서 2개, 신호탑, 21일째 중 하나면 배를 기다리는 국면이 열린다', () => {
+    for (const patch of [(s: RunState) => void (s.flags.rescueLead = 2), (s: RunState) => void s.facilities.push('signal_tower'), (s: RunState) => void (s.day = 21)]) {
+      const s = answer(patch, '두 팔을 흔들어')!;
+      expect(arcLeft(s, 'ship')).toBe(3);
+      expect(answer(patch, '달려나간다')).toBeNull();
+    }
+  });
+
+  it('비행기도 같다: 단서가 모이면 헬기 국면, 아니면 단서', () => {
+    const ok = content.eventMap['D4'].choices[0].ok!;
+    const s = run('D4', 13);
+    expect(evalCond(makeCtx(s), ok.cases![0].when)).toBe(false);
+    applyEffects(makeCtx(s), ok.cases![1].fx);
+    expect(s.flags.rescueLead).toBe(1);
+    s.flags.rescueLead = 2;
+    expect(evalCond(makeCtx(s), ok.cases![0].when)).toBe(true);
+    applyEffects(makeCtx(s), ok.cases![0].fx);
+    expect(s.arcs?.heli).toBeDefined();
+  });
+});
+
+describe('난이도와 절정', () => {
+  it('막바지 절정 사건은 난이도에 따라 더 아프지만, 한 번의 실패로 멀쩡한 몸이 쓰러지지는 않는다', () => {
+    const worst: Record<string, number> = {};
+    for (const difficulty of ['easy', 'normal', 'hard'] as const) {
+      worst[difficulty] = 0;
+      for (const id of ['T4', 'T5']) {
+        for (let i = 0; i < 40; i++) {
+          const s = run(`HARM${i}`, 40);
+          s.difficulty = difficulty;
+          s.phase = 'evening';
+          s.flags.stormAt = 1;
+          s.facilities = ['shelter'];
+          player(s).health = 100;
+          startArc(s, 'storm', 0);
+          s.current = { id };
+          const open = eventView(s)!.choices.filter((c) => !c.disabled);
+          const after = chooseOption(s, open[i % open.length].index);
+          if (after.current!.resolved!.check?.result !== 'fail') continue;
+          worst[difficulty] = Math.max(worst[difficulty], 100 - player(after).health);
+        }
+      }
+    }
+    expect(worst.easy).toBeGreaterThan(10);
+    expect(worst.normal).toBeGreaterThan(worst.easy);
+    expect(worst.hard).toBeGreaterThan(worst.normal);
+    expect(worst.hard).toBeLessThan(75);
+  });
+
+  it('바다에서도 어려울수록 빨리 마른다', () => {
+    const dry = (difficulty: RunState['difficulty']) => {
+      let s = run('SEADRY');
+      s.difficulty = difficulty;
+      s.voyage = { boat: 'raft', hull: 70, dist: 10, leg: 1, chased: false, startDay: 12 };
+      s.phase = 'voyage';
+      player(s).thirst = 80;
+      s.current = { id: 'V4', resolved: { choiceIndex: 0, text: '', deltas: {} } };
+      s = continueEvent(s);
+      return player(s).thirst;
+    };
+    expect(dry('hard')).toBeLessThan(dry('easy'));
+  });
+
+  it('해 두지 않은 준비는 잠긴 선택지로 보인다', () => {
+    const s = run();
+    startArc(s, 'heli', 3);
+    s.phase = 'morning';
+    s.current = { id: 'R3' };
+    const mirror = () => eventView(s)!.choices.find((c) => c.label.includes('맞춰 둔 빛'));
+    expect(mirror()!.locked).toContain('빛 신호 연습');
+    s.arcs!.heli!.done = ['mirror'];
+    expect(mirror()!.locked).toBeUndefined();
+  });
+});
+
 describe('항해', () => {
   function withRaft(seed = 'SAIL'): RunState {
     const s = atActions(run(seed), 'beach');
@@ -317,7 +415,7 @@ describe('고비', () => {
     expect(s.pendingEnding).toBeUndefined();
     expect(s.flags.brink).toBe(1);
     s = endActions(s);
-    expect(s.current?.id).toBe('X10');
+    expect(s.current?.id).toBe('R9');
     applyEffects(makeCtx(s), [{ revive: 22 }]);
     expect(player(s).health).toBe(22);
     expect(s.flags.brink).toBeUndefined();
@@ -334,7 +432,7 @@ describe('고비', () => {
     s.phase = 'evening';
     s.current = { id: 'H8', resolved: { choiceIndex: 0, text: '', deltas: {} } };
     s = continueEvent(s);
-    expect(s.current?.id).toBe('X10');
+    expect(s.current?.id).toBe('R9');
     const wood = s.res.wood;
     s = chooseOption(s, eventView(s)!.choices[0].index);
     s = continueEvent(s);

@@ -55,7 +55,7 @@
   cat: R
   scene: camp
   title: 떠나고 싶지 않은 사람
-  text: '{actor}가 모닥불을 뒤적이며 말했다. "저는… 안 갈까 봐요. 돌아가도 기다리는 사람이 없거든요."'
+  text: '{actor}이(가) 모닥불을 뒤적이며 말했다. "저는… 안 갈까 봐요. 돌아가도 기다리는 사람이 없거든요."'
   tone: neutral
   when: { people: 2, any: [{ arcLeft: { heli: 2 } }, { arcLeft: { ship: 2 } }] }
   weight: 6
@@ -64,18 +64,18 @@
     - label: 같이 가자고 설득한다
       check: { base: 45, kind: social, mods: [{ actorTrustMin: 60, add: 20 }] }
       ok:
-        text: '"우리가 기다릴게요." 그 말에 {actor}가 한참 불만 보다가 고개를 끄덕였다.'
+        text: '"우리가 기다릴게요." 그 말에 {actor}이(가) 한참 불만 보다가 고개를 끄덕였다.'
         fx: [{ actorTrust: 20 }, { leadership: 4 }, { mental: 5 }]
       fail:
-        text: '{actor}는 웃으며 고개를 저었다. "여기서는 제가 쓸모가 있잖아요." 더 할 말이 없었다.'
+        text: '{actor}은(는) 웃으며 고개를 저었다. "여기서는 제가 쓸모가 있잖아요." 더 할 말이 없었다.'
         fx: [{ flag: someoneStays }, { mental: -3 }]
     - label: 그 마음을 존중한다
       out:
-        text: 묻지 않고 장작을 하나 더 넣었다. {actor}가 작게 고맙다고 했다.
+        text: 묻지 않고 장작을 하나 더 넣었다. {actor}이(가) 작게 고맙다고 했다.
         fx: [{ flag: someoneStays }, { actorTrust: 10 }]
     - label: 나도 사실 그렇다고 털어놓는다
       out:
-        text: 둘이서 한참을 파도만 봤다. 돌아갈 곳이 있다는 건, 돌아가 봐야 아는 일이라고 {actor}가 말했다.
+        text: 둘이서 한참을 파도만 봤다. 돌아갈 곳이 있다는 건, 돌아가 봐야 아는 일이라고 {actor}이(가) 말했다.
         fx: [{ mental: 8 }, { actorTrust: 12 }]
 
 - id: R4
@@ -596,7 +596,7 @@
         fx: [{ endArc: storm }, { ending: still_here }]
 
 # ── 고비: 처음 쓰러진 순간은 끝이 아니다 ──
-- id: X10
+- id: R9
   cat: R
   title: 고비
   text: 눈앞이 하얗다. 소리가 멀어진다. 몸이 모래에 닿는 감촉만 또렷하다. 여기서 눈을 감으면, 아마 다시 뜨지 못한다.

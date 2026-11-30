@@ -34,7 +34,7 @@ describe('거점을 빼앗김', () => {
 
   it('쫓겨난 뒤 다시 일어서기 전에 쓰러지면 거점을 빼앗김, 버텨 내면 평범한 죽음', () => {
     const s = run();
-    s.flags.lastStand = 1; // 고비(X10)는 이미 한 번 넘겼다
+    s.flags.lastStand = 1; // 고비(R9)는 이미 한 번 넘겼다
     applyEffects(makeCtx(s), [{ exile: 'pirates' }]);
     player(s).health = 0;
     player(s).hunger = 0;

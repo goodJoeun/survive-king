@@ -110,7 +110,7 @@
 - id: I7
   cat: I
   title: 핸드백 감정
-  text: '{actor}가 핸드백을 보고 눈을 반짝인다. "그거 진품이에요? 물이랑 식량이랑 바꿀래요?"'
+  text: '{actor}이(가) 핸드백을 보고 눈을 반짝인다. "그거 진품이에요? 물이랑 식량이랑 바꿀래요?"'
   tone: neutral
   when: { has: handbag, people: 2 }
   actor: any
@@ -118,10 +118,10 @@
     - label: 판다
       check: { base: 50, kind: luck }
       ok:
-        text: 진품이었다! {actor}는 비상식량을 몽땅 털어 줬다.
+        text: 진품이었다! {actor}은(는) 비상식량을 몽땅 털어 줬다.
         fx: [{ lose: handbag }, { res: { food: 6, water: 4 } }, { found: handbag }, { moment: 핸드백이 진품이었다 }]
       fail:
-        text: 로고 철자가 틀려 있었다. {actor}가 실망한 얼굴로 핸드백을 돌려줬다.
+        text: 로고 철자가 틀려 있었다. {actor}이(가) 실망한 얼굴로 핸드백을 돌려줬다.
         fx: [{ lose: handbag }, { trust: -8 }, { found: handbag }]
     - label: 가죽으로 물주머니를 만든다
       need: { has: knife }
@@ -140,7 +140,7 @@
   when: { has: charm, dayMin: 6, chance: 0.3 }
   fx: [{ lose: charm }]
   choices:
-    - label: 찾으러 간다 (내일 행동 1회)
+    - label: 찾으러 간다 (내일 아침 세 시간)
       out:
         pick:
           - w: 1

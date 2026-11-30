@@ -37,7 +37,7 @@ export const ITEM_USE_AT: Record<string, [PlaceId[], string]> = {
   flashlight: [['cave', 'beach', 'peak', 'wreck'], '동굴 안쪽을 비추고, 탁 트인 곳에선 모스 부호를 보낸다'],
   lighter: [['cave', 'camp'], '동굴 속 불빛, 모닥불 불씨'],
   matches: [['cave', 'camp'], '동굴 속 불빛, 모닥불 불씨'],
-  knife: [['palm'], '코코넛을 쉽게 딴다 (식량·물 +1)'],
+  knife: [['palm'], '코코넛을 갈라 즙까지 챙긴다 (물 +1)'],
   axe: [['jungle', 'camp'], '나무 베기가 훨씬 빠르고, 큰 시설 짓기에 일손을 보탠다'],
   fishing_rod: [['beach'], '해변에서 낚시'],
   shovel: [['beach'], '모래를 파서 묻힌 것을 찾는다'],
@@ -48,7 +48,7 @@ export const ITEM_USE_AT: Record<string, [PlaceId[], string]> = {
   radio: [['camp', 'peak'], '무전 시도 (산 정상에서 잘 잡힌다)'],
   smartphone: [['peak'], '섬에서 가장 높은 곳이라면 신호가 뜰지도'],
   encyclopedia: [['jungle'], '먹을 수 있는 열매를 구별한다'],
-  rope: [['peak'], '산 정상 길 내기가 쉬워진다'],
+  rope: [['palm', 'peak'], '야자나무를 안전하게 타고, 산 정상 길 내기가 쉬워진다'],
 };
 
 /** 행동 화면에 보여 주는 한 줄 묘사 */

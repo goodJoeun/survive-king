@@ -6,6 +6,7 @@ import type { Difficulty } from '../content/types';
 import SoundButton from '../ui/components/SoundButton';
 import { play, setTheme } from '../core/sfx';
 import { fixJosa } from '../survival/journal';
+import { BOARD_BONUS_STEP, boardingBonus } from '../survival/state';
 import { type MenuKey, type PrepUi, createPrepGame } from './PrepScene';
 import { BAG_SIZE, type Dir, PREP_SECONDS, PrepSim, type PrepResult } from './prepSim';
 import { CONTAINERS, DECK_NAMES } from './shipGen';
@@ -38,6 +39,13 @@ interface Menu {
   onCancel?: () => void;
   /** 결과 화면처럼 메뉴 상자를 따로 그리는 경우 */
   hideBox?: boolean;
+  /** 화면 탭·좌우 이동으로 닫히지 않는 메뉴 (일시정지·결과) */
+  modal?: boolean;
+}
+
+function bonusText(b: { water: number; food: number }): string {
+  if (b.water + b.food === 0) return '없음';
+  return [b.water ? `💧물 ${b.water}` : '', b.food ? `🍖식량 ${b.food}` : ''].filter(Boolean).join(' ');
 }
 
 function itemDesc(id: string, known: boolean): string {
@@ -48,13 +56,13 @@ function itemDesc(id: string, known: boolean): string {
   return s;
 }
 
-/** 한 글자씩 찍히는 글 */
-function useTypewriter(text: string, cps = 60): string {
+/** 한 글자씩 찍히는 글. instant면 바로 전부 보인다 (시간이 흐르는 중에 읽기 속도가 손해가 되지 않게) */
+function useTypewriter(text: string, cps = 60, instant = false): string {
   const [st, setSt] = useState({ text, n: 0 });
   // 글이 바뀌면 렌더 중에 바로 처음부터 (이전 글 길이만큼 새 글이 번쩍이지 않게)
-  if (st.text !== text) setSt({ text, n: 0 });
+  if (!instant && st.text !== text) setSt({ text, n: 0 });
   useEffect(() => {
-    if (!text) return;
+    if (!text || instant) return;
     let n = 0;
     const id = window.setInterval(() => {
       n += 1;
@@ -62,7 +70,8 @@ function useTypewriter(text: string, cps = 60): string {
       if (n >= text.length) window.clearInterval(id);
     }, 1000 / cps);
     return () => window.clearInterval(id);
-  }, [text, cps]);
+  }, [text, cps, instant]);
+  if (instant) return text;
   return st.text === text ? text.slice(0, st.n) : '';
 }
 
@@ -70,16 +79,18 @@ interface Dialog {
   /** 대화창 정체성. 이것이 바뀔 때만 새 대화창으로 다시 그린다 */
   id: string;
   title?: string;
-  /** 한 글자씩 찍히는 본문. 자주 바뀌는 숫자는 넣지 말 것 */
+  /** 본문. 자주 바뀌는 숫자는 넣지 말 것 */
   text: string;
   /** 타자기 효과 없이 바로 보이는 줄 (남은 시간처럼 계속 바뀌는 값) */
   live?: string;
   progress?: number;
   more?: boolean;
+  /** 타자기 효과 없이 바로 표시 (메뉴처럼 시간이 흐르는 동안 읽어야 하는 글) */
+  instant?: boolean;
 }
 
-function DialogBox({ title, text, live, progress, more }: Omit<Dialog, 'id'>) {
-  const shown = useTypewriter(text);
+function DialogBox({ title, text, live, progress, more, instant }: Omit<Dialog, 'id'>) {
+  const shown = useTypewriter(text, 60, instant);
   const done = shown.length >= text.length;
   return (
     <div className="px-dialog" aria-live="polite">
@@ -138,12 +149,14 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
 
   // ── 지금 열려 있는 메뉴 ──
   let menu: Menu | null = null;
+  const bonus = sim.boardingBonus();
   if (sim.result) {
     menu = {
       id: 'result',
       title: '',
       prompt: '',
       hideBox: true,
+      modal: true,
       items: [{ key: 'go', label: '섬으로 →', onPick: () => onDone(sim.result!) }],
     };
   } else if (sim.paused) {
@@ -151,6 +164,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       id: 'pause',
       title: '일시정지',
       prompt: '잠깐 숨을 고른다. 배는 기다려 주지 않지만, 지금만은 멈춰 있다.',
+      modal: true,
       items: [
         { key: 'resume', label: '계속하기', onPick: () => sim.togglePause() },
         { key: 'quit', label: '타이틀로', danger: true, onPick: onQuit },
@@ -161,8 +175,8 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
     menu = {
       id: 'board',
       title: '🛟 구명보트',
-      prompt: '구명보트에 탈까?',
-      live: `남은 시간 ${timeLeft.toFixed(1)}초 · 가방 ${sim.bag.length}/${BAG_SIZE}칸`,
+      prompt: '구명보트에 탈까? 일찍 탈수록 비상 보관함을 더 챙긴다.',
+      live: `남은 ${timeLeft.toFixed(1)}초 · 가방 ${sim.bag.length}/${BAG_SIZE} · 지금 타면 비상 보관함 ${bonusText(bonus)}`,
       items: [
         { key: 'yes', label: '탄다!', onPick: () => sim.board() },
         { key: 'no', label: '더 챙긴다', onPick: () => sim.cancelBoard() },
@@ -239,6 +253,14 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const bottomRef = useRef<HTMLDivElement>(null);
   const uiRef = useRef<PrepUi>({
     menuOpen: () => !!menuRef.current,
+    dismissMenu: () => {
+      const m = menuRef.current;
+      if (!m) return true;
+      if (m.modal) return false;
+      m.onCancel?.();
+      sim.dismissMenus();
+      return true;
+    },
     bottomInset: () => (bottomRef.current ? bottomRef.current.offsetHeight + 16 : 0),
     menuKey: (k: MenuKey) => {
       const m = menuRef.current;
@@ -256,7 +278,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   });
 
   useEffect(() => {
-    sim.onEvent = (e) => play(e);
+    sim.onEvent = (e) => play(e === 'flood' ? 'warn' : e);
     let game: { destroy: (b: boolean) => void } | null = null;
     let alive = true;
     // 도트 글꼴이 준비된 뒤 캔버스 글자를 만든다
@@ -286,12 +308,13 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   let dialog: Dialog | null = null;
   if (menu && !menu.hideBox) {
     const hl = menu.items[cur]?.desc;
-    dialog = { id: `menu:${menu.id}`, title: menu.title, text: hl ?? menu.prompt, live: hl ? undefined : menu.live };
+    dialog = { id: `menu:${menu.id}`, title: menu.title, text: hl ?? menu.prompt, live: hl ? undefined : menu.live, instant: true };
   } else if (sim.phase === 'peek') {
+    const f0 = sim.floods[0];
     dialog = {
       id: 'peek',
       title: `선내 둘러보기 · ${Math.ceil(sim.peekLeft)}초`,
-      text: '방 위치와 물건을 기억해 두자. 시작하면 가 보지 않은 방은 어둡다. 서랍·침대 밑에는 숨은 물건이 있다.\n60초 안에 맨 위 갑판의 🛟구명보트에 타면 된다. 층 사이는 사다리로! Ⓐ 버튼을 누르면 바로 시작!',
+      text: `방 위치와 물건을 기억해 두자. 서랍·침대 밑에는 숨은 물건이 있다.\n배는 아래층부터 잠긴다 — ${f0 ? `${DECK_NAMES[f0.deck]}는 ${f0.full}초 뒤` : ''} 물에 잠겨 들어갈 수 없다.\n60초 안에 맨 위 갑판의 🛟구명보트로! 일찍 탈수록 비상 보관함(물·식량)을 더 챙긴다. Ⓐ 버튼을 누르면 바로 시작!`,
       more: true,
     };
   } else if (sim.searching) {
@@ -304,7 +327,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   } else if (sim.toast) {
     dialog = { id: 'toast', text: sim.toast.text };
   } else if (ctxAction.kind !== 'none') {
-    dialog = { id: 'ctx', text: `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : '  —  Ⓐ'}` };
+    dialog = { id: 'ctx', text: `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : '  —  Ⓐ'}`, instant: true };
   }
 
   const room = sim.currentRoom() ?? sim.lastRoom;
@@ -318,14 +341,20 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   };
   const pressDir = (d: Dir | null) => {
     if (menuRef.current) {
-      if (d === 'up' || d === 'down') uiRef.current.menuKey(d);
-      return;
+      if (d === 'up' || d === 'down') {
+        uiRef.current.menuKey(d);
+        return;
+      }
+      // 좌우는 메뉴를 닫고 바로 걷는다
+      if (!d || !uiRef.current.dismissMenu()) return;
     }
     sim.setDir(d);
   };
 
   const danger = timeLeft < 10 && sim.phase === 'run';
   const secs = sim.phase === 'peek' ? Math.ceil(sim.peekLeft) : timeLeft;
+  const flood = sim.nextFlood();
+  const myWater = sim.phase === 'run' ? sim.waterLevel(sim.deck) : 0;
 
   return (
     <div className={`prep-screen ${danger ? 'danger' : ''}`}>
@@ -346,6 +375,19 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
             <span className="announce-tag">선내 방송</span>
             <span className="announce-text">{sim.phase === 'peek' ? '“출항 전 안내 방송… 이었으면 좋았을 텐데.”' : sim.announce}</span>
           </div>
+          {sim.phase === 'run' && !sim.result && (
+            <div className="prep-status">
+              {flood && (
+                <span className={`chip chip-flood ${flood.rising ? 'rising' : ''}`}>
+                  <ItemIcon id="ui-tide" size={14} /> {flood.name} 잠기기까지 {Math.ceil(flood.secs)}초
+                </span>
+              )}
+              <span className="chip chip-bonus" title={`남은 ${BOARD_BONUS_STEP}초마다 비상 보관함 하나`}>
+                <ItemIcon id="ui-lifebuoy" size={14} /> 지금 타면{' '}
+                <PixelText text={bonus.water + bonus.food ? `💧${bonus.water}${bonus.food ? ` 🍖${bonus.food}` : ''}` : '없음'} />
+              </span>
+            </div>
+          )}
         </div>
         <div className="prep-top-btns">
           <SoundButton compact />
@@ -358,7 +400,12 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       <div className="prep-stage">
         <div className="prep-canvas" ref={host} />
         {!ready && <div className="prep-loading">배가 기울고 있다…</div>}
-        {room && sim.phase === 'run' && <div className="px-sign">{room.deck === 0 ? room.name : `${DECK_NAMES[room.deck]} · ${room.name}`}</div>}
+        {room && sim.phase === 'run' && (
+          <div className={`px-sign ${myWater > 0 ? 'wet' : ''}`}>
+            {room.deck === 0 ? room.name : `${DECK_NAMES[room.deck]} · ${room.name}`}
+            {myWater >= 1 ? ' · 🌊 잠겼다! 위로!' : myWater > 0 ? ' · 🌊 물이 차오른다' : ''}
+          </div>
+        )}
 
         <div className="px-bottom" ref={bottomRef}>
           {dialog && <DialogBox key={dialog.id} {...dialog} />}
@@ -372,9 +419,15 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
             <div className={`result-card ${sim.result.boarded ? 'ok' : 'bad'}`}>
               <div className="result-stamp">{sim.result.boarded ? '탈출 성공!' : '표류…'}</div>
               {sim.result.boarded ? (
-                <h3>
-                  <ItemIcon id="ui-lifebuoy" /> 구명보트 탑승! <small>남은 시간 {sim.result.timeLeft.toFixed(1)}초</small>
-                </h3>
+                <>
+                  <h3>
+                    <ItemIcon id="ui-lifebuoy" /> 구명보트 탑승! <small>남은 시간 {sim.result.timeLeft.toFixed(1)}초</small>
+                  </h3>
+                  <p className="small">
+                    비상 보관함: <b>{bonusText(boardingBonus(sim.result.timeLeft))}</b>
+                    {bonusText(boardingBonus(sim.result.timeLeft)) === '없음' && ' — 너무 늦게 탔다'}
+                  </p>
+                </>
               ) : (
                 <>
                   <h3><ItemIcon id="ui-tide" /> 구명보트를 놓쳤다…</h3>

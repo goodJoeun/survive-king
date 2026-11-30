@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PrepSim, PREP_SECONDS } from '../src/prep/prepSim';
+import { BASE_STEP, CLIMB_SLOW, FLOODS, PrepSim, PREP_SECONDS, deckOfY } from '../src/prep/prepSim';
 import { CONTAINERS, H, T, W, WALK_ROWS, findPath, generateShip, idx, ladderEnds } from '../src/prep/shipGen';
 import { content } from '../src/content';
+import { createRun } from '../src/survival/engine';
+import { boardingBonus } from '../src/survival/state';
 
 const DIFFS = ['easy', 'normal', 'hard'] as const;
 
@@ -93,16 +95,19 @@ describe('준비 단계: 배 생성 (옆에서 본 단면)', () => {
     }
   });
 
-  it('모든 방을 한 번씩 들르고 구명보트까지 가도 제한 시간 안에 들어온다', () => {
+  it('모든 방을 맨손으로 한 바퀴 돌면 60초를 거의 다 쓴다 (다 뒤질 수는 없다)', () => {
     let worst = 0;
+    let best = Infinity;
     for (let i = 0; i < 120; i++) {
       const sim = new PrepSim(`TOUR${i}`, DIFFS[i % 3]);
       const { flat, climb } = tourSteps(sim);
-      const secs = flat * 0.13 + climb * 0.13 * 1.4;
+      const secs = flat * BASE_STEP + climb * BASE_STEP * (1 + CLIMB_SLOW);
       worst = Math.max(worst, secs);
+      best = Math.min(best, secs);
     }
-    // 뒤질 시간이 남도록, 맨손으로 한 바퀴는 60초의 3/4 안쪽
-    expect(worst).toBeLessThan(PREP_SECONDS * 0.75);
+    // 걷기만 해도 가능은 하지만, 뒤지기(1~2초 × 40여 곳)까지 하면 시간이 모자라야 한다
+    expect(worst).toBeLessThan(PREP_SECONDS);
+    expect(best).toBeGreaterThan(PREP_SECONDS * 0.4);
   });
 });
 
@@ -126,14 +131,83 @@ describe('준비 단계: 시뮬레이션', () => {
     expect(sim.result!.bag.length).toBe(2);
   });
 
-  it('시간이 지나도 잠기는 곳이 없다: 끝까지 모든 칸·물건이 그대로', () => {
-    const sim = new PrepSim('NOFLOOD', 'hard');
-    const reach0 = sim.reachableCount();
-    const items0 = sim.layout.floorItems.length;
-    for (let t = 0; t < PREP_SECONDS - 1; t += 0.1) sim.update(0.1);
-    expect(sim.phase).toBe('run');
-    expect(sim.reachableCount()).toBe(reach0);
-    expect(sim.layout.floorItems.length).toBe(items0);
+  it('배는 아래층부터 잠긴다: 잠긴 층 물건은 못 꺼내고 내려갈 수 없지만, 갇히지는 않는다', () => {
+    for (const diff of DIFFS) {
+      const sim = new PrepSim(`FLOOD-${diff}`, diff);
+      if (sim.phase === 'peek') sim.startRun();
+      const [c, b] = FLOODS[diff];
+      expect(c.deck).toBe(3);
+      expect(b.deck).toBe(2);
+      expect(c.full).toBeLessThan(b.start); // C데크가 먼저
+      const reach0 = sim.reachableCount();
+      // 차오르기 전에는 마른 땅
+      for (let t = 0; t < c.start - 1; t += 0.1) sim.update(0.1);
+      expect(sim.waterLevel(3)).toBe(0);
+      // 완전히 잠긴 뒤
+      for (let t = 0; t < c.full - c.start + 1.5; t += 0.1) sim.update(0.1);
+      expect(sim.isFlooded(3)).toBe(true);
+      expect(sim.isFlooded(2)).toBe(false);
+      expect(sim.nextFlood()?.deck).toBe(2);
+      // 걷는 칸은 그대로 (잠긴 층에 있던 사람도 사다리로 빠져나올 수 있다)
+      expect(sim.reachableCount()).toBe(reach0);
+      // C데크 바닥 물건은 집을 수 없다
+      const wet = sim.layout.floorItems.find((f) => f.y === WALK_ROWS[3] && f.id !== 'cat' && f.id !== 'dog');
+      if (wet) {
+        sim.px = sim.fromX = wet.x;
+        sim.py = sim.fromY = wet.y;
+        sim.bag = [];
+        sim.interact();
+        expect(sim.bag).toEqual([]);
+      }
+      // B데크에서 C데크로 내려가는 사다리는 막힌다
+      const l = sim.layout.ladders.find((x) => x.bottom === 3)!;
+      const { head } = ladderEnds(l);
+      sim.px = sim.fromX = head.x;
+      sim.py = sim.fromY = head.y;
+      sim.path = [];
+      sim.setDir('down');
+      for (let t = 0; t < 1; t += 0.05) sim.update(0.05);
+      expect(sim.py).toBe(head.y);
+      // 잠긴 C데크 안에서는 위로 올라갈 수 있다
+      const foot = ladderEnds(l).foot;
+      sim.setDir(null);
+      sim.px = sim.fromX = foot.x;
+      sim.py = sim.fromY = foot.y;
+      sim.interact();
+      for (let t = 0; t < 5; t += 0.05) sim.update(0.05);
+      expect(sim.py).toBe(head.y);
+    }
+  });
+
+  it('일찍 탈수록 구명보트 비상 보관함을 더 챙긴다', () => {
+    expect(boardingBonus(0)).toEqual({ water: 0, food: 0 });
+    expect(boardingBonus(5.9)).toEqual({ water: 0, food: 0 });
+    expect(boardingBonus(6)).toEqual({ water: 1, food: 0 });
+    expect(boardingBonus(33)).toEqual({ water: 3, food: 2 });
+    expect(boardingBonus(59)).toEqual({ water: 3, food: 3 }); // 최대 6개
+    const early = createRun({ seed: 'BB', job: 'office', difficulty: 'normal', bag: [], lostItems: [], drifted: false, prepTimeLeft: 30 });
+    const late = createRun({ seed: 'BB', job: 'office', difficulty: 'normal', bag: [], lostItems: [], drifted: false, prepTimeLeft: 1 });
+    expect(early.res.water - late.res.water).toBe(3);
+    expect(early.res.food - late.res.food).toBe(2);
+    // 표류하면 보관함은 없다
+    const drift = createRun({ seed: 'BB', job: 'office', difficulty: 'normal', bag: [], lostItems: [], drifted: true, prepTimeLeft: 30 });
+    expect(drift.res.water).toBe(late.res.water);
+  });
+
+  it('메뉴가 열려 있어도 화면을 탭하면 메뉴를 닫고 그쪽으로 간다', () => {
+    const sim = new PrepSim('TAPMENU', 'hard');
+    const f = sim.layout.furniture.find((x) => x.kind !== 'boat' && x.contents.length > 0)!;
+    sim.px = sim.fromX = f.x;
+    sim.py = sim.fromY = f.y;
+    sim.interact();
+    for (let t = 0; t < 2.5; t += 0.05) sim.update(0.05);
+    expect(sim.openFid).toBe(f.fid);
+    // 화면 쪽(PrepScreen)이 탭을 받으면 dismissMenus 후 tapTile 을 부른다
+    sim.dismissMenus();
+    const room = sim.layout.rooms.find((r) => r.deck === deckOfY(f.y) && (f.x < r.x0 || f.x > r.x1))!;
+    sim.tapTile(room.x0, room.y1);
+    expect(sim.openFid).toBeNull();
+    expect(sim.path.length).toBeGreaterThan(0);
   });
 
   it('구명보트를 누르면 걸어가서 탈지 묻고, 타면 남은 시간과 가방을 넘긴다', () => {

@@ -15,9 +15,9 @@ interface Props {
 }
 
 const DIFFS: { id: Difficulty; name: string; desc: string }[] = [
-  { id: 'easy', name: '쉬움', desc: '시작 전 20초 둘러보기 · 물건 많음' },
-  { id: 'normal', name: '보통', desc: '시작 전 10초 둘러보기' },
-  { id: 'hard', name: '어려움', desc: '둘러보기 없이 바로 시작 · 물건 적음' },
+  { id: 'easy', name: '쉬움', desc: '둘러보기 20초 · 물건 많음 · 너그러운 섬' },
+  { id: 'normal', name: '보통', desc: '둘러보기 10초 · 날이 갈수록 거칠어지는 섬' },
+  { id: 'hard', name: '어려움', desc: '둘러보기 없음 · 물건 적음 · 물이 귀하고 매서운 섬 (숙련자도 절반만 돌아온다)' },
 ];
 
 export default function Setup({ initial, meta, onBack, onStart }: Props) {
@@ -109,7 +109,8 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
 
           <div className="howto">
             <b>조작</b> ←→/AD 또는 화면 탭으로 이동 · ↑↓/WS로 사다리 오르내리기 · Space/E 또는 Ⓐ 버튼으로 뒤지기·줍기 · 60초 안에 맨 위 갑판의
-            <ItemIcon id="ui-lifebuoy" size={16} />구명보트에 타면 된다. 잠기는 방은 없으니 어느 방이든 들어갈 수 있다.
+            <ItemIcon id="ui-lifebuoy" size={16} />구명보트에 타면 된다. 배는 아래층부터 물에 잠기니 아래층은 먼저 들르자. 일찍 탈수록 비상 보관함(물·식량)을 더
+            챙긴다.
           </div>
 
           <button

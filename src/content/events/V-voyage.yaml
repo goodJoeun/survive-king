@@ -365,7 +365,7 @@
   scene: sea
   prop: lantern
   title: 배 안의 등불
-  text: 한밤중, 뱃머리에서 작은 불빛이 깜빡인다. 길게, 짧게, 길게. {actor}다. 우리가 달아나는 동안, 이 배는 계속 저들에게 길을 알려 주고 있었다.
+  text: 한밤중, 뱃머리에서 작은 불빛이 깜빡인다. 길게, 짧게, 길게. 등불을 든 사람은 {actor}. 우리가 달아나는 동안, 이 배는 계속 저들에게 길을 알려 주고 있었다.
   tone: bad
   priority: true
   when: { voyage: true, spy: [hidden, known] }
@@ -374,7 +374,7 @@
     - label: 등불을 빼앗아 바다에 던진다
       check: { base: 58, kind: physical, mods: [{ people: 3, add: 12 }] }
       ok:
-        text: 등불이 물에 빠지며 치익 소리를 냈다. {actor}는 그 자리에 주저앉았다. 남은 항해 내내 한마디도 하지 않았다.
+        text: 등불이 물에 빠지며 치익 소리를 냈다. {actor}은(는) 그 자리에 주저앉았다. 남은 항해 내내 한마디도 하지 않았다.
         fx: [{ spy: exposed }, { unflag: seaChased }, { leadership: 5 }]
       fail:
         text: 몸싸움 끝에 둘 다 물에 빠졌다. 올라온 건 나 하나였다. 손을 뻗었다. 정말로 뻗었다.
@@ -385,7 +385,7 @@
         text: '"무서웠어요. 처음부터 끝까지요." 등불을 끈 건 {actor} 자신이었다. 둘이 나란히 앉아 별을 봤다.'
         fx: [{ spy: turned }, { unflag: seaChased }, { mental: 8 }, { trust: 6 }]
       fail:
-        text: '{actor}는 대답 대신 불빛을 한 번 더 깜빡였다. 멀리서 불빛이 대답했다.'
+        text: '{actor}은(는) 대답 대신 불빛을 한 번 더 깜빡였다. 멀리서 불빛이 대답했다.'
         fx: [{ spy: exposed }, { flag: seaChased }, { mental: -6 }]
     - label: 빈 통에 태워 보낸다
       need: { people: 3 }

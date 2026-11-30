@@ -2,7 +2,7 @@
   "name": "island-survival-prototype",
   "private": true,
   "version": "0.1.0",
-  "description": "무인도 서바이벌 — 60초 동안 가방 다섯 칸을 채우고 섬에서 살아남는 웹 게임 프로토타입",
+  "description": "무인도에 가져갈 5가지 — 60초 동안 가방 다섯 칸을 채우고 섬에서 살아남는 웹 게임 프로토타입",
   "type": "module",
   "scripts": {
     "dev": "vite",

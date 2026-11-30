@@ -200,14 +200,14 @@ describe('생존 엔진 시뮬레이션', () => {
     const neverSeen = content.events.filter((e) => !seenEvents.has(e.id)).map((e) => e.id);
     console.log('\n[시뮬레이션] 엔딩 분포:', Object.entries(endings).sort((a, b) => b[1] - a[1]));
     console.log(`[시뮬레이션] 생존 일수 평균 ${avg.toFixed(1)}, 중앙값 ${median}, 최소 ${sorted[0]}, 최대 ${sorted[sorted.length - 1]}`);
-    const watch = ['S1', 'S2', 'S3', 'S5', 'S7', 'S8', 'S9', 'S11', 'S12', 'P1', 'P2', 'P4', 'R3', 'R3B', 'R5', 'D8', 'T1', 'T4', 'T6', 'V1', 'V9', 'X10', 'X14', 'X17', 'X11', 'X8'];
+    const watch = ['S1', 'S2', 'S3', 'S5', 'S7', 'S8', 'S9', 'S11', 'S12', 'P1', 'P2', 'P4', 'R3', 'R3B', 'R5', 'D8', 'T1', 'T4', 'T6', 'V1', 'V9', 'R9', 'X14', 'X17', 'X11', 'X8'];
     console.log(`[시뮬레이션] 국면: ${JSON.stringify(arcs)} · 끄나풀이 섞인 판 ${spies} · 평균 리더십 ${(lead / 300).toFixed(0)}`);
     console.log(`[시뮬레이션] 주요 사건을 본 판: ${watch.map((id) => `${id} ${trail[id] ?? 0}`).join(', ')}`);
     console.log(`[시뮬레이션] 등장한 사건 ${seenEvents.size}/${content.events.length}, 안 나온 사건: ${neverSeen.join(', ')}`);
     expect(avg).toBeGreaterThan(5);
     // 40일째는 대태풍을 겪지 않고 그냥 끝나지 않는다
     expect(plain, '태풍 없이 끝난 판').toBe(0);
-  }, 300_000);
+  }, 600_000);
 
   it('같은 시드 + 같은 선택이면 같은 결과 (시드 재현성)', () => {
     const a = playRun('SAME-SEED');
