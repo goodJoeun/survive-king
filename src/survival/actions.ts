@@ -1178,7 +1178,7 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
     case 'distill':
       report.title = '바닷물 증류';
       changeRes(ctx, 'wood', -1);
-      changeRes(ctx, 'water', BALANCE.distillWater);
+      changeRes(ctx, 'water', bal(s).distillWater);
       report.text = pickLine(ctx, 'distill');
       if (hasItem(s, 'lighter')) markFound(ctx, 'lighter');
       break;
@@ -1224,7 +1224,7 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
       if (arg === 'water') {
         report.title = '물 마시기';
         changeRes(ctx, 'water', -1);
-        changeGauge(ctx, me, 'thirst', BALANCE.waterRestore);
+        changeGauge(ctx, me, 'thirst', bal(s).waterRestore);
         report.text = s.weather === 'hot' ? '미지근한 물을 벌컥벌컥 들이켰다. 살 것 같다.' : '물을 아껴 가며 몇 모금 마셨다.';
       } else {
         report.title = '요기';

@@ -1038,7 +1038,7 @@ export function applyAllocation(state: RunState, alloc: Allocation): RunState {
       wanted++;
       if (s.res.water > 0) {
         changeRes(ctx, 'water', -1);
-        changeGauge(ctx, m, 'thirst', BALANCE.waterRestore);
+        changeGauge(ctx, m, 'thirst', bal(s).waterRestore);
         fed++;
       }
     }
@@ -1316,10 +1316,10 @@ function runNight(ctx: Ctx): void {
     }
 
     // 회복
-    if (m.hunger > 40 && m.thirst > 40) changeGauge(ctx, m, 'health', BALANCE.naturalHeal);
-    if (s.facilities.includes('hut')) changeGauge(ctx, m, 'health', BALANCE.hutHeal);
+    if (m.hunger > 40 && m.thirst > 40) changeGauge(ctx, m, 'health', bal(s).naturalHeal);
+    if (s.facilities.includes('hut')) changeGauge(ctx, m, 'health', bal(s).hutHeal);
     else if (s.facilities.includes('shelter')) {
-      changeGauge(ctx, m, 'health', BALANCE.shelterHeal);
+      changeGauge(ctx, m, 'health', bal(s).shelterHeal);
       if (m.isPlayer && hasItem(s, 'tent')) perk('tent', `텐트 쉼터 체력 +${bal(s).shelterHeal}`);
     }
     if (m.isPlayer && hasItem(s, 'sleeping_bag')) {
