@@ -23,7 +23,7 @@ export function drawShareCard(run: RunState): HTMLCanvasElement {
   g.textAlign = 'center';
   g.fillStyle = '#e8b64c';
   g.font = `700 28px ${FONT}`;
-  g.fillText('무인도 서바이벌 · 다섯 칸만 챙겨라', W / 2, 88);
+  g.fillText('무인도에 가져갈 5가지', W / 2, 88);
   g.fillStyle = accent; fitText(g, GRADE_NAME[ending.grade], 52);
   g.fillText(GRADE_NAME[ending.grade], W / 2, 210);
   g.fillStyle = INK; fitText(g, ending.name, 64);

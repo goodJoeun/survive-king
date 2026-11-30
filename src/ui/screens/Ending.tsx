@@ -38,7 +38,7 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
 
   const share = async () => {
     const url = challengeUrl(run.seed);
-    const text = `[무인도 서바이벌] ${ending.name} — ${run.ending!.day}일 생존. 챙긴 것: ${run.bagItems.map((id) => content.itemMap[id]?.name).join(', ') || '없음'}. 이 배에서 살아남아 봐!`;
+    const text = `[무인도에 가져갈 5가지] ${ending.name} — ${run.ending!.day}일 생존. 챙긴 것: ${run.bagItems.map((id) => content.itemMap[id]?.name).join(', ') || '없음'}. 이 배에서 살아남아 봐!`;
     try {
       const blob = await (await fetch(img)).blob();
       const file = new File([blob], `island-${run.seed}.png`, { type: 'image/png' });

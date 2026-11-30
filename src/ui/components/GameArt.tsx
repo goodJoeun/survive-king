@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Person } from '../../survival/state';
 import { lookFor } from '../../island/scene';
 import type { JobId } from '../../content/types';
-import { drawJobPortrait, drawStage, STAGE_H } from '../../island/islandArt';
-import type { Look, StageModel } from '../../island/scene';
+import { drawJobPortrait } from '../../island/islandArt';
+import { drawCover, COVER_W, COVER_H } from '../../art/coverArt';
+import type { Look } from '../../island/scene';
 
 const TITLE_LOOK: Look = {
   outfit: 'office', variant: 0, face: 'normal', bandage: false,
@@ -11,31 +12,24 @@ const TITLE_LOOK: Look = {
   sitting: false, wear: 0, beardGrows: false,
 };
 
-const TITLE_SCENE: StageModel = {
-  scene: 'beach', weather: 'sunny', time: 'morning',
-  cast: [{ id: 'title', name: '나', isPlayer: true, look: TITLE_LOOK }],
-  pet: 'dog', camp: { shelter: 'bag', fire: false },
-  fireside: false, reaction: null, prop: 'ship',
-};
-
-/** 실제 플레이와 같은 배경·인물·배를 사용한 타이틀 일러스트. */
+/** 표지의 섬과 준비물. 물결만 천천히 움직인다. */
 export function TitleArt() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
     if (!ctx) return;
-    drawStage(ctx, TITLE_SCENE, 128, 1);
+    drawCover(ctx, 1);
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let timer: number | undefined;
     const update = () => {
       window.clearInterval(timer);
       if (motion.matches) {
-        drawStage(ctx, TITLE_SCENE, 128, 1);
+        drawCover(ctx, 1);
         return;
       }
       let tick = 1;
       timer = window.setInterval(() => {
-        if (!document.hidden) drawStage(ctx, TITLE_SCENE, 128, ++tick);
+        if (!document.hidden) drawCover(ctx, ++tick);
       }, 1000 / 6);
     };
     update();
@@ -45,7 +39,7 @@ export function TitleArt() {
       motion.removeEventListener('change', update);
     };
   }, []);
-  return <canvas ref={ref} width={128} height={STAGE_H} className="title-art" />;
+  return <canvas ref={ref} width={COVER_W} height={COVER_H} className="title-art" />;
 }
 
 /** 직업을 고를 때 섬에서 입을 실제 옷을 미리 보여 준다. */

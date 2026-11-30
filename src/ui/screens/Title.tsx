@@ -18,28 +18,24 @@ export default function Title({ meta, hasRun, challengeSeed, onNew, onDaily, onC
   const endingCount = Object.keys(meta.endings).length;
   return (
     <div className="screen title-screen">
-      <div className="sunburst" aria-hidden />
       <div className="title-hero">
-        <div className="title-scene-wrap" aria-hidden>
-          <div className="title-scene">
-            <TitleArt />
-          </div>
-          <span className="scene-badge">
-            <b>60</b>
-            <small>초</small>
-          </span>
-        </div>
-        <h1 className="title-logo">
-          <span>다섯 칸만</span>
-          <span>챙겨라!</span>
+        <h1 className="title-logo" aria-label="무인도에 가져갈 5가지">
+          <span>무인도에</span>
+          <span>가져갈 <strong>5가지</strong></span>
         </h1>
         <p className="title-sub">
-          <span className="title-genre">무인도 서바이벌</span>
-          <span className="title-premise">가라앉는 배에서 <b>60초</b>.</span>{' '}<span className="title-premise">가방은 <b>다섯 칸</b>.</span>
-          <br />
-          너라면 뭘 챙길래?
+          가방은 다섯 칸. 선택은 너의 몫.<br />
+          무엇을 챙겨, 어떤 하루를 살아갈까?
         </p>
       </div>
+
+      <figure className="title-cover">
+        <div className="title-scene" aria-hidden="true"><TitleArt /></div>
+        <figcaption>
+          <span>물 한 병, 라디오, 아니면 강아지?</span>
+          <b>너의 다섯 가지가 이야기를 만든다.</b>
+        </figcaption>
+      </figure>
 
       <div className="title-side">
         {challengeSeed && (
@@ -60,7 +56,7 @@ export default function Title({ meta, hasRun, challengeSeed, onNew, onDaily, onC
             {challengeSeed ? '도전장 받기' : '새 게임'}
           </button>
           <button className="btn btn-big" onClick={onDaily}>
-            <ItemIcon id="ui-dawn" /> 오늘의 섬 <span className="muted small">{dailySeed()}</span>
+            <ItemIcon id="ui-dawn" /> 오늘의 섬 <span className="title-daily-date muted small">{dailySeed().replace(/^DAY-(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3')}</span>
           </button>
           <button className="btn" onClick={onCodex}>
             <ItemIcon id="ui-book" /> 도감{' '}
@@ -72,9 +68,7 @@ export default function Title({ meta, hasRun, challengeSeed, onNew, onDaily, onC
       </div>
 
       <footer className="title-foot muted small">
-        프로토타입 v0.1 · {meta.runs}판 플레이 · 최장 {meta.bestDay}일 생존
-        <br />
-        가제 미정 (세 가지만 챙겨라 / 다섯 개만 챙겨라 / 60초 무인도)
+        {meta.runs}판의 모험 · 최장 {meta.bestDay}일 생존
       </footer>
     </div>
   );
