@@ -27,7 +27,7 @@ import {
   useItemCharge,
   verbalChance,
 } from './rules';
-import { BALANCE, type RunState, WEATHER_INFO, ZONE_NAMES, companions, hasItem, player } from './state';
+import { BALANCE, type RunState, WEATHER_INFO, ZONE_NAMES, bal, companions, hasItem, player } from './state';
 import {
   CURFEW,
   SUNSET,
@@ -76,6 +76,23 @@ export function fatigue(s: RunState): { min: number; ratio: number; word: string
   return { min, ratio, word };
 }
 
+/** 오늘 몸을 쓴 시간이 from → to 로 늘 때 과로로 깎이는 체력. 처음엔 조금, 무리할수록 크게 */
+export function overworkDamage(from: number, to: number): number {
+  const table: readonly number[] = BALANCE.overwork;
+  const hours = (m: number) => Math.max(0, Math.floor((m - FATIGUE_LIMIT) / 60));
+  let sum = 0;
+  for (let h = hours(from); h < hours(to); h++) sum += table[Math.min(h, table.length - 1)];
+  return sum;
+}
+
+const workOf = (minutes: number, effort: Effort) => (effort === 0 ? 0 : minutes * (effort === 2 ? 1.5 : 1));
+
+/** 오늘 이미 쉰 만큼 줄어든 휴식 효과 (1 = 온전히) */
+export function restScale(s: RunState): number {
+  const table: readonly number[] = BALANCE.restFalloff;
+  return table[Math.min(Math.floor(s.flags.restCount ?? 0), table.length - 1)];
+}
+
 export interface ActionOption {
   kind: ActionKind;
   arg?: string;
@@ -88,6 +105,8 @@ export interface ActionOption {
   /** 걸리는 시간(분) */
   minutes: number;
   effort: Effort;
+  /** 이 일을 하면 과로로 깎일 체력 */
+  strain?: number;
   /** 건설: 거점 단계 */
   stage?: number;
   /** 건설: 단계·조건 때문에 아직 못 짓는 시설 (화면에서 접어 둔다) */
@@ -129,11 +148,11 @@ export function passTime(ctx: Ctx, minutes: number, effort: Effort): void {
   const s = ctx.s;
   const p = player(s);
   const h = minutes / 60;
-  let thirst = BALANCE.thirstPerHour[effort] * h;
+  let thirst = bal(s).thirstPerHour[effort] * h;
   if (s.weather === 'hot') thirst *= BALANCE.thirstHotMul;
   else if (s.weather === 'rain') thirst *= 0.7;
   else if (s.weather === 'storm') thirst *= 0.8;
-  const hunger = BALANCE.hungerPerHour[effort] * h;
+  const hunger = bal(s).hungerPerHour[effort] * h;
   s.flags.accT = (s.flags.accT ?? 0) + thirst;
   s.flags.accH = (s.flags.accH ?? 0) + hunger;
   const dt = Math.floor(s.flags.accT);
@@ -158,18 +177,17 @@ export function passTime(ctx: Ctx, minutes: number, effort: Effort): void {
   // 피로: 하루 여덟 시간 넘게 몸을 쓰면 체력과 멘탈이 깎인다 (힘든 일은 1.5배로 쌓인다)
   if (effort > 0) {
     const before = s.flags.workMin ?? 0;
-    const after = before + minutes * (effort === 2 ? 1.5 : 1);
+    const after = before + workOf(minutes, effort);
     s.flags.workMin = after;
-    const over = Math.max(0, after - FATIGUE_LIMIT) - Math.max(0, before - FATIGUE_LIMIT);
-    if (over > 0) {
-      s.flags.accF = (s.flags.accF ?? 0) + over / 60;
-      const n = Math.floor(s.flags.accF);
-      s.flags.accF -= n;
-      if (n) {
-        changeGauge(ctx, p, 'health', -2 * n);
-        changeGauge(ctx, p, 'mental', -1 * n);
-      }
-      if (before < FATIGUE_LIMIT) ctx.notes.push('😮‍💨 몸이 천근만근이다. 이제 무리하면 탈이 난다.');
+    const hurt = overworkDamage(before, after);
+    if (hurt) {
+      changeGauge(ctx, p, 'health', -hurt);
+      changeGauge(ctx, p, 'mental', -Math.ceil(hurt / 2));
+      ctx.notes.push(`😮‍💨 무리했다. 온몸이 쑤신다 (과로 체력 -${hurt}).`);
+    } else if (before < FATIGUE_LIMIT && after >= FATIGUE_LIMIT) {
+      ctx.notes.push('😮‍💨 몸이 천근만근이다. 이제 더 일하면 체력이 깎인다. 쉬면 풀린다.');
+    } else if (before < FATIGUE_LIMIT * 0.8 && after >= FATIGUE_LIMIT * 0.8) {
+      ctx.notes.push('😓 슬슬 지친다. 한두 시간 더 일하면 무리가 온다.');
     }
   }
   // 일하는 사이 하늘이 바뀐다
@@ -256,7 +274,7 @@ interface TaskDef {
   show?: (s: RunState) => boolean;
   /** 못 하는 이유 */
   block?: (s: RunState) => string | undefined;
-  run: (ctx: Ctx, add: (k: string, v: number) => void, amt: (a: number, b: number) => number) => string;
+  run: (ctx: Ctx, add: (k: string, v: number) => void, amt: (a: number, b: number) => number, left: number) => string;
 }
 
 const noLight = (s: RunState) => !hasItem(s, 'flashlight') && !hasItem(s, 'lighter') && !hasItem(s, 'matches');
@@ -309,12 +327,12 @@ const TASKS: TaskDef[] = [
     desc: '물, 가끔 식량. 높은 나무를 타야 한다 (로프가 있으면 안전, 칼이 있으면 물 +1)',
     minutes: 120,
     effort: 1,
-    run: (ctx, add, amt) => {
+    run: (ctx, add, amt, left) => {
       const s = ctx.s;
       add('food', amt(BALANCE.palmFood[0], BALANCE.palmFood[1]));
       add('water', amt(BALANCE.palmWater[0], BALANCE.palmWater[1]));
-      if (hasItem(s, 'knife')) {
-        // 껍질째 버리던 즙까지 챙긴다
+      if (hasItem(s, 'knife') && left >= 0.5) {
+        // 껍질째 버리던 즙까지 챙긴다 (바닥난 숲에선 소용없다)
         add('water', 1);
         markFound(ctx, 'knife');
         ctx.notes.push('🔪 칼로 코코넛을 갈라 즙까지 챙겼다 (물 +1).');
@@ -402,13 +420,13 @@ const TASKS: TaskDef[] = [
     place: 'jungle',
     label: '샘물 긷기',
     emoji: '💧',
-    desc: '물 3. 정수하지 않으면 탈이 날 수도',
+    desc: '물 최대 3 (정글이 메마르면 준다). 정수하지 않으면 탈이 날 수도',
     minutes: 60,
     effort: 1,
     show: (s) => (s.flags.spring ?? 0) > 0,
-    run: (ctx, add) => {
+    run: (ctx, add, _amt, left) => {
       const s = ctx.s;
-      add('water', 3);
+      add('water', Math.round(bal(s).springWater * left));
       if (s.flags.spring === 1) return pickLine(ctx, 'gather.spring');
       if (hasItem(s, 'purifier')) {
         useItemCharge(ctx, 'purifier');
@@ -449,13 +467,13 @@ const TASKS: TaskDef[] = [
     place: 'cave',
     label: '물방울 받기',
     emoji: '🫙',
-    desc: '물 1~2. 앉아서 기다리는 일이라 가볍다',
+    desc: '물 1, 냄비나 물통이 있으면 2. 앉아서 기다리는 일이라 가볍다. 너무 자주 받으면 마른다',
     minutes: 120,
     effort: 0,
-    run: (ctx, add) => {
+    run: (ctx, add, _amt, left) => {
       const s = ctx.s;
       const vessel = hasItem(s, 'pot') ? 'pot' : hasItem(s, 'water_jug') ? 'water_jug' : undefined;
-      add('water', 1 + (vessel ? 1 : 0));
+      add('water', Math.round((1 + (vessel ? 1 : 0)) * left));
       if (vessel) creditItem(ctx, vessel);
       return '종유석 끝에서 떨어지는 물방울을 받았다. 똑, 똑. 동굴 안은 시원하다.';
     },
@@ -619,7 +637,7 @@ export function listActions(s: RunState): ActionGroup[] {
           kind: 'fish',
           emoji: '🎣',
           label: '낚시',
-          desc: '물고기 0~5마리. 앉아서 기다리는 일',
+          desc: '물고기 0~5마리. 앉아서 기다리는 일. 해변을 많이 훑으면 덜 잡힌다',
           minutes: 120,
           effort: 0,
           disabled: (s.flags.oil ?? -1) >= s.day ? '기름띠 때문에 물고기가 없다' : undefined,
@@ -653,7 +671,7 @@ export function listActions(s: RunState): ActionGroup[] {
         arg: 'shade',
         emoji: '🌴',
         label: '그늘에서 숨 돌리기',
-        desc: '체력 +2, 멘탈 +1. 더운 날 쓰러지지 않으려면',
+        desc: `체력 +${Math.round(2 * restScale(s))}, 멘탈 +${Math.round(restScale(s))}. 더운 날 쓰러지지 않으려면`,
         minutes: 30,
         effort: 0,
       }),
@@ -678,7 +696,7 @@ export function listActions(s: RunState): ActionGroup[] {
       arg: 'water',
       emoji: '🥤',
       label: '물 마시기',
-      desc: `물 1 → 수분 +${BALANCE.waterRestore} (남은 물 ${s.res.water})`,
+      desc: `물 1 → 수분 +${bal(s).waterRestore} (남은 물 ${s.res.water})`,
       minutes: 5,
       effort: 0,
       disabled: s.res.water <= 0 ? '물이 없다' : p.thirst >= 85 ? '아직 목마르지 않다' : undefined,
@@ -688,7 +706,7 @@ export function listActions(s: RunState): ActionGroup[] {
       arg: 'food',
       emoji: '🍙',
       label: '요기하기',
-      desc: `식량 1 → 배부름 +${BALANCE.foodRestore + (s.job === 'chef' ? 10 : 0)} (남은 식량 ${food})`,
+      desc: `식량 1 → 배부름 +${bal(s).foodRestore + (s.job === 'chef' ? 10 : 0)} (남은 식량 ${food})`,
       minutes: 15,
       effort: 0,
       disabled: food <= 0 ? '먹을 게 없다' : p.hunger >= 85 ? '아직 배고프지 않다' : undefined,
@@ -698,14 +716,16 @@ export function listActions(s: RunState): ActionGroup[] {
   // 캠프 일
   if (here === 'camp') {
     const camp: ActionOption[] = [];
+    const rest = restScale(s);
+    const tired = rest < 1 ? ' (오늘 이미 쉬어서 효과가 준다)' : '';
     camp.push(
-      opt({ kind: 'rest', arg: 'nap', emoji: '💤', label: '낮잠', desc: '체력 +5, 멘탈 +3', minutes: 60, effort: 0 }),
+      opt({ kind: 'rest', arg: 'nap', emoji: '💤', label: '낮잠', desc: `체력 +${Math.round(5 * rest)}, 멘탈 +${Math.round(3 * rest)} · 피로가 풀린다${tired}`, minutes: 60, effort: 0 }),
       opt({
         kind: 'rest',
         arg: 'long',
         emoji: '😴',
         label: '푹 쉬기',
-        desc: `체력 +${BALANCE.restHeal}, 멘탈 +${BALANCE.restMental}. 일사병이 낫는다${p.statuses.some((st) => st.id === 'infection') ? ` · 감염 회복 ${Math.round(BALANCE.restInfectionCure * 100)}%` : ''}`,
+        desc: `체력 +${Math.round(bal(s).restHeal * rest)}, 멘탈 +${Math.round(BALANCE.restMental * rest)} · 피로가 많이 풀린다${tired}. 일사병이 낫는다${p.statuses.some((st) => st.id === 'infection') ? ` · 감염 회복 ${Math.round(BALANCE.restInfectionCure * 100)}%` : ''}`,
         minutes: 180,
         effort: 0,
       }),
@@ -726,7 +746,7 @@ export function listActions(s: RunState): ActionGroup[] {
       );
     }
     if (hasItem(s, 'pot') && (hasItem(s, 'lighter') || hasItem(s, 'matches') || s.facilities.includes('campfire'))) {
-      camp.push(opt({ kind: 'distill', emoji: '⚗️', label: '바닷물 끓여 증류', desc: '땔감 1 → 물 2', minutes: 60, effort: 0, disabled: s.res.wood < 1 ? '땔감 부족' : undefined }));
+      camp.push(opt({ kind: 'distill', emoji: '⚗️', label: '바닷물 끓여 증류', desc: `땔감 1 → 물 ${bal(s).distillWater}`, minutes: 60, effort: 0, disabled: s.res.wood < 1 ? '땔감 부족' : undefined }));
     }
     {
       const stock = INGREDIENT_IDS.reduce((n, g) => n + (g === 'wood' ? 0 : ingredientCount(s, g)), 0);
@@ -928,9 +948,11 @@ export function listActions(s: RunState): ActionGroup[] {
   if (travel.length) groups.push({ kind: 'travel', label: '이동', emoji: '🚶', options: travel });
 
   // 시간·몸 상태에 따른 제한
+  const worked = s.flags.workMin ?? 0;
   for (const g of groups) {
     for (const o of g.options) {
       if (o.disabled) continue;
+      o.strain = overworkDamage(worked, worked + workOf(o.minutes, o.effort)) || undefined;
       // 모닥불 가에서 손을 놀리는 일(만들기)은 해가 져도 할 수 있다
       const free = o.kind === 'travel' || o.kind === 'night' || o.kind === 'consume' || o.kind === 'craft';
       if (late && !free) o.disabled = '해가 졌다. 오늘은 캠프로 돌아갈 시간';
@@ -1033,7 +1055,7 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
     case 'distill':
       report.title = '바닷물 증류';
       changeRes(ctx, 'wood', -1);
-      changeRes(ctx, 'water', 2);
+      changeRes(ctx, 'water', BALANCE.distillWater);
       report.text = pickLine(ctx, 'distill');
       if (hasItem(s, 'lighter')) markFound(ctx, 'lighter');
       break;
@@ -1084,7 +1106,7 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
         report.title = '요기';
         const kind = s.res.food > 0 ? 'food' : 'ramen';
         changeRes(ctx, kind, -1);
-        changeGauge(ctx, me, 'hunger', BALANCE.foodRestore + (s.job === 'chef' ? 10 : 0));
+        changeGauge(ctx, me, 'hunger', bal(s).foodRestore + (s.job === 'chef' ? 10 : 0));
         if (kind === 'ramen') {
           changeGauge(ctx, me, 'mental', 3);
           s.stats.ramenEaten++;
@@ -1218,7 +1240,7 @@ function doTask(ctx: Ctx, t: TaskDef, report: ActionReport): void {
   const put = (k: string, v: number) => {
     add[k] = (add[k] ?? 0) + v;
   };
-  report.text = t.run(ctx, put, amt);
+  report.text = t.run(ctx, put, amt, left);
   // 동료들은 캠프 근처에서 같은 시간만큼 일손을 보탠다
   const labor = helperLabor(s);
   if (labor > 0 && t.effort > 0) {
@@ -1265,8 +1287,10 @@ function doFish(ctx: Ctx, report: ActionReport): void {
   const golden = hour < 8.5 || hour > 16.5;
   const tide = tideName(s.day, s.clock);
   const bonus = (golden ? 1 : 0) + (!tide.low && !tide.high ? 1 : 0);
+  const left = harvestRatio(s, 'beach');
+  s.flags.hv_beach = Math.min(BALANCE.harvestMax, (s.flags.hv_beach ?? 0) + 1);
   const roll = rng.int(0, 99);
-  if (roll < 5 + bonus * 2) {
+  if (roll < Math.round((5 + bonus * 2) * left)) {
     report.text = pickLine(ctx, 'fish.big');
     changeRes(ctx, 'food', 5);
     s.stats.fish += 1;
@@ -1282,7 +1306,7 @@ function doFish(ctx: Ctx, report: ActionReport): void {
     return;
   }
   const w = bonus ? [8, 20, 26, 22, 15, 9] : [14, 24, 26, 18, 11, 7];
-  const n = rng.weighted([0, 1, 2, 3, 4, 5], (x) => w[x])!;
+  const n = Math.round(rng.weighted([0, 1, 2, 3, 4, 5], (x) => w[x])! * left);
   if (n === 0) report.text = pickLine(ctx, 'fish.zero');
   else {
     report.text = pickLine(ctx, 'fish.some', { n });
@@ -1376,7 +1400,13 @@ function doSignal(ctx: Ctx, method: string, report: ActionReport): void {
       report.text = pickLine(ctx, 'signal.bottle');
       markFound(ctx, 'bottled_water');
       if (ctx.rng.chance(0.04)) {
-        s.chains.push({ id: 'D8', day: s.day + ctx.rng.int(4, 7) });
+        // 다른 신호와 같다: 단서가 모이기 전에는 구조 대신 수색 단서가 쌓인다 (D-rescue.yaml 의 READY)
+        const ready = (s.flags.rescueLead ?? 0) >= 2 || s.facilities.includes('signal_tower') || s.day >= BALANCE.stage3Day;
+        if (ready) s.chains.push({ id: 'D8', day: s.day + ctx.rng.int(4, 7) });
+        else {
+          s.flags.rescueLead = (s.flags.rescueLead ?? 0) + 1;
+          ctx.notes.push('🧭 병이 해류를 타고 곧장 먼바다로 나아갔다. 누군가 주울 것 같다 (수색 단서 +1).');
+        }
         s.moments.push({ day: s.day, text: '띄워 보낸 편지병이 누군가에게 닿았다', good: true });
       }
       break;
@@ -1426,32 +1456,35 @@ function doRest(ctx: Ctx, kind: 'nap' | 'long' | 'shade' | 'tend', report: Actio
     return;
   }
   s.today.push('rest');
+  // 같은 날 거듭 쉬면 회복이 준다
+  const scale = restScale(s);
+  s.flags.restCount = (s.flags.restCount ?? 0) + (kind === 'shade' ? 0.5 : 1);
   // 쉬면 피로가 풀린다
   s.flags.workMin = Math.max(0, (s.flags.workMin ?? 0) - (kind === 'shade' ? 30 : kind === 'nap' ? 90 : 240));
   if (kind === 'shade') {
     report.title = '그늘에서 쉬기';
-    changeGauge(ctx, p, 'health', 2);
-    changeGauge(ctx, p, 'mental', 1);
+    changeGauge(ctx, p, 'health', Math.round(2 * scale));
+    changeGauge(ctx, p, 'mental', Math.round(scale));
     report.text = s.weather === 'hot' ? '나무 그늘에 등을 붙이고 숨을 골랐다. 땀이 좀 식는다.' : '바위에 걸터앉아 잠시 숨을 돌렸다.';
     return;
   }
   if (kind === 'nap') {
     report.title = '낮잠';
     if (hasItem(s, 'sleeping_bag')) creditItem(ctx, 'sleeping_bag');
-    changeGauge(ctx, p, 'health', 5 + (hasItem(s, 'sleeping_bag') ? 1 : 0));
-    changeGauge(ctx, p, 'mental', 3);
+    changeGauge(ctx, p, 'health', Math.round((5 + (hasItem(s, 'sleeping_bag') ? 1 : 0)) * scale));
+    changeGauge(ctx, p, 'mental', Math.round(3 * scale));
     report.text = '그늘진 잠자리에 누워 눈을 붙였다. 파도 소리가 자장가다.';
     return;
   }
   report.title = '휴식';
-  let heal: number = BALANCE.restHeal;
+  let heal: number = bal(s).restHeal;
   if (s.flags.hotspring) heal += 5;
   if (hasItem(s, 'sleeping_bag')) {
     heal += 3;
     creditItem(ctx, 'sleeping_bag', '🛌 침낭 덕에 더 푹 잤다 (체력 +3).');
   }
-  changeGauge(ctx, p, 'health', heal);
-  changeGauge(ctx, p, 'mental', BALANCE.restMental);
+  changeGauge(ctx, p, 'health', Math.round(heal * scale));
+  changeGauge(ctx, p, 'mental', Math.round(BALANCE.restMental * scale));
   cureStatus(ctx, p, 'heatstroke');
   const infected = p.statuses.some((st) => st.id === 'infection');
   if (infected && ctx.rng.chance(BALANCE.restInfectionCure)) {

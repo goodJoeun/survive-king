@@ -15,7 +15,7 @@ function craftNote(itemId: string): string | undefined {
   if (!r) return undefined;
   return r.quality ?? (r.wear ? '손으로 만든 것이라 언젠가 망가진다. 재료가 있으면 다시 만들 수 있다' : undefined);
 }
-import { BALANCE, type RunState, WEATHER_INFO, ZONE_NAMES, baseStage } from '../../survival/state';
+import { BALANCE, DIFFICULTY_NAME, type RunState, WEATHER_INFO, ZONE_NAMES, baseStage } from '../../survival/state';
 import { type DayPart, ITEM_USE_AT, PLACE_NAMES, dayPart, fmtClock } from '../../survival/world';
 import IslandMap from '../components/IslandMap';
 import { ActionsPanel, AllocationPanel, EventCard, JournalLineText, JournalView } from '../components/Panels';
@@ -167,7 +167,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
                 <h3>메뉴</h3>
                 <SoundButton />
                 <p className="muted small">
-                  섬 번호 <b>{run.seed}</b> · 하루가 시작될 때마다 자동 저장된다.
+                  섬 번호 <b>{run.seed}</b> · 난이도 <b>{DIFFICULTY_NAME[run.difficulty]}</b> · 하루가 시작될 때마다 자동 저장된다.
                 </p>
                 <button className="btn btn-big" onClick={onQuit}>
                   타이틀로 (이어하기 가능)

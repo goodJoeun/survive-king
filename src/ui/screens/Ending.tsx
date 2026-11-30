@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { content } from '../../content';
 import type { Meta, RunRecordDiff } from '../../core/save';
 import { luckHighlights } from '../../survival/engine';
-import type { RunState } from '../../survival/state';
+import { DIFFICULTY_NAME, type RunState } from '../../survival/state';
 import { TITLES, titleName } from '../../survival/titles';
 import { BRANCH_NAME, GRADE_NAME, itemLabel } from '../format';
 import { challengeUrl, drawShareCard } from '../shareCard';
@@ -75,7 +75,7 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
     <div className={`screen ending-screen grade-${ending.grade}`}>
       <div className="ending-stamp">{GRADE_NAME[ending.grade]}</div>
       <h1 className="ending-name">{ending.name}</h1>
-      <p className="muted small center">{BRANCH_NAME[ending.branch]} 엔딩</p>
+      <p className="muted small center">{BRANCH_NAME[ending.branch]} 엔딩 · 난이도 {DIFFICULTY_NAME[run.difficulty]}</p>
       <EndingArt run={run} />
       <p className="ending-text">{ending.text}</p>
 

@@ -40,7 +40,7 @@ import {
   usableItems,
 } from '../../survival/engine';
 import { petPresent } from '../../survival/rules';
-import { type Allocation, BALANCE, type CompanionJob, JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
+import { type Allocation, type CompanionJob, JOB_INFO, type RunState, WEATHER_INFO, bal } from '../../survival/state';
 import { CAT_NAME, deltaList } from '../format';
 import EventStage from './EventStage';
 import Workbench from './Workbench';
@@ -193,7 +193,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
         <div className="alloc-row alloc-head" aria-hidden>
           <span />
           <span>배부름 (한 몫 +{fr})</span>
-          <span>수분 (한 몫 +{BALANCE.waterRestore})</span>
+          <span>수분 (한 몫 +{bal(run).waterRestore})</span>
         </div>
         {rows.map((r) => (
           <div key={r.id} className="alloc-row">
@@ -216,7 +216,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
                 label={`${r.label} 수분`}
                 value={portions(alloc.water[r.id])}
                 gauge={r.thirst}
-                restore={BALANCE.waterRestore}
+                restore={bal(run).waterRestore}
                 max={MAX_PORTIONS}
                 canAdd={usedWater < run.res.water}
                 onStep={(d) => step('water', r.id, d)}
@@ -411,7 +411,7 @@ export function ClockBar({ run }: { run: RunState }) {
         </span>
         <span
           className={`clock-fatigue fat-${fat.ratio < 0.5 ? 0 : fat.ratio < 0.8 ? 1 : fat.ratio < 1 ? 2 : 3}`}
-          title={`오늘 몸을 쓴 시간 ${fmtDuration(fat.min)} / ${fmtDuration(FATIGUE_LIMIT)}. 넘으면 시간당 체력 -2, 멘탈 -1. 쉬면 풀린다`}
+          title={`오늘 몸을 쓴 시간 ${fmtDuration(fat.min)} / ${fmtDuration(FATIGUE_LIMIT)}. 넘으면 한 시간마다 체력이 깎이고 무리할수록 크게 깎인다 (-1, -1, -2, -2, -3…). 쉬면 풀린다`}
         >
           <ItemIcon id="ui-fatigue" size={16} /> {fat.word}
           <span className="fat-bar">
@@ -587,6 +587,7 @@ export function ActionsPanel({
   });
 
   const late = run.clock >= run.dayEnd;
+  const tired = fatigue(run);
   // 해가 져도 캠프에서는 모닥불 가 저녁 일이 남아 있다
   const anyOpen = groups.some((g) => g.options.some((o) => !o.disabled && (!late || o.kind === 'night')));
   const done = (late && !anyOpen) || !!run.pendingEnding;
@@ -623,6 +624,15 @@ export function ActionsPanel({
         <div className={`sunset-warn ${run.clock + home.minutes > SUNSET ? 'late' : ''}`} role="status">
           <ItemIcon id="ui-dusk" size={18} /> 해가 기운다. 캠프까지 {fmtDuration(home.minutes)} —{' '}
           {run.clock + home.minutes > SUNSET ? '지금 떠나도 어두워진 뒤에 닿는다. 숲길은 위험하다.' : '슬슬 돌아갈 채비를 하자.'}
+        </div>
+      )}
+      {!late && tired.ratio >= 0.8 && (
+        <div className={`sunset-warn ${tired.ratio >= 1 ? 'late' : ''}`} role="status">
+          <ItemIcon id="ui-fatigue" size={18} />{' '}
+          {tired.ratio >= 1
+            ? '지쳤다. 더 일하면 한 시간마다 체력이 깎이고, 무리할수록 크게 깎인다. 쉬거나 하루를 접자.'
+            : `지쳐 간다. ${fmtDuration(FATIGUE_LIMIT - tired.min)} 더 일하면 체력이 깎이기 시작한다.`}{' '}
+          (낮잠 1시간 반, 푹 쉬기 4시간만큼 피로가 풀린다)
         </div>
       )}
       {report && (
@@ -717,6 +727,7 @@ export function ActionsPanel({
                       )}
                     </span>
                     {o.desc && <span className="option-desc">{o.desc}</span>}
+                    {o.strain && !o.disabled && <span className="option-desc warn">과로: 체력 -{o.strain}</span>}
                     {o.disabled && <span className="option-desc bad">{o.disabled}</span>}
                     {confirm === key && <span className="option-desc warn"><ItemIcon id="ui-warning" size={16} /> {o.confirm} — 한 번 더 누르면 실행</span>}
                   </span>

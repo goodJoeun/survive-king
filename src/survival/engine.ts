@@ -43,8 +43,10 @@ import {
   type RunState,
   STATUS_INFO,
   WEATHER_INFO,
+  bal,
   baseStage,
   boardingBonus,
+  byDay,
   clamp,
   companions,
   hasItem,
@@ -212,6 +214,10 @@ export function createRun(o: NewRunOptions): RunState {
 
 // ─────────────── 하루 시작 ───────────────
 
+function hasRoof(s: RunState): boolean {
+  return s.facilities.includes('hut') || s.facilities.includes('shelter');
+}
+
 function rollWeather(ctx: Ctx, yesterday: Weather): Weather {
   const s = ctx.s;
   if (s.day === 1) return ctx.rng.chance(0.6) ? 'sunny' : 'cloudy';
@@ -219,7 +225,7 @@ function rollWeather(ctx: Ctx, yesterday: Weather): Weather {
     sunny: 30,
     cloudy: 22,
     rain: 18,
-    storm: s.day >= 21 ? 9 : 6,
+    storm: byDay(bal(s).stormWeight, s.day, 6),
     hot: 14,
     fog: 10,
   };
@@ -260,8 +266,12 @@ function startDay(s: RunState, first = false): void {
   s.timeline = [];
   s.walkedToday = [];
   s.flags.workMin = 0;
+  s.flags.restCount = 0;
+  if (bal(s).harvestLate.some(([d]) => d === s.day)) s.alerts.push('🍂 섬이 야위어 간다. 채집한 곳이 예전만큼 빨리 차지 않는다.');
+  if (bal(s).eventHarm.some(([d]) => d > 1 && d === s.day)) s.alerts.push('⚠️ 섬이 거칠어진다. 이제 사건에서 다치면 더 크게 다친다.');
+  if (s.day >= BALANCE.exposureFromDay && !hasRoof(s)) s.alerts.push('🌙 지붕이 없다. 오늘 밤 이슬을 맞으면 체력이 깎인다 — 자재 3이면 임시 쉼터를 지을 수 있다.');
   // 밤사이 열매가 다시 열리고 파도가 새 표류물을 가져온다. 많이 훑은 곳은 하룻밤에 다 차지 않는다
-  const regrow = BALANCE.harvestRegrow * (s.weather === 'rain' || s.weather === 'storm' ? 1.5 : 1);
+  const regrow = bal(s).harvestRegrow * byDay(bal(s).harvestLate, s.day, 1) * (s.weather === 'rain' || s.weather === 'storm' ? 1.5 : 1);
   for (const k of Object.keys(s.flags)) {
     if (!k.startsWith('hv_')) continue;
     const left = s.flags[k] - regrow;
@@ -378,7 +388,7 @@ function eventWeight(s: RunState, ev: EventDef): number {
   let w = ev.weight ?? 1;
   if (ev.when?.today) w *= 4;
   if (ev.cat === 'D') {
-    w *= 1 + (s.flags.signal ?? 0) * 0.3;
+    w *= (1 + (s.flags.signal ?? 0) * 0.3) * bal(s).rescueWeight;
     if (s.facilities.includes('signal_tower')) w *= 3;
     if (s.path === 'settle') w *= 0.5;
   }
@@ -690,7 +700,7 @@ export function foodSupply(s: RunState): number {
 
 /** 한 사람이 한 끼에 회복하는 양 */
 export function foodRestore(s: RunState): number {
-  let restore: number = BALANCE.foodRestore;
+  let restore: number = bal(s).foodRestore;
   if (s.job === 'chef') restore += 10;
   if (companions(s).some((m) => m.template === 'cook')) restore += 10;
   return restore;
@@ -700,9 +710,9 @@ export const MAX_PORTIONS = 3;
 
 /** 오늘 낮에 움직이고 밤을 지나며 줄어들 양 (어림). 하루 열 시간 보통 일을 한다고 친다 */
 export function expectedDrain(s: RunState, kind: 'food' | 'water'): number {
-  if (kind === 'food') return BALANCE.hungerDrain + Math.round(BALANCE.hungerPerHour[1] * 10);
-  const day = BALANCE.thirstPerHour[1] * 10 * (s.weather === 'hot' ? BALANCE.thirstHotMul : s.weather === 'rain' ? 0.7 : 1);
-  return BALANCE.thirstDrain + (s.weather === 'hot' ? BALANCE.thirstDrainHot : 0) - (s.weather === 'rain' ? 3 : 0) + Math.round(day);
+  if (kind === 'food') return bal(s).hungerDrain + Math.round(bal(s).hungerPerHour[1] * 10);
+  const day = bal(s).thirstPerHour[1] * 10 * (s.weather === 'hot' ? BALANCE.thirstHotMul : s.weather === 'rain' ? 0.7 : 1);
+  return bal(s).thirstDrain + (s.weather === 'hot' ? BALANCE.thirstDrainHot : 0) - (s.weather === 'rain' ? 3 : 0) + Math.round(day);
 }
 
 /**
@@ -732,7 +742,7 @@ export function defaultAllocation(s: RunState): Allocation {
     const f = portionsFor(m.hunger, fr, expectedDrain(s, 'food'), food);
     alloc.food[m.id] = f;
     food -= f;
-    const w = portionsFor(m.thirst, BALANCE.waterRestore, expectedDrain(s, 'water'), water);
+    const w = portionsFor(m.thirst, bal(s).waterRestore, expectedDrain(s, 'water'), water);
     alloc.water[m.id] = w;
     water -= w;
   }
@@ -1002,12 +1012,12 @@ function runNight(ctx: Ctx): void {
     perks.push(`${content.itemMap[id]?.emoji ?? ''} ${text}`);
   };
   for (const m of s.people) {
-    let hungerDrain: number = BALANCE.hungerDrain;
-    let thirstDrain: number = BALANCE.thirstDrain + (s.weather === 'hot' ? BALANCE.thirstDrainHot : 0);
+    let hungerDrain: number = bal(s).hungerDrain;
+    let thirstDrain: number = bal(s).thirstDrain + (s.weather === 'hot' ? BALANCE.thirstDrainHot : 0);
     if (s.weather === 'rain') thirstDrain -= 3;
     if (!m.isPlayer) {
-      hungerDrain += Math.round(BALANCE.hungerPerHour[1] * dayHours);
-      thirstDrain += Math.round(BALANCE.thirstPerHour[1] * dayHours * (s.weather === 'hot' ? BALANCE.thirstHotMul : 1));
+      hungerDrain += Math.round(bal(s).hungerPerHour[1] * dayHours);
+      thirstDrain += Math.round(bal(s).thirstPerHour[1] * dayHours * (s.weather === 'hot' ? BALANCE.thirstHotMul : 1));
     }
     changeGauge(ctx, m, 'hunger', -hungerDrain);
     changeGauge(ctx, m, 'thirst', -thirstDrain);
@@ -1041,12 +1051,22 @@ function runNight(ctx: Ctx): void {
       }
     }
 
+    // 지붕 없는 밤: 이슬과 비바람에 체력이 깎인다
+    if (s.day >= BALANCE.exposureFromDay && !hasRoof(s)) {
+      const wet = (s.weather === 'rain' || s.weather === 'storm') && !hasItem(s, 'tarp');
+      let cold: number = wet ? BALANCE.exposureWet : BALANCE.exposureDry;
+      if (fireLit && !wet) cold = Math.ceil(cold / 2);
+      if (m.isPlayer && hasItem(s, 'sleeping_bag')) cold = Math.floor(cold / 2);
+      changeGauge(ctx, m, 'health', -cold);
+      if (m.isPlayer && cold) addLine(s, `${wet ? '지붕 없이 비바람을 고스란히 맞았다' : '지붕 없이 밤이슬을 맞았다'} (체력 -${cold}).`, 'alert');
+    }
+
     // 회복
     if (m.hunger > 40 && m.thirst > 40) changeGauge(ctx, m, 'health', BALANCE.naturalHeal);
     if (s.facilities.includes('hut')) changeGauge(ctx, m, 'health', BALANCE.hutHeal);
     else if (s.facilities.includes('shelter')) {
       changeGauge(ctx, m, 'health', BALANCE.shelterHeal);
-      if (m.isPlayer && hasItem(s, 'tent')) perk('tent', `텐트 쉼터 체력 +${BALANCE.shelterHeal}`);
+      if (m.isPlayer && hasItem(s, 'tent')) perk('tent', `텐트 쉼터 체력 +${bal(s).shelterHeal}`);
     }
     if (m.isPlayer && hasItem(s, 'sleeping_bag')) {
       changeGauge(ctx, m, 'health', BALANCE.sleepingBagHeal);
@@ -1202,7 +1222,7 @@ function runNight(ctx: Ctx): void {
   if (perks.length) addLine(s, `물건 덕분에: ${perks.join(' · ')}`, 'bonus');
 
   // 모래 위 SOS
-  if (s.flags.sos && !s.pendingEnding && s.day >= BALANCE.sosMinDay && rng.chance(BALANCE.sosDailyChance)) {
+  if (s.flags.sos && !s.pendingEnding && s.day >= BALANCE.sosMinDay && rng.chance(bal(s).sosDailyChance)) {
     s.pendingEnding = { id: 'rescue_heli' };
     night('night.heli_sos', {}, 'bonus');
   }

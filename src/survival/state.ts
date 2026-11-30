@@ -13,12 +13,12 @@ import type {
 } from '../content/types';
 import type { PlaceId } from './world';
 
-/** 밸런싱 전 초안 수치. 한곳에 모아 두고 조정한다. */
+/** 밸런싱 전 초안 수치. 한곳에 모아 두고 조정한다. 난이도 「쉬움」의 값이고, 보통·어려움은 아래 DIFFICULTY 가 덮어쓴다. */
 export const BALANCE = {
   maxDays: 40,
   /** 밤사이 감소량 (낮에는 움직인 시간만큼 따로 준다) */
-  hungerDrain: 11,
-  thirstDrain: 12,
+  hungerDrain: 12,
+  thirstDrain: 13,
   thirstDrainHot: 5,
   /** 낮 동안 시간당 감소량 [가벼운 일, 보통, 힘든 일]. 땡볕 아래 하루 종일 일하면 물 한 통으로는 모자라다 */
   hungerPerHour: [0.7, 1.1, 1.6],
@@ -31,12 +31,20 @@ export const BALANCE = {
   starveDamage: 15,
   dehydrateDamage: 40,
   /** 자연 회복 */
-  naturalHeal: 4,
+  naturalHeal: 3,
   shelterHeal: 4,
   hutHeal: 7,
   sleepingBagHeal: 3,
   restHeal: 14,
   restMental: 8,
+  /** 하루에 여러 번 쉬면 회복이 준다 (첫 번째, 두 번째, …). 그늘 휴식은 반 번으로 친다 */
+  restFalloff: [1, 0.8, 0.6, 0.4, 0.2],
+  /** 지붕 없이 자는 밤: 이 날부터 체력이 깎인다 (마른 밤, 비·폭풍). 모닥불·침낭·방수포가 덜어 준다 */
+  exposureFromDay: 3,
+  exposureDry: 3,
+  exposureWet: 7,
+  /** 과로: 여덟 시간을 넘긴 뒤 한 시간마다 깎이는 체력 (첫 시간, 둘째 시간, …) */
+  overwork: [1, 1, 2, 2, 3],
   /** 구급상자 없이 상처 돌보기: 그 자리에서 아물 확률 (매일 돌보면 감염은 오지 않는다) */
   tendCure: 0.3,
   /** 푹 쉬면 감염이 가라앉을 확률 (항생제가 없어도 버틸 길) */
@@ -62,15 +70,36 @@ export const BALANCE = {
   /** 모래 위 SOS: 이 날부터 매일 발견 확률 */
   sosDailyChance: 0.02,
   sosMinDay: 12,
+  /** 구조 사건(배·비행기·무전)이 나오는 빈도 배율 */
+  rescueWeight: 1,
   /** 구역 채집 고갈: 일거리 한 번에 +1, 밤마다 이만큼 회복 (비 오면 1.5배). 쌓인 만큼 수확이 준다 */
-  harvestRegrow: 1.5,
+  harvestRegrow: 1.4,
   harvestMax: 4,
+  /** 섬이 야위어 간다: [이 날부터, 회복 배율] */
+  harvestLate: [
+    [15, 0.8],
+    [25, 0.6],
+  ],
+  /** 섬이 거칠어진다: [이 날부터, 사건에서 깎이는 체력 배율] */
+  eventHarm: [[1, 1]],
+  /** 지친 몸: [이 날부터, 운이 아닌 판정에서 빼는 확률] */
+  wearyCheck: [[1, 0]],
+  /** 폭풍 가중치: [이 날부터, 가중치] (맑음 30·흐림 22·비 18 사이에서) */
+  stormWeight: [
+    [1, 6],
+    [12, 9],
+    [21, 12],
+  ],
   /** 고갈 단계별 수확 배율 (0, 1, 2, 3, 4단계. 사이 값은 이어서 계산) */
   harvestLeft: [1, 0.8, 0.55, 0.35, 0.2],
   /** 야자숲 코코넛 [최소, 최대] 식량·물, 로프 없이 나무에서 미끄러질 확률 */
   palmFood: [0, 1],
   palmWater: [0, 2],
   palmSlip: 0.08,
+  /** 땔감 1로 끓여 얻는 물 */
+  distillWater: 2,
+  /** 샘물 한 번에 긷는 물 (정글이 메마르면 준다) */
+  springWater: 3,
   /** 날것이 썩기 시작하는 양 (보통, 더운 날) */
   spoilFrom: 10,
   spoilFromHot: 6,
@@ -88,6 +117,85 @@ export const BALANCE = {
   /** 보물섬의 주인: 이만큼 금화를 지니고 섬을 떠나야 한다 */
   treasureGold: 20,
 } as const;
+
+type Widen<T> = T extends number ? number : T extends readonly (readonly number[])[] ? readonly (readonly number[])[] : T extends readonly number[] ? readonly number[] : T;
+export type Balance = { readonly [K in keyof typeof BALANCE]: Widen<(typeof BALANCE)[K]> };
+
+/** 난이도별로 다른 섬 규칙 (적지 않은 값은 BALANCE 그대로) */
+export const DIFFICULTY: Record<Difficulty, Partial<Balance>> = {
+  easy: {},
+  // 섬이 점점 거칠어진다: 물이 더 귀하고, 아흐레쯤부터 다치면 더 아프다
+  normal: {
+    thirstDrain: 17,
+    hungerDrain: 14,
+    thirstPerHour: [1.1, 1.7, 2.4],
+    distillWater: 1,
+    harvestRegrow: 1.0,
+    harvestLate: [
+      [8, 0.8],
+      [14, 0.6],
+      [20, 0.42],
+      [28, 0.32],
+    ],
+    eventHarm: [
+      [1, 1],
+      [9, 1.4],
+      [16, 1.9],
+      [23, 2.4],
+    ],
+    wearyCheck: [
+      [10, 5],
+      [18, 10],
+      [25, 15],
+    ],
+  },
+  // 매서운 섬: 처음부터 물이 귀하고, 날이 갈수록 채집·회복·판정이 모두 나빠지며, 배도 드물게 지나간다
+  hard: {
+    thirstDrain: 19,
+    hungerDrain: 15,
+    thirstPerHour: [1.3, 1.9, 2.8],
+    hungerPerHour: [0.8, 1.3, 1.9],
+    waterRestore: 36,
+    foodRestore: 30,
+    distillWater: 1,
+    harvestRegrow: 0.7,
+    harvestLate: [
+      [8, 0.75],
+      [14, 0.5],
+      [19, 0.3],
+      [25, 0.18],
+    ],
+    eventHarm: [
+      [1, 1],
+      [6, 1.5],
+      [12, 2.2],
+      [18, 3],
+      [24, 4],
+    ],
+    wearyCheck: [
+      [8, 6],
+      [14, 12],
+      [20, 20],
+    ],
+    naturalHeal: 2,
+    shelterHeal: 3,
+    hutHeal: 5,
+    rescueWeight: 0.6,
+  },
+};
+
+export const RULES: Record<Difficulty, Balance> = {
+  easy: { ...BALANCE, ...DIFFICULTY.easy },
+  normal: { ...BALANCE, ...DIFFICULTY.normal },
+  hard: { ...BALANCE, ...DIFFICULTY.hard },
+};
+
+/** 이 판의 난이도에 맞는 수치 */
+export function bal(s: { difficulty: Difficulty }): Balance {
+  return RULES[s.difficulty] ?? RULES.normal;
+}
+
+export const DIFFICULTY_NAME: Record<Difficulty, string> = { easy: '쉬움', normal: '보통', hard: '어려움' };
 
 export interface StatusEntry {
   id: StatusId;
@@ -417,6 +525,13 @@ export const BOARD_BONUS_MAX = 6;
 export function boardingBonus(timeLeft: number): { water: number; food: number } {
   const n = Math.max(0, Math.min(BOARD_BONUS_MAX, Math.floor(timeLeft / BOARD_BONUS_STEP)));
   return { water: Math.ceil(n / 2), food: Math.floor(n / 2) };
+}
+
+/** [이 날부터, 값] 표에서 오늘 값 */
+export function byDay(table: readonly (readonly number[])[], day: number, base: number): number {
+  let v = base;
+  for (const [from, x] of table) if (day >= from) v = x;
+  return v;
 }
 
 export function player(s: RunState): Person {

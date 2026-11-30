@@ -16,7 +16,9 @@ import {
   STATUS_INFO,
   TRAIT_INFO,
   ZONE_NAMES,
+  bal,
   baseStage,
+  byDay,
   clamp,
   companions,
   getItem,
@@ -123,6 +125,12 @@ export function addDelta(ctx: Ctx, key: string, n: number): void {
   if (!n) return;
   ctx.deltas[key] = (ctx.deltas[key] ?? 0) + n;
   ctx.s.page.deltas[key] = (ctx.s.page.deltas[key] ?? 0) + n;
+}
+
+/** 사건에서 깎이는 체력: 날이 갈수록 커진다 */
+function harm(ctx: Ctx, n: number): number {
+  const v = scaled(ctx, n);
+  return v < 0 ? Math.round(v * byDay(bal(ctx.s).eventHarm, ctx.s.day, 1)) : v;
 }
 
 function scaled(ctx: Ctx, n: number): number {
@@ -436,11 +444,11 @@ export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
       for (const [k, v] of Object.entries(e.res as Record<string, number>)) {
         if (RES_IDS.includes(k as ResId)) changeRes(ctx, k as ResId, scaled(ctx, v));
       }
-    } else if ('hp' in e) changeGauge(ctx, p, 'health', scaled(ctx, e.hp as number));
+    } else if ('hp' in e) changeGauge(ctx, p, 'health', harm(ctx, e.hp as number));
     else if ('mental' in e) changeGauge(ctx, p, 'mental', scaled(ctx, e.mental as number));
     else if ('hunger' in e) changeGauge(ctx, p, 'hunger', scaled(ctx, e.hunger as number));
     else if ('thirst' in e) changeGauge(ctx, p, 'thirst', scaled(ctx, e.thirst as number));
-    else if ('allHp' in e) for (const m of s.people) changeGauge(ctx, m, 'health', scaled(ctx, e.allHp as number));
+    else if ('allHp' in e) for (const m of s.people) changeGauge(ctx, m, 'health', harm(ctx, e.allHp as number));
     else if ('allMental' in e) for (const m of s.people) changeGauge(ctx, m, 'mental', scaled(ctx, e.allMental as number));
     else if ('compMental' in e) for (const m of companions(s)) changeGauge(ctx, m, 'mental', e.compMental as number);
     else if ('trust' in e) {
@@ -640,6 +648,11 @@ export function computeChance(ctx: Ctx, check: CheckDef): ChanceBreakdown {
     if (p.health <= 30) {
       chance -= 15;
       parts.push({ why: '체력 낮음', add: -15 });
+    }
+    const weary = byDay(bal(s).wearyCheck, s.day, 0);
+    if (weary) {
+      chance -= weary;
+      parts.push({ why: '쌓인 피로', add: -weary });
     }
     if (kind === 'physical' && p.statuses.some((st) => st.id === 'injury')) {
       chance -= 10;

@@ -17,7 +17,7 @@ import {
   useItemNow,
 } from '../src/survival/engine';
 import { addStatus, makeCtx, rollCheck } from '../src/survival/rules';
-import { BALANCE, GAUGE_INFO, STATUS_INFO, player, type RunState } from '../src/survival/state';
+import { BALANCE, GAUGE_INFO, STATUS_INFO, bal, player, type RunState } from '../src/survival/state';
 
 function run(seed = 'FB', bag: string[] = []): RunState {
   const s = createRun({ seed, job: 'office', difficulty: 'normal', bag, lostItems: [], drifted: false, prepTimeLeft: 0 });
@@ -35,6 +35,7 @@ function atEvent(id: string, bag: string[] = [], seed = 'FB'): RunState {
 describe('배급 (17)', () => {
   it('넘치지 않을 만큼 기본값을 잡는다: 배부름 11 → 2몫, 수분 61 → 0몫', () => {
     const s = run();
+    s.difficulty = 'easy';
     s.weather = 'sunny';
     s.res.food = 5;
     s.res.water = 5;
@@ -45,7 +46,7 @@ describe('배급 (17)', () => {
     expect(a.water.p).toBe(0);
     s.morningQueue = [];
     const next = applyAllocation(s, a);
-    expect(player(next).hunger).toBe(11 + 2 * BALANCE.foodRestore);
+    expect(player(next).hunger).toBe(11 + 2 * bal(s).foodRestore);
     expect(next.res.food).toBe(3);
     expect(next.res.water).toBe(5);
   });
@@ -149,6 +150,35 @@ describe('구조 단서 (15)', () => {
     expect(callShip((s) => (s.flags.rescueLead = 2)).eveningQueue).toContain('D8');
     expect(callShip((s) => s.facilities.push('signal_tower')).eveningQueue).toContain('D8');
     expect(callShip((s) => (s.day = 21)).eveningQueue).toContain('D8');
+  });
+});
+
+describe('편지병도 수색 단서를 거친다 (15)', () => {
+  const float = (patch: (s: RunState) => void) => {
+    for (let i = 0; i < 400; i++) {
+      const s = run(`BOTTLE${i}`);
+      s.phase = 'actions';
+      s.morningQueue = [];
+      s.weather = 'sunny';
+      delete s.flags.wxAt;
+      s.day = 10;
+      s.loc = 'beach';
+      s.clock = 9 * 60;
+      s.flags.bottles = 1;
+      patch(s);
+      const leads = s.flags.rescueLead ?? 0;
+      const after = performAction(s, 'signal', 'bottle').state;
+      const ship = after.chains.some((c) => c.id === 'D8');
+      const lead = (after.flags.rescueLead ?? 0) - leads;
+      if (ship || lead) return { ship, lead };
+    }
+    throw new Error('닿은 병이 없다');
+  };
+
+  it('단서가 모이기 전에는 단서 +1, 모였거나 21일째부터는 구조선', () => {
+    expect(float(() => {})).toEqual({ ship: false, lead: 1 });
+    expect(float((s) => (s.flags.rescueLead = 2))).toEqual({ ship: true, lead: 0 });
+    expect(float((s) => (s.day = 21))).toEqual({ ship: true, lead: 0 });
   });
 });
 

@@ -17,7 +17,7 @@
   stage: 1
   cost: { materials: 3 }
   work: 1
-  desc: 밤사이 체력 회복, 비·폭풍 피해 감소
+  desc: 밤사이 체력 회복, 비·폭풍 피해 감소. 3일째부터 지붕 없이 자면 체력이 깎인다
 
 - id: rain_catcher
   name: 빗물받이
