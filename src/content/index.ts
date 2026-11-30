@@ -6,9 +6,11 @@ import setupRaw from './setup.yaml?raw';
 import linesRaw from './lines.yaml?raw';
 import craftingRaw from './crafting.yaml?raw';
 import arcsRaw from './arcs.yaml?raw';
+import cookingRaw from './cooking.yaml?raw';
 import type {
   ArcDef,
   Cond,
+  DishDef,
   Effect,
   EndingDef,
   EventDef,
@@ -21,7 +23,7 @@ import type {
   RuleDef,
   ScenarioDef,
 } from './types';
-import { ARC_IDS, MAT_IDS, PROP_IDS, RES_IDS, SCENE_IDS, SPY_STATES, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
+import { ARC_IDS, MAT_IDS, PROP_IDS, RES_IDS, SCENE_IDS, SEASONS, SPY_STATES, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
 
 const eventFiles = import.meta.glob('./events/*.yaml', {
   query: '?raw',
@@ -51,6 +53,8 @@ export interface Content {
   recipeMap: Record<string, RecipeDef>;
   arcs: ArcDef[];
   arcMap: Record<string, ArcDef>;
+  dishes: DishDef[];
+  dishMap: Record<string, DishDef>;
 }
 
 function byId<T extends { id: string }>(list: T[]): Record<string, T> {
@@ -78,6 +82,7 @@ function buildContent(): Content {
   const lines = parseYaml<Lines>(linesRaw, 'lines.yaml');
   const crafting = parseYaml<{ mats: MatDef[]; recipes: RecipeDef[] }>(craftingRaw, 'crafting.yaml');
   const arcs = parseYaml<ArcDef[]>(arcsRaw, 'arcs.yaml');
+  const dishes = parseYaml<DishDef[]>(cookingRaw, 'cooking.yaml');
   const events: EventDef[] = [];
   for (const [file, raw] of Object.entries(eventFiles).sort(([a], [b]) => a.localeCompare(b))) {
     const list = parseYaml<EventDef[]>(raw, file);
@@ -103,6 +108,8 @@ function buildContent(): Content {
     recipeMap: byId(crafting.recipes),
     arcs,
     arcMap: byId(arcs),
+    dishes,
+    dishMap: byId(dishes),
   };
 }
 
@@ -121,6 +128,7 @@ const EFFECT_KEYS = new Set([
   'weatherNext', 'ending', 'found', 'moment', 'if', 'fx', 'else', 'spring', 'exile', 'steal', 'recover', 'mat',
   'leadership', 'actorTrust', 'leader', 'arc', 'arcDelay', 'endArc', 'prepare', 'sabotage', 'suspect', 'spy',
   'expel', 'flee', 'rescueLeft', 'loseLeft', 'voyage', 'hull', 'dist', 'revive', 'die', 'how',
+  'warm', 'allWarm', 'wet', 'bedAt', 'path', 'undo', 'seaReturn', 'beacon', 'shipKind',
 ]);
 const PRIMARY_EFFECT_KEYS = [...EFFECT_KEYS].filter(
   (k) => !['delay', 'value', 'by', 'days', 'count', 'fx', 'else', 'how'].includes(k),
@@ -133,6 +141,7 @@ const COND_KEYS = new Set([
   'stage', 'path', 'job', 'chance', 'any', 'not', 'add',
   'arc', 'noArc', 'arcLeft', 'prep', 'prepMin', 'leadershipMin', 'leadershipMax', 'trustMin', 'actorTrustMin',
   'leader', 'spy', 'actorSpy', 'voyage', 'hullMax',
+  'warmMax', 'warmMin', 'wetMin', 'bed', 'nightMax', 'fire', 'season', 'dish', 'dishesMin', 'mat',
 ]);
 const SPECIAL_GAIN = new Set(['random', 'lost', 'wreck']);
 const SPECIAL_ENDINGS = new Set(['rescue']);
@@ -193,6 +202,10 @@ export function validateContent(c: Content = content): string[] {
     }
     for (const k of arr(cond.prep)) if (!prepOk(k)) err(where, `없는 준비 '${String(k)}'`);
     for (const st of arr(cond.spy)) if (st !== 'none' && !SPY_STATES.includes(st as never)) err(where, `없는 끄나풀 상태 '${String(st)}'`);
+    for (const sn of arr(cond.season)) if (!SEASONS.includes(sn as never)) err(where, `없는 계절 '${String(sn)}'`);
+    for (const b of arr(cond.bed)) if (b !== 'camp' && !ZONE_IDS.includes(b as never)) err(where, `없는 잠자리 '${String(b)}'`);
+    for (const d of arr(cond.dish)) if (!c.dishMap[d as string]) err(where, `없는 요리 '${String(d)}'`);
+    for (const m of Object.keys(cond.mat ?? {})) if (!c.matMap[m]) err(where, `없는 재료 '${m}'`);
     for (const sub of cond.any ?? []) checkCond(where, sub);
     if (cond.not) checkCond(where, cond.not);
   };
@@ -236,6 +249,8 @@ export function validateContent(c: Content = content): string[] {
         err(where, `discoverZone: 없는 구역 '${String(e.discoverZone)}'`);
       }
       for (const k of ['arc', 'arcDelay', 'endArc'] as const) if (k in e && !c.arcMap[e[k] as string]) err(where, `${k}: 없는 국면 '${String(e[k])}'`);
+      if ('undo' in e && !prepOk(e.undo)) err(where, `undo: 없는 준비 '${String(e.undo)}'`);
+      if ('path' in e && !['escape', 'settle', 'none'].includes(e.path as string)) err(where, `path: 알 수 없는 값 '${String(e.path)}'`);
       if ('prepare' in e && !prepOk(e.prepare)) err(where, `prepare: 없는 준비 '${String(e.prepare)}'`);
       if ('spy' in e && e.spy !== 'flee' && !SPY_STATES.includes(e.spy as never)) err(where, `spy: 알 수 없는 값 '${String(e.spy)}'`);
       if ('flee' in e && !['alone', 'trusted', 'all'].includes(e.flee as string)) err(where, `flee: 알 수 없는 값 '${String(e.flee)}'`);
@@ -299,7 +314,25 @@ export function validateContent(c: Content = content): string[] {
     });
   }
 
-  for (const f of c.facilities) checkCond(`facility ${f.id}`, f.requires);
+  for (const f of c.facilities) {
+    checkCond(`facility ${f.id}`, f.requires);
+    for (const m of Object.keys(f.mats ?? {})) if (!c.matMap[m]) err(`facility ${f.id}`, `없는 재료 '${m}'`);
+  }
+
+  // 요리
+  const dishIds = new Set<string>();
+  for (const d of c.dishes) {
+    const w = `dish ${d.id}`;
+    if (dishIds.has(d.id)) err(w, '중복 id');
+    dishIds.add(d.id);
+    for (const k of ['name', 'emoji', 'desc'] as const) if (!d[k]) err(w, `${k} 누락`);
+    if (!(d.minutes > 0)) err(w, 'minutes 누락');
+    if (!d.text?.length) err(w, 'text 누락');
+    for (const rk of Object.keys(d.cost ?? {})) if (!RES_IDS.includes(rk as never)) err(w, `cost: 없는 자원 '${rk}'`);
+    for (const m of Object.keys(d.mats ?? {})) if (!c.matMap[m]) err(w, `없는 재료 '${m}'`);
+    if (d.use && !itemOk(d.use)) err(w, `use: 없는 물건 '${d.use}'`);
+    checkCond(w, d.need);
+  }
 
   // 국면: 결말 사건이 있고, 준비마다 문장·장소·시간이 있다
   for (const a of c.arcs) {
@@ -316,6 +349,7 @@ export function validateContent(c: Content = content): string[] {
       if (!(pr.minutes > 0)) err(pw, 'minutes 누락');
       if (pr.place !== 'camp' && !ZONE_IDS.includes(pr.place)) err(pw, `없는 장소 '${pr.place}'`);
       for (const rk of Object.keys(pr.cost ?? {})) if (!RES_IDS.includes(rk as never)) err(pw, `cost: 없는 자원 '${rk}'`);
+      for (const m of Object.keys(pr.mats ?? {})) if (!c.matMap[m]) err(pw, `없는 재료 '${m}'`);
       checkCond(pw, pr.need);
       checkEffects(pw, pr.fx);
     }

@@ -1,0 +1,458 @@
+# N. 밤과 추위: 비에 젖고, 해가 지고, 잘 곳을 찾는 일
+# 체온·젖음·잠자리는 src/survival/climate.ts. nightMax = 오늘 밤 예상 온기, wetMin = 옷이 젖은 정도, bed = 오늘 밤 잠자리
+
+- id: N1
+  cat: N
+  scene: camp
+  title: 첫날 밤의 추위
+  text: 해가 떨어지자 낮의 더위가 거짓말처럼 빠져나갔다. 젖은 모래가 등을 파고든다. 열대의 밤이 이렇게 추운 줄은 여행 책자에 없었다.
+  tone: bad
+  priority: true
+  when: { dayMax: 2, nightMax: 46, noFlag: firstCold, bed: camp }
+  fx: [{ flag: firstCold }]
+  choices:
+    - label: 모래를 파고 몸을 묻는다
+      check: { base: 62, kind: physical, mods: [{ has: shovel, add: 25 }] }
+      ok:
+        text: 낮 동안 데워진 모래가 안쪽에는 아직 따뜻했다. 목만 내놓고 별을 봤다. 게가 와서 인사했다.
+        fx: [{ warm: 18 }, { mental: 2 }]
+      fail:
+        text: 팔수록 축축했다. 물이 나왔다. 우물이라면 성공이었다.
+        fx: [{ wet: 25 }, { warm: -6 }]
+    - label: 야자잎을 긁어모아 덮는다
+      out:
+        text: 잎을 산더미처럼 덮었다. 바스락거려서 잠은 설쳤지만 이는 부딪치지 않았다.
+        fx: [{ warm: 12 }, { mental: -1 }]
+    - label: 제자리 뛰기로 버틴다
+      out:
+        text: 천 번을 뛰었다. 따뜻해졌고, 배가 고파졌고, 다시 추워졌다.
+        fx: [{ warm: 14 }, { hunger: -8 }, { thirst: -4 }]
+    - label: 위스키를 한 모금 마신다
+      need: { has: whiskey }
+      use: whiskey
+      out:
+        text: 목이 타고 가슴이 데워졌다. 구명보트 이야기를 파도에게 들려주다 잠들었다.
+        fx: [{ warm: 24 }, { mental: 6 }, { found: whiskey }]
+
+- id: N2
+  cat: N
+  title: 비에 젖은 저녁
+  text: 옷에서 물이 뚝뚝 떨어진다. 바람이 불 때마다 살이 떨어져 나가는 것 같다. 해는 졌고, 몸은 식어 간다.
+  tone: bad
+  when: { wetMin: 45, weather: [rain, storm, fog, cloudy] }
+  weight: 5
+  repeat: 3
+  choices:
+    - label: 불 앞에서 옷을 벗어 말린다
+      need: { fire: true, res: { wood: 1 } }
+      cost: { wood: 1 }
+      out:
+        text: 옷은 나뭇가지에, 나는 불 앞에. 부끄러움도 같이 말랐다.
+        fx: [{ wet: -80 }, { warm: 26 }]
+    - label: 담요를 두른다
+      need: { has: blanket }
+      out:
+        text: 젖은 옷을 벗고 담요만 둘렀다. 왕의 망토 같았다. 왕은 이를 딱딱 부딪쳤다.
+        fx: [{ wet: -60 }, { warm: 18 }, { found: blanket }]
+    - label: 서로 등을 붙이고 앉는다
+      need: { people: 2 }
+      out:
+        text: 등과 등이 닿자 거기서부터 따뜻해졌다. 아무도 먼저 떨어지지 않았다.
+        fx: [{ allWarm: 14 }, { trust: 6 }, { wet: -15 }]
+    - label: 핫팩을 뜯는다
+      need: { has: hot_pack }
+      use: hot_pack
+      out:
+        text: 흔들고, 주무르고, 품에 넣었다. 문명이 배 위에서 뜨거워졌다.
+        fx: [{ warm: 36 }, { found: hot_pack }]
+    - label: 젖은 채로 버틴다
+      check: { base: 45, kind: physical, mods: [{ warmMin: 50, add: 15 }] }
+      ok:
+        text: 옷이 체온으로 말라 갔다. 김이 나는 나를 원숭이가 신기하게 봤다.
+        fx: [{ wet: -35 }, { warm: -6 }, { hp: -2 }]
+      fail:
+        text: 밤새 떨었다. 아침에 목소리가 나오지 않았다.
+        fx: [{ status: cold }, { warm: -14 }]
+
+- id: N3
+  cat: N
+  scene: camp
+  title: 꺼져 가는 불
+  text: 빗방울이 모닥불에 떨어질 때마다 치익 소리가 난다. 불꽃이 손바닥만 해졌다. 이 불이 꺼지면 이 밤도 꺼진다.
+  tone: bad
+  when: { weather: [rain, storm], facility: campfire, noFacility: stove, bed: camp, res: { wood: 1 } }
+  weight: 4
+  repeat: 4
+  choices:
+    - label: 방수포로 덮어 지킨다
+      need: { hasAny: [tarp, raincoat] }
+      out:
+        text: 방수포를 들고 불 위에 섰다. 팔이 떨어질 것 같을 때쯤 비가 가늘어졌다.
+        fx: [{ warm: 10 }, { hp: -2 }, { mental: 4 }]
+    - label: 버너로 젖은 장작을 살린다
+      need: { has: burner }
+      use: burner
+      out:
+        text: 파란 불꽃이 젖은 장작을 설득했다. 장작이 먼저 포기하고 타올랐다.
+        fx: [{ warm: 12 }, { mental: 5 }, { found: burner }]
+    - label: 송진을 던져 넣는다
+      need: { mat: { resin: 1 } }
+      out:
+        text: 송진이 확 타오르며 빗줄기를 밀어냈다. 얼굴이 환해졌다.
+        fx: [{ mat: resin, count: -1 }, { warm: 14 }, { mental: 5 }]
+    - label: 온몸으로 비를 막는다
+      check: { base: 48, kind: physical }
+      ok:
+        text: 등으로 비를 받고 배로 불을 지켰다. 앞뒤의 온도가 달랐다.
+        fx: [{ wet: 35 }, { warm: 4 }, { mental: 4 }]
+      fail:
+        text: 마지막 불씨가 치익 하고 죽었다. 어둠이 한 번에 왔다.
+        fx: [{ wet: 35 }, { res: { wood: -2 } }, { warm: -10 }, { mental: -6 }]
+    - label: 불은 포기하고 잔다
+      out:
+        text: 불이 꺼지는 것을 끝까지 봤다. 잿더미에서 올라온 마지막 온기를 손에 쥐고 잤다.
+        fx: [{ warm: -6 }, { mental: -4 }]
+
+- id: N4
+  cat: N
+  scene: cave
+  prop: bats
+  title: 동굴의 첫 밤
+  text: 동굴 바닥은 딱딱하고, 천장에서는 물이 떨어지고, 어둠 속에서 누군가 숨을 쉰다. 하나가 아니다. 수백이다. 하지만 마르고, 바람이 없다.
+  tone: neutral
+  priority: true
+  when: { bed: cave, noFlag: caveNight }
+  fx: [{ flag: caveNight }]
+  choices:
+    - label: 입구 가까이에 자리를 잡는다
+      out:
+        text: 빗소리가 들리는 자리에 누웠다. 박쥐들은 안쪽, 나는 바깥쪽. 첫날 밤의 국경선이 그어졌다.
+        fx: [{ mental: 3 }]
+    - label: 안쪽까지 들어가 본다
+      check: { base: 45, kind: physical, mods: [{ hasAny: [flashlight, torch, lighter], add: 25 }] }
+      ok:
+        text: 안쪽 벽에 누군가 새긴 빗금이 있었다. 서른한 개. 마지막 빗금은 길고 깊었다. 그 아래 쓸 만한 것이 남아 있었다.
+        fx: [{ gain: random }, { mental: -2 }]
+      fail:
+        text: 무언가를 밟았다. 물컹했다. 박쥐 수백 마리가 한꺼번에 나를 통과해 나갔다.
+        fx: [{ hp: -5 }, { mental: -6 }]
+    - label: 박쥐들에게 인사한다
+      out:
+        text: '"며칠 신세 지겠습니다." 찍찍. 긍정으로 받아들였다.'
+        fx: [{ mental: 5 }]
+
+- id: N5
+  cat: N
+  scene: cave
+  title: 동굴 속의 빗소리
+  text: 밖에서는 세상이 젖어 가는데 이 안은 마르다. 물방울 떨어지는 소리가 시계처럼 일정하다. 처음으로, 비 오는 밤이 싫지 않다.
+  tone: good
+  when: { bed: cave, weather: [rain, storm], flag: caveNight }
+  weight: 4
+  repeat: 4
+  choices:
+    - label: 벽에 오늘을 그린다
+      out:
+        text: 숯으로 그렸다. 비, 나, 물고기 세 마리. 만 년 뒤의 누군가가 제사 그림으로 오해할 것이다.
+        fx: [{ mental: 10 }]
+    - label: 떨어지는 물을 받아 둔다
+      out:
+        text: 비 오는 날의 동굴은 부자다. 잎을 말아 놓은 자리마다 물이 고였다.
+        fx: [{ res: { water: 3 } }]
+    - label: 다 같이 무서운 이야기를 한다
+      need: { people: 2 }
+      out:
+        text: 가장 무서운 이야기는 '월요일 아침 회의'였다. 다들 비명을 질렀다.
+        fx: [{ trust: 5 }, { allMental: 8 }]
+
+- id: N6
+  cat: N
+  scene: wreck
+  title: 삐걱이는 선실
+  text: 파도가 칠 때마다 배 전체가 신음한다. 선실은 기울었지만 비는 들지 않는다. 침대가 있다. 진짜 침대다. 벽에 붙어 있다는 게 문제지만.
+  tone: neutral
+  when: { bed: wreck }
+  repeat: 4
+  weight: 4
+  choices:
+    - label: 기운 침대에서 그대로 잔다
+      out:
+        text: 벽과 매트리스 사이에 끼어 잤다. 크루즈 특실이다. 환불은 안 된다.
+        fx: [{ mental: 5 }, { hp: 2 }]
+    - label: 선실 서랍을 뒤진다
+      check: { base: 50, kind: luck }
+      ok:
+        text: 서랍이 물에 불어 안 열렸다. 부쉈다. 누군가의 여행이 조금 들어 있었다.
+        fx: [{ gain: wreck }]
+      fail:
+        text: 서랍 안에 있던 건 게였다. 게도 세 들어 살고 있었다.
+        fx: [{ hp: -3 }]
+    - label: 밤새 물 높이를 지켜본다
+      out:
+        text: 밀물이 문턱까지 왔다가 돌아갔다. 한숨도 못 잤다. 안 잠겼으니 됐다.
+        fx: [{ hp: -3 }, { mental: -2 }]
+
+- id: N7
+  cat: N
+  title: 모기의 밤
+  text: 웨에엥. 귓가에 한 마리. 잡았다. 웨에엥. 두 마리. 이 섬의 진짜 주인이 누구인지 알게 되는 밤이다.
+  tone: bad
+  when: { weather: [hot, cloudy, sunny], season: [dry, mild, rainy] }
+  repeat: 7
+  choices:
+    - label: 모기장을 친다
+      need: { has: mosquito_net }
+      out:
+        text: 얇은 그물 한 장으로 세상이 둘로 나뉘었다. 바깥은 전쟁, 안쪽은 평화.
+        fx: [{ mental: 8 }, { hp: 3 }, { found: mosquito_net }]
+    - label: 젖은 잎을 태워 연기를 피운다
+      need: { fire: true, res: { wood: 1 } }
+      cost: { wood: 1 }
+      out:
+        text: 연기에 모기도 쓰러지고 나도 쓰러질 뻔했다. 무승부라면 승리다.
+        fx: [{ mental: 2 }]
+    - label: 진흙을 바른다
+      need: { zone: mangrove }
+      out:
+        text: 머리부터 발끝까지 진흙을 발랐다. 모기가 나를 바위로 착각했다. 동료가 있었다면 동료도 그랬을 것이다.
+        fx: [{ mental: 1 }]
+    - label: 긁으며 버틴다
+      check: { base: 55, kind: luck }
+      ok:
+        text: 서른두 군데. 세다 보니 잠들었다.
+        fx: [{ mental: -5 }]
+      fail:
+        text: 긁은 자리가 덧났다. 열이 난다.
+        fx: [{ mental: -5 }, { status: infection }]
+
+- id: N8
+  cat: N
+  title: 동료의 기침
+  text: '{actor}이(가) 밤새 기침을 한다. 괜찮다고 하는 목소리가 이미 괜찮지 않다. 이마가 뜨겁다.'
+  tone: bad
+  actor: any
+  when: { people: 2, any: [{ season: rainy }, { season: storm }, { weather: [rain, storm] }], dayMin: 4 }
+  repeat: 6
+  choices:
+    - label: 감기약을 준다
+      need: { has: cold_medicine }
+      use: cold_medicine
+      out:
+        text: '{actor}이(가) 알약을 삼키고 오래 나를 봤다. "이거… 마지막 아니에요?" 아니라고 했다. 맞았다.'
+        fx: [{ actorTrust: 18 }, { leadership: 4 }, { found: cold_medicine }]
+    - label: 약초차를 달여 먹인다
+      need: { mat: { herb: 1 }, fire: true }
+      out:
+        text: 쓴 차를 불어 식혀 가며 먹였다. 새벽쯤 숨소리가 고르게 펴졌다.
+        fx: [{ mat: herb, count: -1 }, { actorTrust: 12 }, { trust: 3 }, { leadership: 3 }]
+    - label: 내 이불을 덮어 준다
+      need: { hasAny: [sleeping_bag, blanket, grass_blanket] }
+      out:
+        text: 이불을 덮어 주고 나는 불 쪽으로 돌아누웠다. 등이 시렸다. 잠은 잘 왔다.
+        fx: [{ actorTrust: 14 }, { warm: -14 }, { leadership: 3 }]
+    - label: 물수건을 갈아 준다
+      check: { base: 55, kind: luck }
+      ok:
+        text: 밤새 물수건을 갈았다. 아침에 {actor}이(가) 먼저 일어나 불을 피우고 있었다.
+        fx: [{ actorTrust: 10 }, { hp: -3 }]
+      fail:
+        text: 아침이 되자 나도 기침을 했다. 둘이서 번갈아 콜록거렸다.
+        fx: [{ actorTrust: 8 }, { status: cold }]
+    - label: 자리를 떨어뜨려 놓는다
+      out:
+        text: 옮으면 다 같이 끝이다. 맞는 말이었고, 맞는 말이라 아무도 대답하지 않았다.
+        fx: [{ actorTrust: -12 }, { trust: -3 }]
+
+- id: N9
+  cat: N
+  scene: camp
+  title: 장마의 시작
+  text: 빗소리가 사흘째 끊이지 않는다. 이불도 장작도 마음도 눅눅하다. 곰팡이가 신발을 먼저 차지했다.
+  tone: bad
+  when: { season: rainy, dayMin: 10 }
+  choices:
+    - label: 장작을 지붕 밑으로 옮긴다
+      need: { facilityAny: [lean_to, shelter, hut] }
+      out:
+        text: 마른 장작을 품에 안아 옮겼다. 사람보다 장작이 먼저 들어간 집이다.
+        fx: [{ res: { wood: 2 } }, { wet: 20 }]
+    - label: 도랑을 파서 물길을 돌린다
+      check: { base: 58, kind: physical, mods: [{ has: shovel, add: 25 }] }
+      ok:
+        text: 캠프를 둘러 물길이 생겼다. 성을 지으면 이런 기분일까.
+        fx: [{ wet: 25 }, { mental: 5 }, { flag: ditch }]
+      fail:
+        text: 물길은 캠프를 정확히 관통했다. 설계 오류다.
+        fx: [{ wet: 45 }, { res: { wood: -2, rice: -1 } }, { mental: -4 }]
+    - label: 빗소리를 들으며 쉰다
+      out:
+        text: 아무 데도 가지 않았다. 빗소리 위에 누워 있으니 섬이 배처럼 흔들렸다.
+        fx: [{ hp: 6 }, { mental: 2 }]
+
+- id: N10
+  cat: N
+  scene: camp
+  title: 물이 차오르는 잠자리
+  text: 등이 차가워서 깼다. 물이다. 밀물과 빗물이 손을 잡고 캠프 안까지 들어왔다.
+  tone: bad
+  when: { weather: [rain, storm], bed: camp, noFacility: [hut, bed], noFlag: ditch, dayMin: 5 }
+  repeat: 8
+  choices:
+    - label: 짐부터 높은 데로 올린다
+      check: { base: 60, kind: physical, mods: [{ people: 3, add: 15 }] }
+      ok:
+        text: 어둠 속에서 짐을 던져 올렸다. 나는 젖었고 쌀은 안 젖었다. 순서가 맞다.
+        fx: [{ wet: 45 }, { hp: -2 }]
+      fail:
+        text: 손에 잡히는 것부터 올렸다. 올리고 보니 빈 병과 슬리퍼였다.
+        fx: [{ wet: 55 }, { res: { food: -2, rice: -2, wood: -1 } }]
+    - label: 사람부터 깨운다
+      need: { people: 2 }
+      out:
+        text: 이름을 하나씩 불렀다. 짐은 조금 떠내려갔고, 사람은 아무도 떠내려가지 않았다.
+        fx: [{ wet: 45 }, { res: { food: -1, wood: -1 } }, { trust: 8 }, { leadership: 3 }]
+    - label: 그냥 앉아서 아침을 기다린다
+      out:
+        text: 무릎까지 찬 물에 앉아 있었다. 발가락이 할머니가 됐다.
+        fx: [{ wet: 60 }, { warm: -12 }, { mental: -6 }]
+
+- id: N11
+  cat: N
+  scene: camp
+  title: 별이 쏟아지는 포근한 밤
+  text: 바람이 자고, 불은 낮게 타고, 이불은 말랐다. 오랜만에 몸 어디도 시리지 않다.
+  tone: good
+  when: { weather: [sunny, cloudy, hot], not: { nightMax: 64 }, dayMin: 3 }
+  repeat: 6
+  choices:
+    - label: 늦게까지 불을 본다
+      out:
+        text: 불을 보고 있으면 시간이 어디로 가는지 알 수 없다. 모르는 채로 두었다.
+        fx: [{ mental: 8 }]
+    - label: 일찍 잔다
+      out:
+        text: 눈을 감았다 뜨니 아침이었다. 꿈도 없었다. 사치다.
+        fx: [{ hp: 7 }]
+    - label: 하모니카를 분다
+      need: { has: harmonica }
+      out:
+        text: 세 곡을 다 불고 처음부터 다시 불었다. 어둠 속에서 누군가 따라 흥얼거렸다. 바람이었을지도 모른다.
+        fx: [{ allMental: 10 }, { found: harmonica }]
+
+- id: N12
+  cat: N
+  scene: camp
+  title: 하룻밤만 재워 주세요
+  text: 비 오는 밤, 덤불에서 젖은 사람이 걸어 나왔다. 입술이 파랗다. 불을 보더니 그 자리에 주저앉았다.
+  tone: neutral
+  prop: castaway
+  when: { weather: [rain, storm], fire: true, bed: camp, peopleMax: 4, dayMin: 5 }
+  choices:
+    - label: 불 가까이 앉히고 먹을 것을 나눈다 (식량 1, 물 1)
+      need: { res: { food: 1, water: 1 } }
+      cost: { food: 1, water: 1 }
+      out:
+        text: 한참 만에 입이 열렸다. "섬 반대편에서 사흘을 걸었어요. 연기가 보여서." 다음 날 아침에도 그 사람은 떠나지 않았다.
+        fx: [{ join: generic }, { leadership: 4 }, { mental: 6 }]
+    - label: 라면을 끓여 준다 (컵라면 1, 물 1)
+      need: { res: { ramen: 1, water: 1 }, hasAny: [pot, clay_pot] }
+      cost: { ramen: 1, water: 1 }
+      out:
+        text: 그 사람은 국물까지 다 마시고 울었다. 라면 하나로 사람 하나를 얻었다. 이보다 좋은 거래는 없었다.
+        fx: [{ join: generic }, { trust: 10 }, { mental: 12 }, { found: ramen }, { moment: 비 오는 밤 라면 한 그릇으로 동료를 얻었다 }]
+    - label: 불만 쬐고 가라고 한다
+      out:
+        text: 새벽에 보니 자리가 비어 있었다. 젖은 발자국 옆에 조개껍데기 하나가 놓여 있었다. 고맙다는 뜻이겠지.
+        fx: [{ mat: shell, count: 2 }, { mental: -3 }]
+    - label: 쫓아낸다
+      out:
+        text: 어둠 속으로 사라지는 등을 봤다. 비가 그 등을 지웠다. 잠이 오지 않았다.
+        fx: [{ mental: -10 }, { leadership: -4 }]
+
+- id: N13
+  cat: N
+  scene: camp
+  title: 몸살
+  text: 뼈마디마다 작은 사람이 들어앉아 망치질을 한다. 어제 젖은 채로 잔 값이다.
+  tone: bad
+  time: morning
+  when: { status: cold }
+  priority: true
+  repeat: 5
+  choices:
+    - label: 오늘은 누워 있는다
+      out:
+        text: 하루를 통째로 이불 속에 넣었다. 저녁쯤 되자 망치질이 멎었다.
+        fx: [{ actions: -2 }, { hp: 10 }, { cure: cold }]
+    - label: 감기약을 먹고 일어난다
+      need: { has: cold_medicine }
+      use: cold_medicine
+      out:
+        text: 약 기운에 조금 붕 떠서 걸었다. 땅이 푹신했다.
+        fx: [{ cure: cold }, { found: cold_medicine }]
+    - label: 고추장을 한 숟갈 떠먹는다
+      need: { has: gochujang }
+      use: gochujang
+      out:
+        text: 땀이 쏟아졌다. 감기와 고추장이 배 속에서 싸웠다. 고추장이 이겼다.
+        fx: [{ cure: cold }, { mental: 5 }, { warm: 15 }, { found: gochujang }]
+    - label: 참고 일한다
+      check: { base: 50, kind: physical }
+      ok:
+        text: 움직이니 오히려 나았다. 몸이 아픈 걸 잊을 만큼 할 일이 많다.
+        fx: [{ hp: -2 }]
+      fail:
+        text: 일하다 주저앉았다. 식은땀이 모래를 적셨다.
+        fx: [{ hp: -8 }, { thirst: -10 }]
+
+- id: N14
+  cat: N
+  scene: lighthouse
+  title: 등대에서의 밤
+  text: 나선 계단 아래 자리를 폈다. 벽이 바람을 막고, 바람은 벽에 대고 밤새 하소연한다. 꼭대기 어딘가에서 유리가 달그락거린다.
+  tone: neutral
+  when: { bed: lighthouse }
+  repeat: 4
+  weight: 4
+  choices:
+    - label: 꼭대기에 올라 바다를 본다
+      need: { prep: light.stairs }
+      out:
+        text: 등실에 앉아 밤바다를 봤다. 아주 멀리, 불빛 하나가 천천히 지나갔다. 저 배는 이 자리에 등대가 있었다는 걸 기억할까.
+        fx: [{ mental: 8 }, { inc: logPages }, { beacon: 2 }]
+    - label: 등대지기의 침대를 정리한다
+      out:
+        text: 먼지를 털자 이불 밑에서 편지 묶음이 나왔다. 부치지 못한 편지였다. 읽지 않고 제자리에 두었다.
+        fx: [{ mental: 4 }, { hp: 3 }]
+    - label: 벽에 기대 바람 소리를 듣는다
+      out:
+        text: 바람이 휘파람으로 노래를 불렀다. 아는 노래 같았는데, 끝까지 제목이 생각나지 않았다.
+        fx: [{ mental: 2 }]
+
+- id: N15
+  cat: N
+  scene: camp
+  title: 온기를 나누는 법
+  text: 추운 밤이다. 이불은 모자라고 사람은 넘친다. 다들 말없이 서로의 이불 끝을 보고 있다.
+  tone: neutral
+  when: { people: 2, nightMax: 44 }
+  repeat: 6
+  weight: 2
+  choices:
+    - label: 둥글게 모여 자자고 한다
+      check: { base: 62, kind: social }
+      ok:
+        text: 한가운데 자리를 한 시간마다 바꿨다. 펭귄에게서 배운 방법이라고 했다. 아무도 묻지 않았지만.
+        fx: [{ allWarm: 16 }, { trust: 7 }, { leadership: 3 }]
+      fail:
+        text: 누가 코를 골고 누가 발이 찬지로 다퉜다. 다들 따로 떨며 잤다.
+        fx: [{ allWarm: -6 }, { trust: -4 }]
+    - label: 내 것을 내놓는다
+      need: { hasAny: [sleeping_bag, blanket, grass_blanket, hide_vest] }
+      out:
+        text: 내 이불을 가운데에 펼쳤다. 잠시 뒤 이불이 하나둘 겹쳐졌다. 커다란 이불 하나가 됐다.
+        fx: [{ allWarm: 14 }, { trust: 12 }, { leadership: 6 }, { if: { has: grass_blanket }, fx: [{ found: grass_blanket }] }]
+    - label: 각자 알아서 잔다
+      out:
+        text: 밤이 길었다. 다음 날 아침 인사가 짧았다.
+        fx: [{ trust: -4 }, { warm: -4 }]

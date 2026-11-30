@@ -210,6 +210,9 @@
     - label: 고개를 젓고 손을 흔든다
       out:
         cases:
+          - when: { flag: caveHome }
+            text: 손을 흔들어 배를 보냈다. 동굴로 돌아와 불씨를 살피고, 벽의 빗금 옆에 빗금을 하나 더 그었다. 잘 그어졌다.
+            fx: [{ ending: cave_hermit }]
           - when: { prep: home.letter }
             text: 편지 한 통을 부탁하고 손을 흔들었다. 배가 멀어진 뒤 오두막으로 돌아와 문패를 똑바로 걸었다. '구조 사절'.
             fx: [{ ending: paradise }]

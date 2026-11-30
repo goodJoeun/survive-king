@@ -123,7 +123,7 @@
           - { any: [{ prep: heli.letters }, { flag: sos }], add: 14 }
           - { prep: heli.wind, add: 8 }
           - { flag: vigil, add: 6 }
-          - { facility: signal_tower, add: 10 }
+          - { any: [{ facility: signal_tower }, { flag: lightOn }], add: 10 }
           - { weather: [fog, storm], add: -25 }
           - { weather: [rain], add: -10 }
       ok:
@@ -349,7 +349,7 @@
   text: 저녁 하늘이 새로 까맣다. 섬의 모든 새가 한 방향으로 날아간다. 바다 저편 구름의 벽이 어제보다 높다. 우기의 끝에 오는 큰 놈이다.
   tone: bad
   priority: true
-  when: { dayMin: 33, noArc: storm, noFlag: stormDone }
+  when: { dayMin: 33, noArc: storm, noFlag: [stormDone, volcanoIsle] }
   choices:
     - label: 지금부터 준비한다
       out:
@@ -449,7 +449,7 @@
     - label: 동굴 안쪽으로 파고든다
       need: { flagMin: { stormAt: 2 }, not: { flagMin: { stormAt: 3 } } }
       check:
-        base: 55
+        base: 47
         kind: normal
         mods:
           - { prep: storm.cave, add: 28 }
@@ -493,13 +493,13 @@
         text: 날아온 판자에 맞았다. 쓰러지면서도 문은 닫았다. 바깥에서.
         fx: [{ chain: T5, delay: 0 }, { trust: 12 }, { leadership: 6 }, { hp: -26 }, { status: injury }]
     - label: 바닥에 납작 엎드려 지나가기를 빈다
-      check: { base: 40, kind: luck, mods: [{ prepMin: { storm: 3 }, add: 12 }, { has: charm, add: 10 }] }
+      check: { base: 32, kind: luck, mods: [{ prepMin: { storm: 3 }, add: 14 }, { has: charm, add: 10 }] }
       ok:
         text: 모래에 얼굴을 묻고 아는 이름을 전부 불렀다. 이름이 떨어질 무렵 바람이 한풀 꺾였다.
         fx: [{ chain: T5, delay: 0 }, { hp: -4 }]
       fail:
         text: 바람이 나를 종잇장처럼 뒤집었다. 몇 바퀴를 굴렀는지 모른다.
-        fx: [{ chain: T5, delay: 0 }, { hp: -20 }]
+        fx: [{ chain: T5, delay: 0 }, { hp: -26 }]
 
 - id: T5
   cat: R
@@ -511,16 +511,16 @@
   choices:
     - label: 쌓아 둔 둑 뒤에서 버틴다
       need: { prep: storm.ditch }
-      check: { base: 62, kind: physical, mods: [{ prep: storm.high, add: 15 }, { prep: storm.hands, add: 8 }] }
+      check: { base: 52, kind: physical, mods: [{ prep: storm.high, add: 15 }, { prep: storm.hands, add: 8 }] }
       ok:
         text: 물은 도랑을 타고 돌아 나갔다. 손의 물집이 터졌지만, 둑은 터지지 않았다.
         fx: [{ chain: T6, delay: 0 }]
       fail:
         text: 둑 한쪽이 무너졌다. 물이 허리까지 찼다가 빠졌다. 많은 것이 같이 빠졌다.
-        fx: [{ hp: -14 }, { res: { food: -4, water: -4, wood: -4, materials: -4 } }, { chain: T6, delay: 0 }]
+        fx: [{ hp: -20 }, { res: { food: -4, water: -4, wood: -4, materials: -4 } }, { chain: T6, delay: 0 }]
     - label: 높은 곳으로 기어오른다
       check:
-        base: 45
+        base: 38
         kind: physical
         mods:
           - { prep: storm.high, add: 18 }
@@ -532,7 +532,7 @@
         fx: [{ chain: T6, delay: 0 }, { hp: -4 }]
       fail:
         text: 물살에 발이 걸려 한참을 떠내려갔다. 야자나무 하나가 나를 받아 주었다.
-        fx: [{ hp: -18 }, { lose: random }, { chain: T6, delay: 0 }]
+        fx: [{ hp: -24 }, { lose: random }, { chain: T6, delay: 0 }]
     - label: 떠내려가는 사람의 손을 잡는다
       need: { people: 2 }
       check: { base: 45, kind: physical, mods: [{ prep: storm.hands, add: 25 }, { trustMin: 60, add: 8 }] }
@@ -554,7 +554,7 @@
   choices:
     - label: 정상의 마지막 봉화에 불을 붙인다
       need: { prep: storm.beacon }
-      check: { base: 78, kind: luck, mods: [{ any: [{ arc: heli }, { arc: ship }], add: 12 }, { facility: signal_tower, add: 10 }] }
+      check: { base: 68, kind: luck, mods: [{ any: [{ arc: heli }, { arc: ship }], add: 12 }, { facility: signal_tower, add: 10 }] }
       ok:
         text: 바위 틈의 장작은 젖지 않았다. 불길이 치솟자 순찰선이 길게 뱃고동을 울렸다. 이번에는 확실히 들었다.
         fx: [{ ending: storm_dawn }]
@@ -562,7 +562,7 @@
         text: 불은 붙었지만 순찰선은 섬 반대편을 돌고 있었다. 연기가 다 탈 때까지 손을 흔들었다.
         fx: [{ chain: T7, delay: 0 }]
     - label: 부서진 것들로 SOS를 쓴다
-      check: { base: 30, kind: luck, mods: [{ any: [{ arc: heli }, { arc: ship }], add: 25 }, { hasAny: [flare, mirror], add: 15 }, { flag: sos, add: 8 }] }
+      check: { base: 32, kind: luck, mods: [{ any: [{ arc: heli }, { arc: ship }], add: 25 }, { hasAny: [flare, mirror], add: 15 }, { flag: sos, add: 8 }] }
       ok:
         text: 집이었던 판자로 글씨를 썼다. 순찰선이 속도를 줄였다. 집이 마지막으로 우리를 도왔다.
         fx: [{ ending: storm_dawn }]

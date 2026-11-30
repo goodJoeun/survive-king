@@ -194,6 +194,24 @@
       cost: { materials: 3 }
       desc: 하루에 가는 거리가 늘어난다
       text: 장대를 세우고 이어 붙인 천을 매달았다. 바람이 들어차자 배가 살짝 앞으로 나갔다. 나도 모르게 환호했다.
+    - id: oars
+      label: 노 깎기
+      emoji: "🪵"
+      place: camp
+      minutes: 90
+      effort: 1
+      cost: { wood: 2 }
+      desc: 바람이 죽어도 나아갈 수 있게. 바다에서 힘쓰는 일이 쉬워진다
+      text: 넓적한 나무를 깎고 사포 대신 모래로 문질렀다. 손에 맞을 때까지 세 번을 다시 깎았다.
+    - id: caulk
+      label: 송진으로 틈 메우기
+      emoji: "🟠"
+      place: beach
+      minutes: 90
+      effort: 1
+      mats: { resin: 2 }
+      desc: 물이 새지 않게. 선체가 튼튼해진다
+      text: 녹인 송진을 틈마다 부었다. 손끝이 다 데었지만, 이제 바다는 바깥에만 있다.
     - id: hull
       label: 선체 덧대기
       emoji: "🔨"
@@ -228,9 +246,19 @@
       place: beach
       minutes: 120
       effort: 2
-      need: { prep: voyage.sail }
-      desc: 앞바다를 한 바퀴 돈다. 배의 버릇을 알게 된다
-      text: 앞바다를 한 바퀴 돌았다. 배는 왼쪽으로 기우는 버릇이 있고, 나는 오른쪽으로 넘어지는 버릇이 있다. 궁합이 좋다.
+      need: { any: [{ prep: voyage.sail }, { prep: voyage.oars }] }
+      desc: 앞바다에 처음 띄워 본다. 무슨 일이 일어날지는 띄워 봐야 안다 (이것 없이는 떠날 수 없다)
+      text: 통나무를 깔고 배를 물까지 밀었다. 배가 처음으로 바다에 닿는 소리가 났다.
+      fx: [{ chain: VT, delay: 0 }]
+    - id: course
+      label: 항로 정하기
+      emoji: "🧭"
+      place: peak
+      minutes: 60
+      effort: 0
+      desc: 어느 바다로 나갈 것인가. 아는 것이 많을수록 고를 길이 많다 (이것 없이는 떠날 수 없다)
+      text: 정상 바위에 앉아 바다를 사방으로 나눠 봤다. 어느 쪽에나 바다가 있었다.
+      fx: [{ chain: VC, delay: 0 }]
     - id: bye
       label: 섬에 작별 인사
       emoji: "🌅"
@@ -301,7 +329,7 @@
       minutes: 60
       effort: 0
       cost: { wood: 1 }
-      desc: 오두막 문에 걸 이름
+      desc: 문간에 걸 이름
       text: 문패를 깎았다. 이름을 새기는데 획 하나하나가 낯설었다. 오랫동안 불린 적 없는 이름이다.
     - id: fence
       label: 텃밭 울타리 치기
@@ -310,6 +338,7 @@
       minutes: 90
       effort: 1
       cost: { materials: 2 }
+      need: { facility: garden }
       desc: 원숭이와 염치를 나누는 경계
       text: 텃밭에 울타리를 쳤다. 원숭이들이 와서 보더니 문을 찾았다. 문도 만들었다.
     - id: letter
@@ -417,4 +446,205 @@
       need: { people: 2 }
       desc: 바람 속에서 아무도 잃지 않으려면. 신뢰가 오른다
       text: 허리에 줄을 하나씩 감고 서로 이었다. 한 사람이 넘어지면 다 같이 넘어지고, 다 같이 일어난다.
+      fx: [{ trust: 6 }, { leadership: 3 }]
+
+- id: beacon
+  name: 봉화 당번
+  emoji: "🗼"
+  desc: 신호탑을 세웠다. 저녁마다 봉화를 지키면 '발견'이 쌓이고, 누군가 그 빛을 알아본다. 궂은 날에는 빛이 멀리 가지 못한다.
+  tone: good
+  epilogue: 봉화를 지키던 밤들, 손에서는 늘 그을음 냄새가 났다.
+  meter: { flag: beaconSeen, label: 발견 }
+  prep:
+    - id: lens
+      label: 반사판 달기
+      emoji: "🪞"
+      place: camp
+      minutes: 120
+      effort: 1
+      mats: { scrap: 2 }
+      desc: 불빛을 한 방향으로 모은다. 밤마다 발견이 더 쌓인다
+      text: 녹슨 철판을 모래로 문질러 둥글게 폈다. 불 뒤에 세우자 빛이 바다 쪽으로 쏟아졌다.
+    - id: oil
+      label: 송진 장작 쌓기
+      emoji: "🟠"
+      place: camp
+      minutes: 75
+      effort: 1
+      cost: { wood: 2 }
+      mats: { resin: 1 }
+      desc: 더 밝게, 더 오래 탄다
+      text: 장작마다 송진을 발라 쟁였다. 시험 삼아 하나 태웠더니 불꽃이 키를 넘겼다. 눈썹이 조금 줄었다.
+    - id: code
+      label: 깜빡이는 법 정하기
+      emoji: "📖"
+      place: peak
+      minutes: 60
+      effort: 0
+      desc: 짧게 셋, 길게 셋, 짧게 셋. 산 정상에서 얼마나 보이는지 확인한다
+      text: 정상에 올라 탑을 내려다봤다. 가리개를 여닫는 순서를 정했다. 짧게 셋, 길게 셋, 짧게 셋. 손이 외울 때까지.
+    - id: duty
+      label: 당번표 짜기
+      emoji: "📜"
+      place: camp
+      minutes: 45
+      effort: 0
+      need: { people: 2 }
+      desc: 내가 서지 않는 밤에는 동료가 봉화를 지킨다 (땔감 2가 남아 있어야 한다)
+      text: 판자에 이름을 적고 조개껍데기를 번갈아 옮기기로 했다. 첫 당번은 제비로 뽑았다.
+      fx: [{ leadership: 2 }]
+
+- id: light
+  name: 등대를 다시 켠다
+  emoji: "🏮"
+  desc: 곶 끝의 등대가 아직 서 있다. 계단을 고치고, 렌즈를 닦고, 톱니를 돌리고, 기름을 채우면 — 다시 켤 수 있을지도 모른다.
+  tone: good
+  epilogue: 등대를 고치던 날들, 계단을 하도 오르내려 무릎이 숫자를 외웠다.
+  prep:
+    - id: stairs
+      label: 무너진 계단 잇기
+      emoji: "🪜"
+      place: lighthouse
+      minutes: 150
+      effort: 2
+      cost: { materials: 4 }
+      desc: 등실까지 올라갈 수 있게 한다
+      text: 빠진 단마다 판자를 걸었다. 백여섯 단. 내려와서 다시 세니 백다섯 단이었다. 어느 쪽이든 많다.
+    - id: lens
+      label: 렌즈 닦기
+      emoji: "🔍"
+      place: lighthouse
+      minutes: 120
+      effort: 1
+      need: { prep: light.stairs }
+      desc: 수십 년 쌓인 소금과 새똥을 닦아 낸다
+      text: 물 적신 천으로 렌즈를 한 겹씩 닦았다. 저녁 해가 들어오자 등실 전체가 무지개로 찼다.
+      fx: [{ mental: 8 }]
+    - id: gears
+      label: 회전 장치 고치기
+      emoji: "⚙️"
+      place: lighthouse
+      minutes: 150
+      effort: 1
+      mats: { scrap: 2 }
+      need: { prep: light.stairs }
+      desc: 녹슨 톱니를 갈아 끼우고 기름칠한다
+      text: 이 빠진 톱니에 철판을 잘라 물렸다. 크랭크를 돌리자 머리 위에서 무거운 것이 천천히 움직이기 시작했다.
+    - id: oil
+      label: 등유 대신 송진 기름 내리기
+      emoji: "🟠"
+      place: camp
+      minutes: 120
+      effort: 1
+      cost: { wood: 2 }
+      mats: { resin: 2 }
+      desc: 며칠 밤을 태울 기름을 만든다
+      text: 송진을 천천히 달여 맑은 기름을 받았다. 한 통. 이걸로 바다 하나를 밝힌다.
+
+- id: diner
+  name: 무인도 식당
+  emoji: "🍳"
+  desc: 이 섬에 식당을 열기로 했다. 앞바다를 지나는 요트에 간판이 보이면, 첫 손님이 온다.
+  tone: good
+  final: M21
+  epilogue: 식당을 준비하던 날들, 섬에서 가장 많이 한 말은 "간 좀 봐 줘"였다.
+  prep:
+    - id: sign
+      label: 간판 걸기
+      emoji: "🪧"
+      place: beach
+      minutes: 75
+      effort: 1
+      cost: { materials: 2 }
+      desc: 바다에서 보이게 크게
+      text: 돛만 한 판자에 숯으로 썼다. '영업 중'. 지나가던 게가 멈춰 읽었다.
+    - id: tables
+      label: 식탁 놓기
+      emoji: "🪑"
+      place: camp
+      minutes: 90
+      effort: 1
+      cost: { wood: 2, materials: 1 }
+      desc: 파도가 보이는 자리에
+      text: 통나무를 반으로 켜 식탁을 만들었다. 모든 자리가 바다 쪽 창가석이다.
+    - id: stock
+      label: 재료 쟁이기
+      emoji: "🧺"
+      place: camp
+      minutes: 60
+      effort: 1
+      cost: { food: 4, water: 3 }
+      desc: 첫 손님에게 낼 것
+      text: 가장 좋은 것들을 골라 그늘에 재워 두었다. 손이 자꾸 갔지만 참았다. 장사란 그런 것이다.
+    - id: menu
+      label: 메뉴판 쓰기
+      emoji: "📜"
+      place: camp
+      minutes: 45
+      effort: 0
+      desc: 지금까지 해 본 요리를 적는다
+      text: 해 본 요리를 하나씩 적었다. 적다 보니 이 섬에서 보낸 날들의 일지 같았다. 값은 전부 '이야기 하나'.
+      fx: [{ mental: 8 }]
+
+- id: volcano
+  name: 산이 깨어난다
+  emoji: "🌋"
+  desc: 산이 연기를 뿜는다. 이 섬은 곧 불의 섬이 된다. 피할 곳을 정하고, 떠날 준비를 하거나, 버틸 준비를 해야 한다.
+  tone: bad
+  final: K5
+  epilogue: 산을 올려다보던 날들, 땅이 조용한 시간이 가장 무서웠다.
+  prep:
+    - id: mask
+      label: 젖은 천 가리개 만들기
+      emoji: "😷"
+      place: camp
+      minutes: 60
+      effort: 0
+      cost: { water: 1 }
+      desc: 재를 마시지 않게 입과 코를 가린다
+      text: 옷을 잘라 여러 겹 겹치고 물에 적셨다. 얼굴은 강도처럼 보였지만 숨은 쉬어졌다.
+    - id: path
+      label: 대피로에 표시하기
+      emoji: "🚩"
+      place: jungle
+      minutes: 90
+      effort: 1
+      desc: 연기 속에서도 바다로 내려올 수 있게 나무마다 흰 천을 맨다
+      text: 열 걸음마다 나무에 흰 천을 맸다. 눈을 감고 만지면서도 내려올 수 있도록 높이를 맞췄다.
+    - id: raft
+      label: 피난 뗏목 엮기
+      emoji: "🛟"
+      place: beach
+      minutes: 150
+      effort: 2
+      cost: { wood: 3, materials: 3 }
+      desc: 먼 길을 갈 배가 아니다. 용암이 닿지 않는 데까지만
+      text: 통나무와 빈 통을 닥치는 대로 묶었다. 배라기보다 떠 있는 바닥이다. 그거면 된다.
+    - id: stash
+      label: 곶에 물자 옮기기
+      emoji: "📦"
+      place: lighthouse
+      minutes: 90
+      effort: 2
+      cost: { water: 1, food: 1 }
+      desc: 등대 곶은 산에서 가장 멀다. 며칠 버틸 것을 옮겨 둔다
+      text: 등대 안에 물과 식량을 쌓았다. 창밖으로 산이 보였다. 여기서도 컸다.
+    - id: smoke
+      label: 조난 신호 준비
+      emoji: "🔥"
+      place: beach
+      minutes: 75
+      effort: 1
+      cost: { wood: 3 }
+      desc: 산이 터지면 세상이 이 섬을 본다. 그때 사람이 있다는 걸 알려야 한다
+      text: 해변에 장작을 세 무더기, 정삼각형으로 쌓았다. 세 개의 불. 사람만이 만드는 모양이다.
+    - id: rope
+      label: 서로 손 놓지 않는 연습
+      emoji: "🪢"
+      place: camp
+      minutes: 45
+      effort: 0
+      need: { people: 2 }
+      desc: 연기 속에서 아무도 잃지 않으려면. 신뢰가 오른다
+      text: 눈을 가리고 손을 잡은 채 해변까지 걸었다. 넘어진 사람은 있어도 놓친 손은 없었다.
       fx: [{ trust: 6 }, { leadership: 3 }]

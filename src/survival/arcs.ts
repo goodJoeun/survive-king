@@ -63,6 +63,14 @@ export function endArc(s: RunState, id: ArcId): void {
   if (!a) return;
   (s.arcLog ??= []).push({ id, done: a.done.length, total: content.arcMap[id]?.prep.length ?? 0, day: s.day });
   delete s.arcs![id];
+  // 불빛을 보고 온 것이 그냥 떠났으면, 봉화를 다시 올려 다른 누군가를 부를 수 있다
+  if ((id === 'ship' || id === 'raid') && s.flags.beaconOver) {
+    delete s.flags.beaconOver;
+    delete s.flags.told;
+    s.flags.beaconSeen = 45;
+    delete s.seen.W2;
+    delete s.seen.W3;
+  }
 }
 
 /** 예고 없이 열리는 국면: 배가 생기면 출항 준비가 시작된다 */
@@ -71,4 +79,6 @@ export function syncArcs(s: RunState): void {
   const boat = s.facilities.includes('raft') || (s.flags.boat ?? 0) > 0 || (s.flags.pirateShip ?? 0) > 0;
   if (boat && !s.arcs?.voyage) startArc(s, 'voyage', 0);
   if (!boat && s.arcs?.voyage) delete s.arcs.voyage;
+  // 신호탑은 세우는 것으로 끝나지 않는다: 밤마다 불을 지키는 봉화 당번이 시작된다
+  if (s.facilities.includes('signal_tower') && !s.arcs?.beacon && !s.flags.beaconOver) startArc(s, 'beacon', 0);
 }

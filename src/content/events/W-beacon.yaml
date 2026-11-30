@@ -1,0 +1,252 @@
+# W. 봉화와 등대: 신호탑을 세운 뒤의 이야기
+# 저녁마다 봉화를 지키면(또는 등대를 켜면) '발견'(flags.beaconSeen)이 쌓이고, 30 / 65 / 100 을 넘을 때 W1 · W2 · W3 이 온다 (rules.ts addBeacon).
+# 탑을 세우는 것만으로는 아무 일도 일어나지 않는다. 무엇이 오는지는 W2 의 대답과 운이 가른다.
+# flags.shipKind: 1 고깃배 / 2 화물선 / 3 유람선 / 4 연구선 (resolveEndingId 가 엔딩을 고른다)
+
+- id: W1
+  cat: W
+  prop: lights
+  scene: beach
+  title: 멈춘 불빛
+  text: 봉화를 지키던 밤, 수평선의 별 하나가 멈췄다. 움직이던 것이 멈춘 것이다. 별이 아니다. 배다. 저쪽에서도 이 불을 보고 있다.
+  tone: good
+  trigger: true
+  choices:
+    - label: 가리개로 불을 깜빡인다
+      check: { base: 45, kind: normal, mods: [{ prep: beacon.code, add: 28 }, { flag: lightOn, add: 15 }, { job: reservist, add: 10 }] }
+      ok:
+        text: 짧게 셋, 길게 셋, 짧게 셋. 저쪽에서 한 번, 깜빡. 그리고 다시 움직이기 시작했다. 멀어졌지만, 대답은 대답이다. 누군가 항해 일지에 이 좌표를 적었을 것이다.
+        fx: [{ inc: rescueLead }, { mental: 12 }, { moment: 먼바다의 배가 봉화에 대답했다 }]
+      fail:
+        text: 박자를 놓쳤다. 저쪽은 잠시 망설이는 것 같더니 다시 움직였다. 그래도 멈췄었다. 분명히 멈췄었다.
+        fx: [{ mental: 3 }, { beacon: 6 }]
+    - label: 장작을 있는 대로 던져 넣는다 (땔감 4)
+      need: { res: { wood: 4 } }
+      cost: { wood: 4 }
+      out:
+        text: 불길이 탑보다 높이 솟았다. 먼 불빛이 한참을 머물렀다. 저 정도로 타면 산불인 줄 알았을지도 모른다. 산불이라도 좋다. 신고해 다오.
+        fx: [{ inc: rescueLead }, { beacon: 8 }, { mental: 6 }]
+    - label: 불을 가리고 지켜본다
+      out:
+        text: 어떤 배인지 모른다. 불을 가리고 숨을 죽였다. 저쪽도 불을 껐다. 바다와 내가 서로를 의심한 밤이었다.
+        fx: [{ beacon: -12 }, { mental: -2 }]
+
+- id: W2
+  cat: W
+  prop: lights
+  scene: beach
+  title: 항로를 바꾼 배
+  text: 어제의 불빛이 오늘은 조금 더 크다. 어떤 배가 일부러 이쪽으로 돌아온 것이다. 아직 멀다. 무엇을 말해야 할까. 빛으로 할 수 있는 말은 몇 마디뿐이다.
+  tone: good
+  trigger: true
+  choices:
+    - label: "'사람이 있다' — 구조를 청한다"
+      out:
+        text: 같은 신호를 밤새 보냈다. 새벽녘, 불빛이 길게 한 번 빛났다. '알았다'라는 뜻이다. 그렇게 믿기로 했다.
+        fx: [{ inc: rescueLead }, { mental: 10 }, { flag: told, value: 1 }]
+    - label: "'물길이 얕다' — 암초를 알려 준다"
+      out:
+        text: 우리를 구해 달라는 말 대신, 이쪽은 위험하다고 알렸다. 불빛이 조심스럽게 방향을 틀었다. 바다 사람들은 이런 빚을 잊지 않는다고 한다.
+        fx: [{ inc: rescueLead }, { leadership: 3 }, { mental: 6 }, { flag: told, value: 2 }]
+    - label: "'물건이 있다' — 장사꾼인 척한다"
+      need: { any: [{ res: { gold: 3 } }, { has: handbag }, { res: { ramen: 3 } }, { has: whiskey }] }
+      out:
+        text: 장사할 물건이 있다는 신호는 만국 공통이다. 불빛이 신나게 깜빡였다. 어떤 손님이 올지는 모른다. 손님을 고를 처지도 아니다.
+        fx: [{ beacon: 20 }, { mental: 4 }, { flag: told, value: 3 }]
+    - label: 겁이 나서 불을 끈다
+      out:
+        text: 탑에서 내려왔다. 다음 날 저녁 다시 불을 피우는 데 하루치 용기가 더 들었다.
+        fx: [{ beacon: -25 }, { mental: -4 }]
+
+- id: W3
+  cat: W
+  prop: ship
+  scene: beach
+  title: 불빛의 주인
+  text: 새벽안개 속에서 그 불빛이 모습을 드러낸다. 며칠 밤을 마주 보던 빛이다. 배의 윤곽이 잡힌다. 암초 바깥에서 닻을 내리고, 무언가를 기다린다.
+  tone: good
+  trigger: true
+  fx:
+    - { flag: beaconOver }
+    - { endArc: beacon }
+    - if: { flagMin: { told: 3 } }
+      fx: [{ if: { chance: 0.45 }, fx: [{ flag: shipPirate }], else: [{ shipKind: 2 }] }]
+      else:
+        - if: { flag: lightOn }
+          fx: [{ if: { chance: 0.5 }, fx: [{ shipKind: 4 }], else: [{ shipKind: 1 }] }]
+          else:
+            - if: { flagMin: { told: 2 } }
+              fx: [{ if: { chance: 0.6 }, fx: [{ shipKind: 1 }], else: [{ shipKind: 2 }] }]
+              else: [{ if: { chance: 0.15 }, fx: [{ flag: shipPirate }], else: [{ if: { chance: 0.5 }, fx: [{ shipKind: 3 }], else: [{ shipKind: 2 }] }] }]
+  choices:
+    - label: 두 팔을 들어 맞이한다
+      out:
+        cases:
+          - when: { flag: shipPirate }
+            text: 배는 깃발을 올리지 않았다. 확성기도 쓰지 않았다. 다만 등불 하나가 천천히 좌우로 흔들렸다. '사흘 뒤 밀물에 들어가겠다.' 왜인지 등골이 서늘했다.
+            fx: [{ arc: ship, days: 3 }, { mental: 4 }]
+          - when: { flagMin: { shipKind: 4 } }
+            text: 흰 배 옆구리에 파란 글씨가 보인다. 해양 조사선. 확성기가 말했다. "그 등대, 사십 년 만에 켜졌습니다. 누구십니까? 사흘 뒤 밀물에 들어가겠습니다."
+            fx: [{ arc: ship, days: 3 }, { flag: shipSafe }, { allMental: 12 }]
+          - when: { flagMin: { shipKind: 3 } }
+            text: 층층이 불을 밝힌 하얀 배. 음악 소리가 물 위를 건너온다. 난간에 사람들이 몰려 손을 흔든다. 유람선이다. 확성기가 말했다. "사흘 뒤, 밀물에 보트를 보내겠습니다!"
+            fx: [{ arc: ship, days: 3 }, { flag: shipSafe }, { allMental: 14 }]
+          - when: { flagMin: { shipKind: 2 } }
+            text: 산만 한 화물선이다. 갑판 위의 사람이 개미만 하다. 확성기가 말했다. "일정상 오래 못 섭니다. 사흘 뒤 같은 시간, 물길만 열려 있으면 보트를 내리겠습니다."
+            fx: [{ arc: ship, days: 3 }, { flag: shipSafe }, { allMental: 10 }]
+          - text: 낡은 고깃배다. 늙은 선장이 뱃머리에 서서 모자를 흔들었다. 확성기도 없이 맨목소리로 외쳤다. "그물 걷고, 사흘 뒤에 옴세! 밥은 먹고 있나!"
+            fx: [{ arc: ship, days: 3 }, { flag: shipSafe }, { allMental: 12 }]
+    - label: 숨어서 깃발부터 확인한다
+      out:
+        cases:
+          - when: { flag: shipPirate }
+            text: 안개가 걷히자 깃발이 펴졌다. 해골. 며칠 밤을 마주 보던 다정한 불빛의 주인이 저들이었다. 그래도 먼저 알았다.
+            fx: [{ unflag: shipPirate }, { arc: raid, days: 4 }, { mental: -10 }, { moment: 봉화에 답하던 불빛이 해적선이었다 }]
+          - text: 깃발은 평범했다. 너무 평범해서 눈물이 났다. 뛰어나가 손을 흔들었다. 저쪽에서 모자를 흔들어 답했다. 사흘 뒤 밀물에 들어온다.
+            fx: [{ arc: ship, days: 3 }, { flag: shipSafe }, { allMental: 10 }]
+
+# ── 등대의 점등 ──
+- id: W4
+  cat: W
+  prop: lamp
+  scene: lighthouse
+  title: 점등
+  text: 계단, 렌즈, 톱니, 기름. 네 가지가 모두 제자리에 있다. 등실에 서서 심지에 불을 가져간다. 사십 년 동안 꺼져 있던 것이다. 손이 떨린다.
+  tone: good
+  priority: true
+  repeat: 2
+  when: { prep: [light.stairs, light.lens, light.gears, light.oil], noFlag: lightOn }
+  choices:
+    - label: 불을 붙인다
+      check: { base: 68, kind: normal, mods: [{ flag: logPages, add: 10 }, { hasAny: [lighter, matches, torch, fire_drill], add: 12 }, { weather: [storm], add: -15 }] }
+      ok:
+        text: 불꽃이 렌즈에 닿는 순간, 빛이 기둥이 되어 바다로 뻗었다. 톱니가 돌고, 기둥이 천천히 수평선을 쓸었다. 등대가 숨을 쉰다. 내가 깨웠다.
+        fx: [{ flag: lightOn }, { inc: rescueLead }, { beacon: 35 }, { mental: 20 }, { allMental: 8 }, { endArc: light }, { moment: 사십 년 만에 등대를 다시 켰다 }]
+      fail:
+        text: 심지가 치직거리다 꺼졌다. 기름이 탁하다. 한 번 더 걸러야 한다. 괜찮다. 사십 년을 기다린 등대가 하루쯤 더 못 기다릴까.
+        fx: [{ undo: light.oil }, { mental: -3 }, { mat: resin, count: 1 }]
+    - label: 혼자 켜지 않는다. 모두를 부른다
+      need: { people: 2 }
+      check: { base: 80, kind: normal, mods: [{ hasAny: [lighter, matches, torch, fire_drill], add: 10 }] }
+      ok:
+        text: 좁은 등실에 다 같이 끼어 서서 손을 겹쳐 불을 붙였다. 빛이 바다를 쓸고 지나갈 때마다 서로의 젖은 얼굴이 보였다.
+        fx: [{ flag: lightOn }, { inc: rescueLead }, { beacon: 35 }, { allMental: 18 }, { trust: 12 }, { leadership: 6 }, { endArc: light }, { moment: 모두의 손으로 등대를 다시 켰다 }]
+      fail:
+        text: 열 개의 손이 서로 부딪쳐 불이 꺼졌다. 다 같이 웃었다. 기름을 다시 거르기로 했다.
+        fx: [{ undo: light.oil }, { trust: 4 }, { mat: resin, count: 1 }]
+    - label: 오늘은 바라만 본다
+      out:
+        text: 아직은 어두운 등대를 올려다봤다. 켜면 무언가 시작된다. 시작할 준비가 되면, 다시 올라오자.
+        fx: [{ mental: 3 }]
+
+- id: W5
+  cat: W
+  scene: camp
+  title: 봉화 당번의 졸음
+  text: 눈꺼풀이 장작보다 무겁다. 불은 조금만 한눈을 팔아도 낮아진다. 새벽 두 시, 세상에 나와 불만 깨어 있다.
+  tone: neutral
+  when: { arc: beacon, flagMin: { beaconNights: 2 } }
+  repeat: 6
+  choices:
+    - label: 커피를 끓여 마신다
+      need: { has: coffee, res: { water: 1 } }
+      use: coffee
+      cost: { water: 1 }
+      out:
+        text: 야근의 맛이었다. 이 야근에는 수당 대신 희망이 나온다.
+        fx: [{ beacon: 8 }, { mental: 5 }, { found: coffee }]
+    - label: 큰 소리로 노래를 부른다
+      out:
+        text: 아는 노래를 다 부르고, 모르는 노래도 불렀다. 불이 후렴마다 일렁였다.
+        fx: [{ beacon: 4 }, { mental: 2 }, { thirst: -4 }]
+    - label: 동료와 교대한다
+      need: { people: 2 }
+      out:
+        text: 어깨를 톡톡 치자 말없이 일어나 자리를 바꿔 주었다. 온기가 남은 자리에 누웠다.
+        fx: [{ beacon: 5 }, { trust: 4 }]
+    - label: 잠깐만 눈을 감는다
+      check: { base: 45, kind: luck }
+      ok:
+        text: 화들짝 깼다. 불은 아직 살아 있었다. 잠깐이 정말 잠깐이었다. 운이 좋았다.
+        fx: [{ hp: 4 }]
+      fail:
+        text: 눈을 뜨니 아침이었다. 재는 차가웠다. 수평선은 시치미를 뗐다.
+        fx: [{ beacon: -8 }, { mental: -4 }, { hp: 3 }]
+
+- id: W6
+  cat: W
+  scene: beach
+  title: 불빛에 이끌린 것
+  prop: pirate
+  text: 빛은 누구에게나 보인다. 우리를 구할 사람에게도, 그렇지 않은 사람에게도. 오늘 새벽, 노 젓는 소리를 들었다.
+  tone: bad
+  when: { arc: beacon, flagMin: { beaconSeen: 45 }, noArc: raid, chance: 0.5 }
+  choices:
+    - label: 봉화를 끄고 흔적을 지운다
+      out:
+        text: 불을 덮고 모래를 쓸었다. 작은 배가 해변을 따라 지나갔다. 웃음소리가 들렸다. 사흘쯤은 불을 피우지 않는 게 좋겠다.
+        fx: [{ beacon: -15 }, { timer: lieLow, days: 2 }]
+    - label: 일부러 더 크게 피워 사람이 많은 척한다
+      need: { res: { wood: 3 } }
+      cost: { wood: 3 }
+      check: { base: 50, kind: luck, mods: [{ people: 3, add: 18 }, { leadershipMin: 45, add: 10 }] }
+      ok:
+        text: 불을 다섯 군데 피우고 그 사이를 뛰어다녔다. 배가 멈칫하더니 돌아섰다. 다섯 명의 나는 모래에 쓰러졌다.
+        fx: [{ beacon: 10 }, { mental: 6 }, { leadership: 3 }]
+      fail:
+        text: 배가 해변을 한 바퀴 재어 보고 갔다. 사람이 몇인지, 물자가 어디 있는지. 다시 올 것이다.
+        fx: [{ arc: raid, days: 4 }, { mental: -5 }]
+    - label: 위스키 한 병을 물가에 두고 온다
+      need: { has: whiskey }
+      out:
+        text: 아침에 병은 사라지고 그 자리에 말린 고기 한 덩이가 놓여 있었다. 바다에도 나름의 예의가 있는 모양이다.
+        fx: [{ lose: whiskey }, { res: { food: 5 } }, { found: whiskey }]
+
+# ── 배를 기다리는 동안 (어떤 배인지에 따라) ──
+- id: W7
+  cat: W
+  scene: beach
+  prop: crate
+  title: 먼저 온 선물
+  text: 암초 밖의 배에서 무언가를 띄워 보냈다. 부표를 단 상자가 물결을 타고 천천히 해변으로 온다.
+  tone: good
+  time: morning
+  when: { arc: ship, arcLeft: { ship: 2 }, flag: shipSafe, any: [{ flag: shipKind }] }
+  choices:
+    - label: 열어 본다
+      out:
+        cases:
+          - when: { flagMin: { shipKind: 4 } }
+            text: 방수 상자 안에 설문지와 연필, 그리고 통조림. '귀하가 관찰한 조류를 적어 주십시오.' 뒷장까지 빼곡히 적었다. 쓰고 보니 나는 이 섬에 대해 아는 게 많았다.
+            fx: [{ res: { food: 4 } }, { mental: 8 }, { flag: researchForm }]
+          - when: { flagMin: { shipKind: 3 } }
+            text: 샌드위치와 샴페인, 그리고 손글씨 카드. '만찬은 일곱 시입니다. 복장은 자유입니다.' 자유롭기로는 자신 있다.
+            fx: [{ res: { food: 5, water: 2 } }, { allMental: 10 }]
+          - when: { flagMin: { shipKind: 2 } }
+            text: 비상식량 한 상자와 구명조끼. 종이 한 장. '인원수를 깃발로 알려 달라. 자리를 비워 두겠다.' 무뚝뚝하지만 정확한 배다.
+            fx: [{ res: { food: 6, water: 4 } }, { gain: life_vest }]
+          - text: 스티로폼 상자에 얼음과 생선, 그리고 된장 한 봉지. 늙은 선장이 멀리서 손을 흔든다. 숟가락은 들어 있지 않았다. 바다 사람다운 실수다.
+            fx: [{ res: { food: 5 } }, { allMental: 8 }, { warm: 10 }]
+
+- id: W8
+  cat: W
+  scene: beach
+  title: 남은 책상 하나
+  prop: ship
+  text: 조사선의 연구원이 안경을 닦으며 말했다. "저희는 이 섬을 십 년 동안 들어오고 싶었어요. 사실… 상주할 사람을 구하고 있습니다. 무전기와 물자는 다달이 옵니다. 월급도요."
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 남아서 기록자가 된다
+      check: { base: 55, kind: normal, mods: [{ flag: researchForm, add: 25 }, { has: encyclopedia, add: 15 }, { has: diary, add: 15 }, { flag: laneKnown, add: 8 }] }
+      ok:
+        text: 연구원이 내 일지를 넘겨 보다 말했다. "이건… 논문이네요." 섬에 책상이 하나 생겼다.
+        fx: [{ ending: research }]
+      fail:
+        text: 연구원이 내 얼굴을 가만히 봤다. "우선 병원부터 가시죠. 책상은 비워 두겠습니다." 맞는 말이라 배에 올랐다.
+        fx: [{ ending: rescue }]
+    - label: 집에 가겠다고 한다
+      out:
+        text: 연구원이 웃으며 담요를 덮어 주었다. "당연하죠." 등대의 불은 켜 두고 왔다.
+        fx: [{ ending: rescue }]

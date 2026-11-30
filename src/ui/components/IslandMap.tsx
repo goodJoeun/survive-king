@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAP_H, MAP_W, type MapModel, drawIslandMap } from '../../island/mapArt';
+import { campShelter } from '../../island/scene';
 import { JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
 import {
   DAY_PART_NAME,
@@ -36,6 +37,10 @@ const ANCHOR: Record<PlaceId, 'below' | 'right' | 'left'> = {
   cave: 'below',
   peak: 'below',
   wreck: 'below',
+  mangrove: 'below',
+  falls: 'left',
+  bamboo: 'below',
+  lighthouse: 'left',
 };
 
 interface Props {
@@ -81,12 +86,14 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
       route: travel && hover ? (routes[hover]?.path ?? null) : null,
       clock,
       weather: run.weather,
-      camp: run.facilities.includes('hut') ? 'hut' : run.facilities.includes('shelter') ? 'shelter' : 'bag',
+      camp: campShelter(run),
+      lamp: !!run.flags.lightOn,
+      volcano: !!run.arcs?.volcano,
       facilities: run.facilities,
       tide: tideLevel(run.day, clock),
       walked: run.walkedToday,
     }),
-    [flip, known, frontier, here, travel, hover, routes, clock, run.weather, run.facilities, run.day, run.walkedToday],
+    [flip, known, frontier, here, travel, hover, routes, clock, run.weather, run.facilities, run.day, run.walkedToday, run.flags.lightOn, run.arcs],
   );
 
   useEffect(() => {

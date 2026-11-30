@@ -1,0 +1,283 @@
+# K. 화산: 섬에 따라 우기의 끝에 대태풍 대신 산이 깨어난다 (flags.volcanoIsle)
+# K1 예고(33일째) → K2·K3 조짐 → K4 전야(어디서 맞을까) → K5 산이 열린다 → K6 불의 강 → K7 잿빛 아침 → K8
+
+- id: K1
+  cat: K
+  prop: volcano
+  scene: peak
+  title: 산이 숨을 쉰다
+  text: 새벽에 땅이 한 번 떨었다. 눈을 떠 보니 산꼭대기에서 가느다란 연기가 오른다. 구름이 아니다. 구름은 아래에서 위로 자라지 않는다.
+  tone: bad
+  priority: true
+  when: { dayMin: 33, flag: volcanoIsle, noArc: volcano, noFlag: stormDone }
+  choices:
+    - label: 올라가 확인한다
+      check: { base: 55, kind: physical, mods: [{ has: boots, add: 12 }, { has: binoculars, add: 15 }] }
+      ok:
+        text: 정상의 바위틈마다 김이 솟고, 돌이 손을 댈 수 없이 뜨거웠다. 하루에 얼마나 뜨거워지는지 재 봤다. 이레쯤 남았다.
+        fx: [{ arc: volcano, days: 7 }, { prepare: volcano.path }, { mental: -4 }]
+      fail:
+        text: 중턱에서 유황 냄새에 눈이 매워 돌아섰다. 돌아서는 등 뒤로 돌이 굴렀다.
+        fx: [{ arc: volcano, days: 7 }, { hp: -8 }, { mental: -6 }]
+    - label: 모래에 섬을 그려 계획을 세운다
+      out:
+        text: 모래에 섬을 그렸다. 산에서 가장 먼 곳, 물에서 가장 가까운 곳, 바람이 불어오는 쪽. 이레. 그 안에 떠나거나, 버틸 자리를 만들어야 한다.
+        fx: [{ arc: volcano, days: 7 }, { leadership: 4 }]
+
+- id: K2
+  cat: K
+  scene: beach
+  title: 따뜻해진 바다
+  text: 발을 담갔다가 놀라서 뺐다. 바다가 목욕물 같다. 하얗게 배를 뒤집은 물고기들이 밀려와 해변에 줄을 그었다.
+  tone: neutral
+  priority: true
+  when: { arcLeft: { volcano: 5 }, noFlag: volSign2 }
+  choices:
+    - label: 떠오른 물고기를 주워 말린다
+      out:
+        text: 바다가 요리까지 해서 내주었다. 먹으면서도 이 잔치가 무엇의 전야인지는 알고 있었다.
+        fx: [{ flag: volSign2 }, { res: { food: 6 } }, { mental: -2 }]
+    - label: 따뜻한 물에 몸을 담근다
+      out:
+        text: 어깨까지 담그고 산을 올려다봤다. 세상에서 제일 무서운 온천이었다. 그래도 뭉친 어깨는 풀렸다.
+        fx: [{ flag: volSign2 }, { hp: 8 }, { warm: 20 }, { mental: 4 }]
+    - label: 배를 앞바다로 옮겨 놓는다
+      need: { arc: voyage }
+      out:
+        text: 배를 끌어내 산 그림자 밖에 닻을 내렸다. 여차하면 헤엄쳐서라도 닿을 거리다.
+        fx: [{ flag: volSign2 }, { flag: boatSafe }, { wet: 40 }]
+
+- id: K3
+  cat: K
+  scene: camp
+  title: 재가 내린다
+  text: 눈이 온다. 열대의 섬에 회색 눈이. 손바닥에 받으니 녹지 않고 버석거린다. 물통 위에도, 밥 위에도, 머리카락에도 소리 없이 쌓인다.
+  tone: bad
+  priority: true
+  when: { arcLeft: { volcano: 3 }, noFlag: volSign3 }
+  choices:
+    - label: 물과 식량부터 덮는다
+      check: { base: 60, kind: physical, mods: [{ hasAny: [tarp, raincoat], add: 25 }, { people: 3, add: 10 }] }
+      ok:
+        text: 덮을 수 있는 것을 전부 덮었다. 우리 위에만 재가 쌓였다.
+        fx: [{ flag: volSign3 }, { hp: -2 }]
+      fail:
+        text: 물에 회색 막이 앉았다. 가라앉혀 마시면 되지만, 절반은 버려야 했다.
+        fx: [{ flag: volSign3 }, { res: { water: -4, food: -2 } }]
+    - label: 사람들에게 가리개를 나눠 준다
+      need: { prep: volcano.mask, people: 2 }
+      out:
+        text: 다들 눈만 내놓고 서로를 봤다. 누가 누군지 몰라 한 번 웃었다. 그 웃음으로 하루를 났다.
+        fx: [{ flag: volSign3 }, { allMental: 8 }, { trust: 4 }]
+    - label: 처마 밑에서 가만히 본다
+      out:
+        text: 소리 없이 쌓이는 것을 봤다. 예쁘다는 생각이 들어서 조금 무서웠다.
+        fx: [{ flag: volSign3 }, { hp: -4 }, { mental: -4 }]
+
+- id: K4
+  cat: K
+  prop: volcano
+  scene: camp
+  title: 산이 터지기 전날 밤
+  text: 산꼭대기가 붉다. 구름의 배가 주홍빛으로 물들었다. 땅은 이제 쉬지 않고 떤다. 내일이다. 어디에서 맞을 것인가.
+  tone: neutral
+  priority: true
+  when: { arcLeft: { volcano: 1 }, noFlag: volAt }
+  choices:
+    - label: 등대 곶으로 옮긴다
+      need: { zone: lighthouse }
+      out:
+        text: 산에서 가장 먼 바위 위. 등대의 두꺼운 벽 안으로 짐을 옮겼다. 창밖의 산은 애써 보지 않았다.
+        fx: [{ flag: volAt, value: 1 }]
+    - label: 바다로 나간다
+      need: { any: [{ prep: volcano.raft }, { arc: voyage }] }
+      out:
+        text: 떠 있는 것에 올라 닻줄을 길게 풀었다. 섬 전체가 화로처럼 빛났다. 물 위라는 사실이 이렇게 든든했던 적이 없다.
+        fx: [{ flag: volAt, value: 2 }]
+    - label: 난파선 안으로 들어간다
+      need: { zone: wreck }
+      out:
+        text: 우리를 이 섬에 데려온 배의 철판 아래로 들어갔다. 한 번 우리를 죽일 뻔한 배에게, 한 번만 살려 달라고 했다.
+        fx: [{ flag: volAt, value: 3 }]
+    - label: 캠프를 지킨다
+      out:
+        text: 여기까지 일군 곳이다. 두고 갈 수 없었다. 물통을 줄지어 놓고 지붕에 물을 뿌렸다.
+        fx: [{ flag: volAt, value: 4 }, { mental: 4 }]
+
+- id: K5
+  cat: K
+  prop: volcano
+  scene: beach
+  title: 산이 열린다
+  text: 소리가 먼저 왔다. 소리라기보다 벽이었다. 산꼭대기가 사라지고 그 자리에 검은 기둥이 섰다. 기둥 안에서 번개가 친다. 잠시 뒤, 하늘에서 돌이 내리기 시작했다.
+  tone: bad
+  trigger: true
+  fx: [{ flag: inAsh }]
+  choices:
+    - label: 등대 벽 안쪽에 웅크린다
+      need: { flagMin: { volAt: 1 }, not: { flagMin: { volAt: 2 } } }
+      check: { base: 44, kind: normal, mods: [{ prep: volcano.stash, add: 12 }, { prep: volcano.mask, add: 14 }, { prep: volcano.rope, add: 6 }] }
+      ok:
+        text: 돌이 벽을 두드렸다. 사십 년을 선 벽이었다. 하루 더 서 있어 달라고 등을 대고 빌었다. 벽은 부탁을 들어주었다.
+        fx: [{ chain: K6, delay: 0 }]
+      fail:
+        text: 꼭대기 유리가 깨지며 뜨거운 재가 계단을 타고 쏟아졌다. 숨을 참고 문 쪽으로 기었다.
+        fx: [{ hp: -24 }, { mental: -8 }, { chain: K6, delay: 0 }]
+    - label: 닻을 올리고 노를 젓는다
+      need: { flagMin: { volAt: 2 }, not: { flagMin: { volAt: 3 } } }
+      check: { base: 38, kind: physical, mods: [{ prep: volcano.raft, add: 14 }, { flag: boatSafe, add: 12 }, { prep: volcano.mask, add: 8 }, { has: life_vest, add: 10 }, { people: 3, add: 6 }] }
+      ok:
+        text: 불덩이가 앞뒤로 떨어져 물기둥을 세웠다. 그 사이를 지그재그로 저었다. 노 젓기가 아니라 춤이었다.
+        fx: [{ chain: K6, delay: 0 }, { hp: -4 }]
+      fail:
+        text: 파도가 배를 들었다 놓았다. 바다에 떨어졌다. 뜨거운 바다였다.
+        fx: [{ hp: -28 }, { wet: 90 }, { chain: K6, delay: 0 }]
+    - label: 철판 밑에서 버틴다
+      need: { flagMin: { volAt: 3 }, not: { flagMin: { volAt: 4 } } }
+      check: { base: 40, kind: luck, mods: [{ prep: volcano.mask, add: 16 }, { prep: volcano.rope, add: 6 }] }
+      ok:
+        text: 돌이 철판을 칠 때마다 종 속에 들어앉은 것 같았다. 귀는 먹었지만 머리는 무사했다. 배는 이번엔 우리를 버리지 않았다.
+        fx: [{ chain: K6, delay: 0 }, { mental: -4 }]
+      fail:
+        text: 달궈진 철판이 오븐이 됐다. 기어 나오는 사이 어깨에 돌을 맞았다.
+        fx: [{ hp: -26 }, { status: injury }, { chain: K6, delay: 0 }]
+    - label: 지붕에 물을 끼얹으며 지킨다
+      need: { any: [{ flagMin: { volAt: 4 } }, { noFlag: volAt }] }
+      check: { base: 28, kind: physical, mods: [{ facility: hut, add: 10 }, { prep: volcano.mask, add: 12 }, { prep: volcano.path, add: 10 }, { facility: well, add: 8 }] }
+      ok:
+        text: 불똥이 떨어진 자리마다 물을 끼얹었다. 물이 떨어지자 젖은 모래를, 모래가 떨어지자 욕을 끼얹었다. 절반은 지켰다.
+        fx: [{ hp: -8 }, { res: { water: -4 } }, { chain: K6, delay: 0 }]
+      fail:
+        text: 지붕에 불이 붙었다. 우리가 지은 것이 우리보다 먼저 하늘로 올라갔다.
+        fx: [{ breakFacility: hut }, { breakFacility: shelter }, { hp: -24 }, { mental: -12 }, { chain: K6, delay: 0 }]
+    - label: 그 자리에 엎드려 젖은 것을 뒤집어쓴다
+      out:
+        text: 하늘이 무너지는 소리를 들으며 숫자를 셌다. 삼천까지 셌을 때 등 위의 돌들이 식기 시작했다.
+        fx: [{ hp: -26 }, { mental: -10 }, { if: { prep: volcano.mask }, fx: [{ hp: 8 }] }, { chain: K6, delay: 0 }]
+    - label: 사람들을 먼저 들여보내고 마지막에 들어간다
+      need: { people: 2 }
+      check: { base: 40, kind: physical, mods: [{ prep: volcano.rope, add: 22 }, { prep: volcano.mask, add: 12 }, { prep: volcano.path, add: 8 }] }
+      ok:
+        text: 한 사람씩 등을 밀었다. 마지막에 내 손목을 잡아당긴 손이 셋이었다.
+        fx: [{ hp: -8 }, { trust: 14 }, { leadership: 10 }, { chain: K6, delay: 0 }, { moment: 산이 터지던 날 모두를 먼저 들여보냈다 }]
+      fail:
+        text: 등에 뜨거운 것이 떨어졌다. 다들 들어간 뒤였다. 그거면 됐다고 생각하는 순간 누군가 나를 안으로 끌었다.
+        fx: [{ hp: -26 }, { status: injury }, { trust: 12 }, { leadership: 6 }, { chain: K6, delay: 0 }]
+
+- id: K6
+  cat: K
+  prop: volcano
+  scene: jungle
+  title: 불의 강
+  text: 붉은 강이 숲을 태우며 내려온다. 걷는 속도다. 걷는 속도로 오는 죽음은 처음 봤다. 남은 시간은 짧고, 들 수 있는 것은 하나다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 물과 식량을 건진다
+      check: { base: 45, kind: physical, mods: [{ prep: volcano.path, add: 22 }, { prep: volcano.mask, add: 8 }] }
+      ok:
+        text: 흰 천을 따라 달렸다. 연기 속에서도 손이 길을 알았다. 물통을 안고 나왔을 때, 들어갔던 문은 없었다.
+        fx: [{ res: { water: 3, food: 3 } }, { hp: -5 }, { chain: K7, delay: 0 }]
+      fail:
+        text: 연기가 길을 지웠다. 빈손으로, 기어서, 겨우 나왔다.
+        fx: [{ hp: -22 }, { res: { water: -5, food: -5 } }, { chain: K7, delay: 0 }]
+    - label: 뒤처진 사람을 찾으러 간다
+      need: { people: 2 }
+      check: { base: 46, kind: physical, mods: [{ prep: volcano.rope, add: 18 }, { prep: volcano.path, add: 16 }] }
+      ok:
+        text: 이름을 부르며 들어가, 대답하는 기침 소리를 따라갔다. 업고 나왔다. 등이 뜨거웠다. 살아 있어서 뜨거운 것이었다.
+        fx: [{ hp: -8 }, { trust: 16 }, { leadership: 10 }, { chain: K7, delay: 0 }, { moment: 불의 강 앞에서 동료를 업고 나왔다 }]
+      fail:
+        text: 손을 잡았다. 잡았는데, 나무가 쓰러졌다. 빈손으로 나와서 빈손을 오래 봤다.
+        fx: [{ leave: random, how: dead }, { hp: -12 }, { mental: -22 }, { chain: K7, delay: 0 }]
+    - label: 금화 상자를 건진다
+      need: { res: { gold: 20 } }
+      check: { base: 42, kind: physical, mods: [{ prep: volcano.path, add: 18 }, { people: 3, add: 10 }] }
+      ok:
+        text: 금화가 열에 달아 손을 지졌다. 그래도 놓지 않았다. 미친 짓이었고, 성공한 미친 짓이었다.
+        fx: [{ hp: -10 }, { chain: K7, delay: 0 }]
+      fail:
+        text: 상자는 불의 강에 잠겨 천천히 녹았다. 금은 강물과 같은 색이었다.
+        fx: [{ res: { gold: -30 } }, { flag: treasureLeft }, { hp: -12 }, { chain: K7, delay: 0 }]
+    - label: 해변의 세 불더미에 불을 붙인다
+      need: { prep: volcano.smoke }
+      out:
+        text: 세 개의 불이 정삼각형으로 타올랐다. 하늘을 덮은 검은 기둥 아래에서, 사람만이 만들 수 있는 모양으로.
+        fx: [{ flag: threeFires }, { hp: -14 }, { chain: K7, delay: 0 }]
+    - label: 아무것도 들지 않고 물가로 달린다
+      check: { base: 56, kind: physical, mods: [{ prep: volcano.path, add: 15 }] }
+      ok:
+        text: 파도에 발이 닿자마자 뒤에서 열기가 등을 핥았다. 빈손이 가벼웠다.
+        fx: [{ res: { water: -4, food: -4, wood: -6, materials: -6 } }, { chain: K7, delay: 0 }]
+      fail:
+        text: 넘어졌다. 무릎 밑에서 풀이 타고 있었다.
+        fx: [{ hp: -20 }, { status: injury }, { res: { water: -4, food: -4, wood: -6, materials: -6 } }, { chain: K7, delay: 0 }]
+
+- id: K7
+  cat: K
+  prop: ship
+  scene: beach
+  title: 잿빛 아침
+  text: 해가 떴는데 어둡다. 온 세상이 같은 회색이고, 발자국만 까맣다. 이 연기는 천 리 밖에서도 보였을 것이다. 정말로, 수평선에 배가 있다. 회색 바다 위의 회색 군함이다.
+  tone: good
+  trigger: true
+  fx: [{ unflag: inAsh }, { flag: stormDone }, { endArc: raid }]
+  choices:
+    - label: 세 불더미에 남은 것을 전부 던져 넣는다
+      need: { any: [{ flag: threeFires }, { prep: volcano.smoke }] }
+      check: { base: 50, kind: luck, mods: [{ flag: threeFires, add: 16 }, { facility: signal_tower, add: 6 }, { flag: lightOn, add: 10 }] }
+      ok:
+        text: 군함이 기적을 세 번 울렸다. 세 개의 불에 대한 대답이었다. 보트가 내려온다. 재를 헤치며 온다.
+        fx: [{ ending: volcano_dawn }]
+      fail:
+        text: 젖은 재가 불을 눌렀다. 군함은 섬 반대편을 돌고 있었다. 연기 하나쯤, 이 섬에서는 흔했다.
+        fx: [{ chain: K8, delay: 0 }]
+    - label: 등대의 빛을 돌린다
+      need: { flag: lightOn }
+      check: { base: 64, kind: luck }
+      ok:
+        text: 재 속에서도 등대는 돌았다. 빛기둥이 군함의 옆구리를 쓸었다. 해도에서 지워진 등대의 빛을 보고 함장이 직접 쌍안경을 들었다고 한다.
+        fx: [{ ending: volcano_dawn }]
+      fail:
+        text: 재가 렌즈를 덮었다. 빛은 등실 안에서만 돌았다.
+        fx: [{ chain: K8, delay: 0 }]
+    - label: 조명탄이나 폭죽을 쏜다
+      need: { hasAny: [flare, firework] }
+      check: { base: 54, kind: luck }
+      ok:
+        text: 회색 하늘에 색이 하나 피었다. 세상에 남은 유일한 색이었다. 못 볼 수가 없었다.
+        fx: [{ if: { has: flare }, fx: [{ use: flare }], else: [{ use: firework }] }, { ending: volcano_dawn }]
+      fail:
+        text: 하늘이 워낙 번쩍거리는 날이었다. 우리의 번쩍임은 묻혔다.
+        fx: [{ if: { has: flare }, fx: [{ use: flare }], else: [{ use: firework }] }, { chain: K8, delay: 0 }]
+    - label: 재 위에 온몸으로 글씨를 쓴다
+      check: { base: 34, kind: luck, mods: [{ people: 3, add: 12 }, { any: [{ arc: heli }, { arc: ship }], add: 20 }, { hasAny: [mirror, whistle], add: 8 }] }
+      ok:
+        text: 회색 재를 걷어 낸 자리마다 까만 글씨가 생겼다. 하늘에서 헬기가 내려다봤다. 세 글자. 전 세계 공통의 세 글자.
+        fx: [{ ending: volcano_dawn }]
+      fail:
+        text: 쓰는 족족 재가 다시 덮었다. 하늘이 지우개를 들고 있었다.
+        fx: [{ chain: K8, delay: 0 }]
+
+- id: K8
+  cat: K
+  prop: volcano
+  scene: beach
+  title: 식어 가는 섬
+  text: 군함은 떠났다. 대신 파도가 새로 생긴 까만 땅에 닿아 쉬익 소리를 낸다. 섬이 어제보다 조금 크다.
+  tone: neutral
+  trigger: true
+  choices:
+    - label: 새 땅을 밟아 본다
+      out:
+        text: 어제까지 바다였던 자리에 섰다. 지도에 없는 땅의 첫 번째 사람이다. 군함은 돌아올 것이다. 이름을 물어보면 대답할 말을 생각해 두자.
+        fx: [{ endArc: volcano }, { ending: new_land }]
+    - label: 떠 있는 것을 타고 새들이 간 쪽으로 젓는다
+      need: { any: [{ prep: volcano.raft }, { arc: voyage }] }
+      check: { base: 38, kind: physical, mods: [{ flag: birdWay, add: 25 }, { flag: boatSafe, add: 12 }, { has: compass, add: 10 }, { people: 3, add: 6 }] }
+      ok:
+        text: 하루를 저었다. 재가 옅어지고, 새가 보이고, 종소리가 들렸다. 아이들이 물가로 달려 나왔다.
+        fx: [{ ending: neighbor }]
+      fail:
+        text: 뗏목은 암초까지 가서 풀렸다. 헤엄쳐 돌아온 섬은 아직 따뜻했다. 우리는 이 섬과 그렇게 쉽게 헤어지지 못한다.
+        fx: [{ endArc: volcano }, { ending: new_land }]

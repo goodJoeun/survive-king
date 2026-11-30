@@ -723,6 +723,17 @@ function camp(ctx: Ctx, W: number, m: StageModel) {
     }
     r(ctx, '#8a6239', x + 14, base - 18, 1, 18);
   }
+  else if (m.camp.shelter === 'lean_to') {
+    // 장대에 잎을 기대 세운 바람막이
+    for (let i = 0; i < 24; i++) {
+      const h = Math.round(15 * (1 - i / 24));
+      if (h <= 0) continue;
+      r(ctx, INK, x + i, base - h - 1, 1, h + 1);
+      r(ctx, i % 3 === 0 ? '#2c6e3c' : i % 3 === 1 ? '#5f9a4a' : '#8fb862', x + i, base - h, 1, h);
+    }
+    r(ctx, INK, x - 1, base - 17, 2, 17);
+    r(ctx, '#8a6239', x - 1, base - 16, 1, 16);
+  }
   // 가방과 담요는 거처가 생겨도 옆에 그대로
   const bx = m.camp.shelter === 'bag' ? x + 8 : x + 30;
   r(ctx, INK, bx, base - 10, 10, 10);
@@ -998,7 +1009,171 @@ function openSea(ctx: Ctx, W: number, m: StageModel) {
   }
 }
 
-const BACKDROP = { camp, beach, palm: palmGrove, jungle, cave, peak, wreck, sea: openSea } as const;
+/** 맹그로브: 물에 선 나무들, 얽힌 뿌리와 갯벌 */
+function mangrove(ctx: Ctx, W: number, m: StageModel) {
+  sky(ctx, W, 26, m);
+  r(ctx, '#5f9b86', 0, 24, W, 24);
+  sea(ctx, W, 34, GY, m);
+  // 먼 나무 벽
+  for (let i = 0; i < W / 8 + 1; i++) disc(ctx, '#3f7a5c', i * 8 + Math.floor(hash(i, 1, 51) * 5), 26 + Math.floor(hash(i, 2, 51) * 4), 5);
+  r(ctx, '#356a50', 0, 30, W, 4);
+  for (const f of [0.06, 0.27, 0.68, 0.93]) {
+    const x = Math.round(W * f);
+    // 거미 다리처럼 벌어진 뿌리
+    for (let k = -4; k <= 4; k++) for (let j = 0; j < 14; j++) r(ctx, k % 2 ? '#4a3524' : '#6b4d33', x + Math.round((k * j) / 4.5), 38 + j, 1, 1);
+    r(ctx, '#3a281b', x - 2, 16, 5, 24);
+    r(ctx, '#5c4330', x - 1, 16, 2, 24);
+    disc(ctx, '#255c3c', x - 5, 14, 8);
+    disc(ctx, '#2f7249', x + 4, 11, 9);
+    disc(ctx, '#49955c', x, 8, 6);
+    r(ctx, '#7fc07a', x - 2, 5, 3, 1);
+  }
+  // 진흙
+  r(ctx, '#7a6552', 0, GY, W, STAGE_H - GY);
+  r(ctx, '#957d66', 0, GY, W, 1);
+  for (let x = 0; x < W; x++) {
+    if (hash(x, 1, 52) < 0.14) r(ctx, '#5f4d3e', x, GY + 2 + Math.floor(hash(x, 2, 52) * 13), 2, 1);
+    if (hash(x, 3, 52) < 0.05) r(ctx, '#a9c7bd', x, GY + 3 + Math.floor(hash(x, 4, 52) * 11), 4, 1);
+    if (hash(x, 5, 52) < 0.03) {
+      // 흙을 뚫고 올라온 숨뿌리
+      const y = GY + 2 + Math.floor(hash(x, 6, 52) * 10);
+      r(ctx, '#4a3524', x, y - 3, 1, 4);
+    }
+  }
+  // 손 흔드는 게
+  for (const f of [0.18, 0.83]) {
+    const x = Math.round(W * f);
+    r(ctx, '#d9493a', x, GY + 10, 4, 2);
+    r(ctx, '#f0b56a', x + 4, GY + 8, 2, 2);
+  }
+}
+
+/** 폭포: 바위벽과 쏟아지는 물, 물안개 */
+function falls(ctx: Ctx, W: number, m: StageModel) {
+  sky(ctx, W, 14, m);
+  r(ctx, '#4f5a55', 0, 6, W, GY - 6);
+  for (let i = 0; i < W / 6 + 1; i++) {
+    const x = i * 6 + Math.floor(hash(i, 1, 61) * 4);
+    const y = 8 + Math.floor(hash(i, 2, 61) * 34);
+    r(ctx, '#39423f', x, y, 5, 2);
+    r(ctx, '#6b7770', x + 1, y - 1, 3, 1);
+  }
+  for (let x = 0; x < W; x++) {
+    const h = 3 + Math.floor(hash(x >> 1, 3, 61) * 5);
+    r(ctx, '#2f7249', x, 4, 1, h);
+    if (hash(x, 4, 61) < 0.2) r(ctx, '#5fae6a', x, 4 + h - 1);
+  }
+  // 물줄기
+  const cx = Math.round(W * 0.74);
+  for (let x = -13; x <= 13; x++) {
+    const col = Math.abs(x) < 4 ? '#f3fbff' : Math.abs(x) < 9 ? '#bfe6f3' : '#7fc4dc';
+    r(ctx, col, cx + x, 5, 1, GY - 7);
+    for (let y = 8; y < GY - 4; y += 5) if (hash(x, y, 62) < 0.45) r(ctx, '#ffffff', cx + x, y, 1, 3);
+  }
+  // 소와 물안개
+  r(ctx, '#2f7f94', Math.round(W * 0.42), GY - 3, W - Math.round(W * 0.42), 6);
+  r(ctx, '#6fc3d4', Math.round(W * 0.45), GY - 2, W - Math.round(W * 0.45), 1);
+  ctx.globalAlpha = 0.55;
+  for (let i = 0; i < 16; i++) disc(ctx, '#eaf7fb', cx - 22 + i * 3, GY - 4 - Math.floor(hash(i, 5, 61) * 7), 2 + Math.floor(hash(i, 6, 61) * 3));
+  ctx.globalAlpha = 1;
+  // 바닥
+  r(ctx, '#6a6761', 0, GY, W, STAGE_H - GY);
+  r(ctx, '#8d8a84', 0, GY, W, 1);
+  r(ctx, '#3f93a8', Math.round(W * 0.55), GY, W, 4);
+  for (let x = 0; x < W; x++) {
+    if (hash(x, 1, 63) < 0.12) r(ctx, '#4f4c47', x, GY + 4 + Math.floor(hash(x, 2, 63) * 11), 3, 1);
+    if (hash(x, 3, 63) < 0.08) r(ctx, '#5fae6a', x, GY + 1 + Math.floor(hash(x, 4, 63) * 3), 1, 2);
+  }
+  rock(ctx, Math.round(W * 0.1), GY + 4, 14, 9);
+  rock(ctx, Math.round(W * 0.55), GY + 4, 9, 5);
+  if (m.weather === 'sunny' || m.weather === 'hot') {
+    // 물안개에 걸린 무지개
+    for (const [k, c] of [[0, '#e4674f'], [1, '#f2c94c'], [2, '#6fbf73'], [3, '#5aa7d6']] as const) for (let a = 0; a < 18; a++) r(ctx, c, cx - 30 + a, GY - 10 - Math.round(Math.sqrt(Math.max(0, 180 - (a - 9) ** 2)) * 0.7) + k, 1, 1);
+  }
+}
+
+/** 대나무숲: 푸른 장대들이 겹겹이 */
+function bambooGrove(ctx: Ctx, W: number, m: StageModel) {
+  const [, , light] = skyPal(m.weather, m.time === 'evening');
+  r(ctx, '#2c5a45', 0, 0, W, GY);
+  for (let i = 0; i < W / 10; i++) r(ctx, light, Math.floor(hash(i, 1, 71) * W), 1 + Math.floor(hash(i, 2, 71) * 12), 3, 1);
+  for (const [k, step, dark, mid, hi] of [
+    [1, 7, '#356b4c', '#3f7b57', '#4b8a63'],
+    [2, 11, '#3f7d45', '#5a9c52', '#79b866'],
+    [3, 23, '#4f8a3c', '#78b04e', '#a7d36f'],
+  ] as const) {
+    for (let x0 = 2; x0 < W; x0 += step) {
+      const x = x0 + Math.floor(hash(x0, k, 72) * 5);
+      const w = k + 1;
+      if (k === 3) r(ctx, INK, x - 1, 0, w + 2, GY + 1);
+      r(ctx, dark, x, 0, w, GY);
+      r(ctx, mid, x, 0, Math.max(1, w - 1), GY);
+      if (w > 2) r(ctx, hi, x + 1, 0, 1, GY);
+      for (let y = 3 + Math.floor(hash(x, k, 73) * 6); y < GY; y += 9 + k) r(ctx, k === 3 ? '#33582a' : dark, x, y, w, 1);
+      // 댓잎
+      if (hash(x, k + 5, 73) < 0.7) {
+        const ly = 4 + Math.floor(hash(x, k + 6, 73) * 16);
+        for (let j = 0; j < 6; j++) r(ctx, k === 1 ? '#4b8a63' : '#8cc763', x + w + j, ly + Math.floor(j / 2), 2, 1);
+      }
+    }
+  }
+  r(ctx, '#8a8a52', 0, GY, W, STAGE_H - GY);
+  r(ctx, '#a6a667', 0, GY, W, 1);
+  for (let x = 0; x < W; x++) {
+    if (hash(x, 1, 74) < 0.2) r(ctx, '#6f6f3e', x, GY + 2 + Math.floor(hash(x, 2, 74) * 13), 3, 1);
+    if (hash(x, 3, 74) < 0.1) r(ctx, '#c9c67e', x, GY + 2 + Math.floor(hash(x, 4, 74) * 13), 2, 1);
+  }
+  // 죽순
+  for (const f of [0.12, 0.3, 0.86]) {
+    const x = Math.round(W * f);
+    for (let j = 0; j < 7; j++) r(ctx, j % 2 ? '#8a6a3e' : '#b08c55', x - Math.floor((7 - j) / 3) + 2, GY + 3 - j + 4, Math.max(1, Math.floor((7 - j) / 2) + 1), 1);
+  }
+}
+
+/** 등대 곶: 바위 끝의 등대와 열린 바다 */
+function lighthouse(ctx: Ctx, W: number, m: StageModel) {
+  sky(ctx, W, 34, m);
+  sea(ctx, W, 34, GY + 1, m);
+  // 곶
+  r(ctx, '#7f7a70', 0, GY, W, STAGE_H - GY);
+  r(ctx, '#a39d90', 0, GY, W, 1);
+  for (let x = 0; x < Math.round(W * 0.45); x++) {
+    const top = GY - Math.max(0, Math.round((1 - x / (W * 0.45)) * 9)) + (hash(x >> 2, 1, 81) < 0.4 ? 1 : 0);
+    r(ctx, '#6a665d', x, top, 1, GY - top + 1);
+    r(ctx, '#8d887b', x, top, 1, 1);
+  }
+  for (let x = 0; x < W; x++) {
+    if (hash(x, 2, 82) < 0.12) r(ctx, '#625e56', x, GY + 2 + Math.floor(hash(x, 3, 82) * 13), 3, 1);
+    if (hash(x, 4, 82) < 0.06) r(ctx, '#7fa05c', x, GY - 1, 1, 2);
+  }
+  // 등대
+  const bx = Math.round(W * 0.2);
+  for (let y = 12; y < GY - 3; y++) {
+    const half = 6 + Math.floor((y - 12) / 9);
+    r(ctx, INK, bx - half - 1, y, half * 2 + 2, 1);
+    r(ctx, Math.floor((y - 12) / 8) % 2 ? '#e6dfcf' : '#b34a3a', bx - half, y, half * 2, 1);
+    r(ctx, '#cfc6b2', bx + half - 2, y, 2, 1);
+  }
+  r(ctx, INK, bx - 8, 9, 16, 3);
+  r(ctx, '#6a665d', bx - 7, 10, 14, 1);
+  r(ctx, INK, bx - 5, 3, 10, 7);
+  const lit = !!m.lamp;
+  r(ctx, lit ? '#ffe9a0' : '#5f7680', bx - 4, 4, 8, 5);
+  r(ctx, lit ? '#ffffff' : '#7f96a0', bx - 1, 5, 2, 3);
+  r(ctx, INK, bx - 6, 1, 12, 2);
+  r(ctx, INK, bx - 2, GY - 12, 5, 9);
+  r(ctx, '#5a3a22', bx - 1, GY - 11, 3, 8);
+  if (lit) {
+    ctx.globalAlpha = m.time === 'evening' ? 0.32 : 0.14;
+    for (let i = 0; i < W - bx; i += 1) r(ctx, '#fff1c2', bx + 5 + i, 6 - Math.floor(i / 14), 1, 2 + Math.floor(i / 7));
+    ctx.globalAlpha = 1;
+  }
+  rock(ctx, Math.round(W * 0.9), GY + 4, 14, 8);
+}
+
+const BACKDROP = {
+  camp, beach, palm: palmGrove, jungle, cave, peak, wreck, mangrove, falls, bamboo: bambooGrove, lighthouse, sea: openSea,
+} as const;
 
 // ─────────────── 날씨·불 ───────────────
 
@@ -1036,7 +1211,7 @@ function weatherFx(ctx: Ctx, W: number, m: StageModel, t: number) {
   if (m.scene === 'cave') return;
   const w = m.weather;
   if (w === 'rain' || w === 'storm') {
-    const n = Math.round((W * (w === 'storm' ? 0.55 : 0.3)) / (m.scene === 'jungle' ? 2 : 1));
+    const n = Math.round((W * (w === 'storm' ? 0.55 : 0.3)) / (m.scene === 'jungle' || m.scene === 'bamboo' ? 2 : 1));
     ctx.globalAlpha = 0.75;
     for (let i = 0; i < n; i++) {
       const speed = 5 + Math.floor(hash(i, 3, 51) * 3);
@@ -1140,7 +1315,7 @@ const EXTRA: Look = {
 const SEATED: Act = { pose: 'sit', bent: false, dy: 0, lying: false, mark: null };
 
 function hasSea(m: StageModel): boolean {
-  return m.scene === 'camp' || m.scene === 'beach' || m.scene === 'wreck' || m.scene === 'sea';
+  return m.scene === 'camp' || m.scene === 'beach' || m.scene === 'wreck' || m.scene === 'lighthouse' || m.scene === 'sea';
 }
 
 function shipAt(ctx: Ctx, x: number, t: number, pirate: boolean) {
@@ -1253,7 +1428,7 @@ const PROPS: Record<PropId, PropDraw> = {
     if (hasSea(m)) shipAt(ctx, m.scene === 'sea' ? Math.round(W * 0.12) : Math.round(W * 0.5) + 22, t, true);
   },
   plane: (ctx, _x, t, m, W) => {
-    if (m.scene === 'cave' || m.scene === 'jungle') return;
+    if (m.scene === 'cave' || m.scene === 'jungle' || m.scene === 'bamboo') return;
     const x = ((t * 2 + Math.round(W * 0.35)) % (W + 40)) - 20;
     r(ctx, INK, x - 1, 8, 14, 5);
     r(ctx, '#f3f0e6', x, 9, 12, 3);
@@ -1266,7 +1441,7 @@ const PROPS: Record<PropId, PropDraw> = {
     r(ctx, INK, x + 13, t % 2 ? 7 : 9, 1, t % 2 ? 7 : 3);
   },
   meteor: (ctx, _x, t, m, W) => {
-    if (m.scene === 'cave' || m.scene === 'jungle') return;
+    if (m.scene === 'cave' || m.scene === 'jungle' || m.scene === 'bamboo') return;
     for (let k = 0; k < 4; k++) {
       const phase = (t * 2 + k * 11) % 34;
       if (phase > 13) continue;
@@ -1342,7 +1517,7 @@ const PROPS: Record<PropId, PropDraw> = {
     [S, O, S].forEach((letter, i) => letter.forEach(([gx, gy]) => stone(i * 8 + gx * 2, gy)));
   },
   helicopter: (ctx, _x, t, m, W) => {
-    if (m.scene === 'cave' || m.scene === 'jungle') return;
+    if (m.scene === 'cave' || m.scene === 'jungle' || m.scene === 'bamboo') return;
     const x = Math.round(W * 0.74 + Math.sin(t / 5) * 3);
     const y = 9 + Math.round(Math.cos(t / 4) * 1);
     const blade = t % 2 ? 18 : 11;
@@ -1397,6 +1572,55 @@ const PROPS: Record<PropId, PropDraw> = {
         ctx.globalAlpha = 1;
       }
     }
+  },
+  volcano: (ctx, _x, t, m, W) => {
+    if (m.scene === 'cave') return;
+    // 멀리 연기를 뿜는 산
+    const px = Math.round(W * 0.82);
+    for (let y = 0; y < 22; y++) {
+      const half = 3 + Math.round(y * 0.95);
+      r(ctx, y < 4 ? '#5a3a36' : '#4a4650', px - half, GY - 26 + y, half * 2, 1);
+    }
+    r(ctx, '#ff7a2a', px - 3, GY - 27, 6, 2);
+    r(ctx, '#ffd84d', px - 1, GY - 27, 2, 1);
+    for (let i = 0; i < 9; i++) r(ctx, i % 3 ? '#ff6a2a' : '#ffb04d', px + Math.round(Math.sin(i * 1.3) * 2), GY - 25 + i * 2, 1, 2);
+    for (let k = 0; k < 7; k++) {
+      const up = (t + k * 5) % 35;
+      ctx.globalAlpha = Math.max(0, 0.8 - up / 45);
+      disc(ctx, k % 2 ? '#4f4a52' : '#6b656e', px + Math.round(Math.sin((up + k) / 5) * 3) + Math.round(up / 4), GY - 29 - Math.round(up * 0.7), 2 + Math.floor(up / 8));
+    }
+    ctx.globalAlpha = 1;
+    // 날리는 재
+    for (let i = 0; i < 18; i++) {
+      const y = (Math.floor(hash(i, 2, 91) * STAGE_H) + t * (1 + (i % 2))) % STAGE_H;
+      r(ctx, '#b9b3ab', (Math.floor(hash(i, 1, 91) * W) + Math.round(Math.sin((t + i) / 6) * 3) + W) % W, y);
+    }
+  },
+  pot: (ctx, x, t) => {
+    const base = FOOT + 1;
+    r(ctx, '#5a3a1e', x - 6, base - 2, 13, 2);
+    r(ctx, t % 2 ? '#ff8a2a' : '#ffb04d', x - 4, base - 5, 9, 3);
+    r(ctx, INK, x - 6, base - 13, 13, 9);
+    r(ctx, '#79848e', x - 5, base - 12, 11, 7);
+    r(ctx, '#c9d3d9', x - 4, base - 11, 2, 5);
+    r(ctx, INK, x - 8, base - 11, 2, 2);
+    r(ctx, INK, x + 7, base - 11, 2, 2);
+    for (let k = 0; k < 3; k++) {
+      const up = (t + k * 4) % 12;
+      ctx.globalAlpha = Math.max(0, 0.7 - up / 16);
+      r(ctx, '#f3f7fa', x - 3 + k * 3 + (up % 4 < 2 ? 0 : 1), base - 15 - up, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+  },
+  lamp: (ctx, x, t) => {
+    const base = FOOT + 1;
+    r(ctx, INK, x - 3, base - 9, 7, 9);
+    r(ctx, t % 6 < 4 ? '#ffd84d' : '#e8b64c', x - 2, base - 7, 5, 5);
+    r(ctx, '#fff7cf', x, base - 6, 1, 3);
+    r(ctx, INK, x - 1, base - 12, 3, 3);
+    ctx.globalAlpha = 0.16;
+    disc(ctx, '#ffd84d', x, base - 5, 10 + (t % 5 === 0 ? 1 : 0));
+    ctx.globalAlpha = 1;
   },
   volleyball: (ctx, x) => art(ctx, BALL, { K: INK, W: '#f3f0e6', E: '#34405e', e: '#34405e' }, x, 0, false),
 };
@@ -1461,7 +1685,7 @@ let bgKey = '';
 let bg: HTMLCanvasElement | null = null;
 
 function backdrop(m: StageModel, W: number): HTMLCanvasElement {
-  const key = `${m.scene}|${m.weather}|${m.time}|${m.camp.shelter}|${W}|${m.scene === 'sea' ? `${m.boat}:${deckSpan(m, W)[1]}` : ''}`;
+  const key = `${m.scene}|${m.weather}|${m.time}|${m.camp.shelter}|${m.lamp ? 1 : 0}|${W}|${m.scene === 'sea' ? `${m.boat}:${deckSpan(m, W)[1]}` : ''}`;
   if (bg && key === bgKey) return bg;
   const [c, ctx] = canvas(W, STAGE_H);
   BACKDROP[m.scene](ctx, W, m);
@@ -1470,12 +1694,27 @@ function backdrop(m: StageModel, W: number): HTMLCanvasElement {
   return c;
 }
 
+/** 떨어지는 물과 물안개 */
+function fallsFx(ctx: Ctx, W: number, t: number) {
+  const cx = Math.round(W * 0.74);
+  for (let i = 0; i < 26; i++) {
+    const x = cx - 12 + i;
+    const y = 5 + ((Math.floor(hash(i, 1, 95) * 40) + t * 5) % (GY - 14));
+    r(ctx, '#ffffff', x, y, 1, 4);
+  }
+  ctx.globalAlpha = 0.35;
+  for (let i = 0; i < 6; i++) disc(ctx, '#f3fbff', cx - 16 + i * 6 + Math.round(Math.sin((t + i * 3) / 4) * 2), GY - 4 - ((t + i * 2) % 7), 3);
+  ctx.globalAlpha = 1;
+}
+
 /** t: 프레임 번호 (초당 6장쯤). 멈춘 그림이 필요하면 0 */
 export function drawStage(ctx: Ctx, m: StageModel, W: number, t: number): void {
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = 1;
   ctx.drawImage(backdrop(m, W), 0, 0);
   if (m.scene === 'camp' || m.scene === 'beach' || m.scene === 'wreck') glints(ctx, W, 30, GY, t);
+  else if (m.scene === 'lighthouse') glints(ctx, W, 36, GY, t);
+  else if (m.scene === 'falls') fallsFx(ctx, W, t);
   else if (m.scene === 'sea') glints(ctx, W, 30, FOOT - 2, t);
   const cx = Math.floor(W / 2);
   const solo = m.cast.length === 1;

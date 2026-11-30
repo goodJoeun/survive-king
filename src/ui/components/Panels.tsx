@@ -36,11 +36,13 @@ import {
   foodSupply,
   nextDay,
   portions,
+  rawEating,
   setCompanionJob,
   usableItems,
 } from '../../survival/engine';
 import { petPresent } from '../../survival/rules';
-import { type Allocation, type CompanionJob, JOB_INFO, type RunState, WEATHER_INFO, bal } from '../../survival/state';
+import { nightForecast } from '../../survival/climate';
+import { type Allocation, type CompanionJob, JOB_INFO, type RunState, SEASON_INFO, WEATHER_INFO, bal, seasonOf } from '../../survival/state';
 import { CAT_NAME, deltaList } from '../format';
 import EventStage from './EventStage';
 import Workbench from './Workbench';
@@ -50,6 +52,7 @@ const actionSound: Record<ActionOption['kind'], Sfx> = {
   travel: 'step', explore: 'step', survey: 'search', task: 'gather', fish: 'water',
   build: 'build', signal: 'signal', rest: 'rest', rule: 'page', distill: 'water',
   dig: 'gather', voyage: 'water', consume: 'pickup', night: 'embers', craft: 'build', prep: 'build', people: 'page',
+  cook: 'embers', sleep: 'embers',
 };
 
 type OnChange = (r: RunState) => void;
@@ -66,6 +69,17 @@ function Deltas({ d }: { d?: Record<string, number> }) {
         </span>
       ))}
     </div>
+  );
+}
+
+/** 오늘 밤 캠프가 얼마나 따뜻할지 (누르지 않아도 까닭이 보이게 title 에 풀어 쓴다) */
+export function NightChip({ run }: { run: RunState }) {
+  const f = nightForecast(run, run.bed ?? 'camp');
+  const why = f.parts.map((p) => `${p.why} ${p.add > 0 ? '+' : ''}${p.add}`).join(', ');
+  return (
+    <span className={`night-chip night-${f.level}`} title={`오늘 밤 ${f.bed.name}의 온기 ${f.warm} = ${why}`}>
+      <ItemIcon id="ui-temp" size={14} /> {run.loc === 'camp' ? '밤' : '캠프의 밤'} {f.word} <b>{f.warm}</b>
+    </span>
   );
 }
 
@@ -176,6 +190,8 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
           <span><ItemIcon id="ui-dawn" size={14} /> 해 뜸 {fmtClock(DAWN)}</span>
           <span><ItemIcon id="ui-dusk" size={14} /> 해 짐 {fmtClock(SUNSET)}</span>
           <span><ItemIcon id="ui-tide" size={14} /> 썰물 {lowTides(run.day).map(fmtClock).join(' · ') || '없음'}</span>
+          <span title={SEASON_INFO[seasonOf(run)].desc}><ItemSymbol symbol={SEASON_INFO[seasonOf(run)].emoji} size={14} /> {SEASON_INFO[seasonOf(run)].name}</span>
+          <NightChip run={run} />
           {run.flags.wxAt !== undefined && (
             <span className="fc-shift">
               <ItemIcon id="ui-forecast" size={14} /> {DAY_PART_NAME[dayPart(run.flags.wxAt)]}쯤 <ItemIcon id={WEATHER_ART[WEATHERS[run.flags.wxTo ?? 0]]} size={16} label={WEATHER_INFO[WEATHERS[run.flags.wxTo ?? 0]].name} /> 날씨가 바뀔 것 같다
@@ -188,6 +204,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
       <p className="muted small">
         식량 {supplyFood - usedFood}/{supplyFood} 남음 · 물 {run.res.water - usedWater}/{run.res.water} 남음
         {run.res.rice > 0 && !run.facilities.includes('campfire') && ' · 쌀은 모닥불이 있어야 먹을 수 있다'}
+        {run.res.food > 0 && rawEating(run) && ' · 불이 없어 날것으로 먹는다 (배탈이 날 수 있다)'}
       </p>
       <div className="alloc-rows">
         <div className="alloc-row alloc-head" aria-hidden>
@@ -431,6 +448,7 @@ export function ClockBar({ run }: { run: RunState }) {
             <span style={{ width: `${Math.min(100, fat.ratio * 100)}%` }} />
           </span>
         </span>
+        <NightChip run={run} />
         <span className={`clock-left ${left <= 90 ? 'warn' : ''}`}>
           {left > 0 ? `해 지기까지 ${fmtDuration(left)}` : '해가 졌다'}
         </span>
@@ -554,7 +572,7 @@ export function ActionsPanel({
     setConfirm(null);
     const { state, report: rep } = performAction(run, o.kind, o.arg);
     play(state === run ? 'denied' : actionSound[o.kind]);
-    const gained = Object.entries(rep.deltas).some(([k, v]) => v > 0 && !['hunger', 'thirst', 'health', 'mental', 'leadership'].includes(k));
+    const gained = Object.entries(rep.deltas).some(([k, v]) => v > 0 && !['hunger', 'thirst', 'health', 'mental', 'warmth', 'leadership'].includes(k));
     if (gained) play('pickup', 0.24);
     if (state.weather !== run.weather) play('weather', 0.36);
     onChange(state);
@@ -602,7 +620,7 @@ export function ActionsPanel({
   const late = run.clock >= run.dayEnd;
   const tired = fatigue(run);
   // 해가 져도 캠프에서는 모닥불 가 저녁 일이 남아 있다
-  const anyOpen = groups.some((g) => g.options.some((o) => !o.disabled && (!late || o.kind === 'night')));
+  const anyOpen = groups.some((g) => g.options.some((o) => !o.disabled && (!late || ['night', 'cook', 'sleep'].includes(o.kind) || (o.kind === 'rest' && o.arg === 'fire'))));
   const done = (late && !anyOpen) || !!run.pendingEnding;
   const showNumbers = run.items.some((i) => i.id === 'encyclopedia');
   const home = run.loc === 'camp' ? null : findRoute(run, run.loc, 'camp');
@@ -695,6 +713,7 @@ export function ActionsPanel({
                 <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === 'prep' ? 'tab-prep' : ''} ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => setTab(g.kind)}>
                   <ItemSymbol symbol={g.emoji} size={18} /> {g.label}
                   {g.kind === 'build' && g.options.some((o) => !o.disabled) && <small className="tab-count">{g.options.filter((o) => !o.disabled).length}</small>}
+                  {g.kind === 'cook' && g.options.some((o) => !o.disabled) && <small className="tab-count">{g.options.filter((o) => !o.disabled).length}</small>}
                   {alert && (
                     <span className="tab-alert" aria-label="목마르거나 배고프다">
                       !

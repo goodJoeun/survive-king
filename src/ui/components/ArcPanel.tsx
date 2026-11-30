@@ -8,8 +8,8 @@ import { BOAT_NAME } from '../../survival/voyage';
 import { PLACE_NAMES, isKnown } from '../../survival/world';
 import { ItemSymbol } from './ItemIcon';
 
-function dday(left: number | null): string {
-  if (left === null) return '준비되면 출항';
+function dday(left: number | null, id: string): string {
+  if (left === null) return id === 'voyage' ? '준비되면 출항' : id === 'light' ? '다 고치면 점등' : '';
   return left === 0 ? '오늘' : `D-${left}`;
 }
 
@@ -36,11 +36,16 @@ function ArcCard({ run, arc, open, onToggle }: { run: RunState; arc: ActiveArc; 
         <span className="arc-count">
           준비 {done}/{list.length}
         </span>
-        <span className="arc-dday">{dday(left)}</span>
+        <span className="arc-dday">{def.meter ? `${def.meter.label} ${Math.round(run.flags[def.meter.flag] ?? 0)}%` : dday(left, def.id)}</span>
       </button>
       {open && (
         <div className="arc-body">
           <p className="small">{def.desc}</p>
+          {def.meter && (
+            <div className="arc-meter" role="meter" aria-label={def.meter.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(run.flags[def.meter.flag] ?? 0)}>
+              <span style={{ width: `${Math.min(100, run.flags[def.meter.flag] ?? 0)}%` }} />
+            </div>
+          )}
           <ul className="arc-list">
             {list.map((p) => {
               const ok = prepDone(run, `${def.id}.${p.id}`);

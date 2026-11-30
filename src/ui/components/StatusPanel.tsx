@@ -6,14 +6,16 @@ import { STATUS_ART } from '../../art/uiArt';
 import { PersonIcon } from './GameArt';
 import type { ResId } from '../../content/types';
 import { leaderIsMe, leaderOf, leadershipOf, leadershipWord } from '../../survival/party';
-import { GAUGE_INFO, type Person, RES_INFO, type RunState, STATUS_INFO, TRAIT_INFO, companions, player } from '../../survival/state';
+import { GAUGE_INFO, type Person, RES_INFO, type RunState, STATUS_INFO, TRAIT_INFO, companions, player, warmthOf, wetOf } from '../../survival/state';
+import { WET_WORD } from '../../survival/climate';
 
 /** 숫자 대신 몸이 느끼는 말 (높은 쪽부터: 70 / 40 / 20 / 그 아래) */
-const FEEL: Record<'hunger' | 'thirst' | 'health' | 'mental', [string, string, string, string]> = {
+const FEEL: Record<'hunger' | 'thirst' | 'health' | 'mental' | 'warmth', [string, string, string, string]> = {
   hunger: ['든든함', '출출함', '배고픔', '굶주림'],
   thirst: ['촉촉함', '목마름', '바싹 마름', '탈수 직전'],
   health: ['멀쩡함', '지침', '비틀거림', '위독'],
   mental: ['의욕', '그럭저럭', '울적함', '무너짐'],
+  warmth: ['따뜻함', '괜찮음', '으슬으슬', '덜덜 떨림'],
 };
 
 function feel(kind: keyof typeof FEEL, v: number): string {
@@ -36,13 +38,20 @@ export function Gauge({ label, name, value, compact, word, plain }: { label: str
   );
 }
 
-function PersonGauges({ p }: { p: Person }) {
+function PersonGauges({ p, wet }: { p: Person; wet: number }) {
+  const damp = WET_WORD(wet);
   return (
     <>
       <Gauge label={`${GAUGE_INFO.hunger.emoji} ${GAUGE_INFO.hunger.name}`} value={p.hunger} word={feel('hunger', p.hunger)} />
       <Gauge label={`${GAUGE_INFO.thirst.emoji} ${GAUGE_INFO.thirst.name}`} value={p.thirst} word={feel('thirst', p.thirst)} />
       <Gauge label={`${GAUGE_INFO.health.emoji} ${GAUGE_INFO.health.name}`} value={p.health} word={feel('health', p.health)} />
       <Gauge label={`${GAUGE_INFO.mental.emoji} ${GAUGE_INFO.mental.name}`} value={p.mental} word={feel('mental', p.mental)} />
+      <Gauge label={`${GAUGE_INFO.warmth.emoji} ${GAUGE_INFO.warmth.name}`} value={warmthOf(p)} word={feel('warmth', warmthOf(p))} />
+      {damp && (
+        <div className={`wet-chip ${wet >= 70 ? 'soaked' : ''}`} title="젖은 옷은 체온을 빼앗는다. 불을 쬐거나, 지붕 밑에 있거나, 해가 나면 마른다">
+          <ItemIcon id="ui-wet" size={16} /> 옷이 {damp.replace(/음$/, '었다').replace('축축함', '축축하다')} <b>{Math.round(wet)}</b>
+        </div>
+      )}
     </>
   );
 }
@@ -58,7 +67,7 @@ export default function StatusPanel({ run }: { run: RunState }) {
           <span className="who-name">나 · {content.jobs.find((j) => j.id === run.job)?.name}</span>
         </div>
         <div className="gauges">
-          <PersonGauges p={p} />
+          <PersonGauges p={p} wet={wetOf(run)} />
         </div>
         {comps.length > 0 && (
           <div className="leadership" title="공평하게 나누고, 앞장서고, 사람을 지키면 오른다. 높을수록 설득과 투표가 쉬워지고, 추방 회의를 열 수 있다">
@@ -122,6 +131,7 @@ export default function StatusPanel({ run }: { run: RunState }) {
                 <Gauge compact label="💧" name="수분" value={m.thirst} />
                 <Gauge compact label="❤️" name="체력" value={m.health} />
                 <Gauge compact label="🧠" name="멘탈" value={m.mental} />
+                <Gauge compact label="🌡️" name="체온" value={warmthOf(m)} />
                 <Gauge compact label="🤝" name="신뢰" value={m.trust} />
               </div>
             </div>

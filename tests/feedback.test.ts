@@ -152,10 +152,13 @@ describe('편지병도 수색 단서를 거친다 (15)', () => {
     throw new Error('닿은 병이 없다');
   };
 
-  it('단서가 모이기 전에는 단서 +1, 모였거나 21일째부터는 구조선', () => {
+  it('단서가 모이기 전에는 단서 +1, 셋이 모였거나 둘 + 신호탑이면 구조선', () => {
     expect(float(() => {})).toEqual({ ship: false, lead: 1 });
-    expect(float((s) => (s.flags.rescueLead = 2))).toEqual({ ship: true, lead: 0 });
-    expect(float((s) => (s.day = 21))).toEqual({ ship: true, lead: 0 });
+    expect(float((s) => (s.flags.rescueLead = 2))).toEqual({ ship: false, lead: 1 });
+    expect(float((s) => (s.flags.rescueLead = 3))).toEqual({ ship: true, lead: 0 });
+    expect(float((s) => ((s.flags.rescueLead = 2), s.facilities.push('signal_tower')))).toEqual({ ship: true, lead: 0 });
+    // 신호탑을 세운 것만으로는 아무도 오지 않는다
+    expect(float((s) => s.facilities.push('signal_tower'))).toEqual({ ship: false, lead: 1 });
   });
 });
 

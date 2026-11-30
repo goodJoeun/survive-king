@@ -220,7 +220,134 @@ const ITEMS: Record<string, Draw> = {
     p.r(P.ink, 6, 18, 3, 3); p.r(P.ink, 14, 18, 3, 3);
   },
 };
+// 추가 물건과 섬에서 만드는 물건
+Object.assign(ITEMS, {
+  burner: p => {
+    p.box(2, 12, 20, 9, P.grey); p.box(14, 14, 7, 5, P.red); p.r(P.ink, 4, 18, 8, 1);
+    p.box(4, 9, 12, 3, P.ink); for (const x of [6, 10, 14]) p.r(P.blue, x, 6, 1, 4);
+    p.r(P.blue, 8, 4, 1, 5); p.r(P.blue, 12, 4, 1, 5); p.r(P.metal, 3, 13, 10, 1);
+  },
+  hot_pack: p => {
+    p.box(3, 7, 13, 14, P.red); p.box(8, 3, 13, 14, P.cream); p.r(P.red, 10, 12, 9, 3);
+    p.line(P.gold, 12, 5, 12, 10); p.line(P.gold, 15, 5, 15, 10); p.line(P.gold, 18, 5, 18, 10);
+  },
+  blanket: p => {
+    p.box(3, 5, 18, 16, P.red); p.r(P.cream, 4, 8, 16, 2); p.r(P.cream, 4, 15, 16, 2);
+    p.r(P.redDark, 8, 6, 2, 14); p.r(P.redDark, 15, 6, 2, 14); for (let x = 4; x < 20; x += 2) p.r(P.cream, x, 21);
+  },
+  raincoat: p => {
+    p.oval(8, 1, 8, 8, P.gold); p.r(P.ink, 10, 4, 4, 3); p.box(5, 8, 14, 13, P.gold);
+    p.box(2, 9, 4, 9, P.gold); p.box(18, 9, 4, 9, P.gold); p.r(P.wood, 11, 9, 1, 11);
+    p.r(P.ink, 13, 11); p.r(P.ink, 13, 14); p.r(P.ink, 13, 17);
+  },
+  mosquito_net: p => {
+    for (let y = 3; y <= 20; y++) { const h = Math.floor((y - 2) / 2); p.r(P.ink, 11 - h, y, 1); p.r(P.ink, 12 + h, y, 1); if (y % 3 === 0 && h) p.r(P.metal, 12 - h, y, h * 2); }
+    p.line(P.metal, 11, 4, 8, 20); p.line(P.metal, 12, 4, 16, 20); p.r(P.ink, 1, 21, 22, 1); p.oval(9, 1, 6, 4, P.wood);
+  },
+  net: p => {
+    for (let i = 0; i < 5; i++) { p.line(P.wood, 3 + i * 4, 4, 6 + i * 3, 19); p.line(P.wood, 4 + i, 5 + i * 3, 20 - i, 5 + i * 3); }
+    p.r(P.woodDark, 2, 3, 20, 2); for (const x of [4, 11, 18]) p.oval(x, 18, 4, 4, P.grey);
+  },
+  snorkel: p => {
+    p.box(3, 6, 15, 9, P.teal); p.r(P.blue, 5, 8, 5, 5); p.r(P.blue, 12, 8, 4, 5); p.r(P.white, 6, 8, 2, 1);
+    p.line(P.ink, 20, 2, 20, 15, 2); p.line(P.red, 20, 3, 20, 14); p.line(P.ink, 13, 16, 20, 16, 2); p.box(5, 17, 8, 5, P.gold);
+  },
+  sewing_kit: p => {
+    p.box(3, 9, 13, 12, P.red); p.r(P.cream, 4, 12, 11, 2); p.box(5, 3, 7, 7, P.teal); p.r(P.white, 6, 5, 5, 1); p.r(P.white, 6, 7, 5, 1);
+    p.line(P.metal, 14, 4, 21, 18, 1); p.line(P.ink, 15, 4, 22, 18, 1); p.r(P.gold, 8, 16, 3, 3);
+  },
+  boots: p => {
+    p.box(3, 4, 8, 12, P.wood); p.box(3, 14, 14, 7, P.wood); p.r(P.ink, 3, 20, 15, 2);
+    for (const y of [6, 9, 12]) p.r(P.cream, 6, y, 4, 1); p.r(P.red, 4, 5, 6, 1); p.box(13, 8, 7, 9, P.woodDark); p.box(13, 15, 9, 6, P.woodDark); p.r(P.ink, 13, 20, 10, 2);
+  },
+  thermos: p => {
+    p.box(8, 1, 9, 6, P.metal); p.box(7, 6, 11, 16, P.teal); p.r(P.metal, 8, 10, 9, 2); p.r(P.white, 9, 12, 2, 8); p.box(17, 9, 4, 8, P.grey);
+  },
+  binoculars: p => {
+    p.box(2, 5, 8, 15, P.ink); p.box(14, 5, 8, 15, P.ink); p.r(P.grey, 4, 7, 4, 8); p.r(P.grey, 16, 7, 4, 8);
+    p.r(P.blue, 3, 17, 6, 3); p.r(P.blue, 15, 17, 6, 3); p.box(9, 8, 6, 5, P.woodDark); p.r(P.white, 4, 17, 2, 1); p.r(P.white, 16, 17, 2, 1);
+  },
+  firework: p => {
+    p.box(9, 9, 6, 11, P.red); p.r(P.gold, 10, 12, 4, 2); for (let y = 4; y <= 9; y++) p.r(P.redDark, 12 - Math.floor((y - 3) / 2), y, Math.max(1, y - 3), 1);
+    p.line(P.wood, 12, 20, 12, 23); for (const [x, y] of [[3, 3], [20, 4], [2, 10], [21, 11]]) { p.r(P.gold, x, y, 2, 2); p.r(P.teal, x + 1, y + 3); }
+  },
+  compass: p => {
+    p.oval(3, 4, 18, 18, P.gold); p.oval(6, 7, 12, 12, P.white); p.line(P.red, 12, 8, 12, 12, 1); p.line(P.blueDark, 12, 13, 12, 17, 1);
+    p.r(P.ink, 11, 12, 3, 1); p.box(10, 1, 4, 4, P.metal); p.r(P.ink, 8, 12); p.r(P.ink, 16, 12);
+  },
+  cold_medicine: p => {
+    p.box(3, 5, 18, 16, P.white); p.r(P.blueDark, 4, 6, 16, 4); p.r(P.red, 10, 12, 4, 7); p.r(P.red, 8, 14, 8, 3); p.r(P.cream, 4, 19, 16, 1); p.r(P.white, 6, 7, 6, 1);
+  },
+  coffee: p => {
+    p.box(4, 9, 13, 12, P.white); p.box(16, 11, 5, 7, P.white); p.r(P.woodDark, 5, 10, 11, 3); p.r(P.red, 7, 15, 7, 3);
+    p.line(P.metal, 7, 2, 8, 7); p.line(P.metal, 11, 2, 12, 7); p.r(P.ink, 3, 21, 16, 1);
+  },
+  gochujang: p => {
+    p.box(6, 6, 12, 16, P.red); p.box(9, 2, 6, 5, P.white); p.r(P.gold, 7, 10, 10, 6); p.r(P.redDark, 9, 12, 6, 2); p.r(P.white, 7, 7, 1, 13);
+  },
+  whiskey: p => {
+    p.box(9, 1, 6, 8, P.wood); p.box(5, 8, 14, 14, P.wood); p.r(P.cream, 7, 12, 10, 6); p.r(P.ink, 9, 14, 6, 1); p.r(P.ink, 9, 16, 4, 1); p.r(P.gold, 6, 9, 2, 12); p.r(P.ink, 10, 2, 4, 2);
+  },
+  harmonica: p => {
+    p.box(1, 8, 22, 9, P.metal); p.r(P.grey, 2, 14, 20, 2); for (let x = 4; x < 20; x += 3) p.r(P.ink, x, 11, 2, 2); p.r(P.gold, 2, 9, 2, 7); p.r(P.gold, 20, 9, 2, 7); p.r(P.white, 5, 9, 13, 1);
+  },
+  life_vest: p => {
+    p.box(3, 3, 8, 19, '#f08a2c'); p.box(13, 3, 8, 19, '#f08a2c'); p.r(P.ink, 11, 12, 2, 2); p.r(P.white, 4, 7, 6, 2); p.r(P.white, 14, 7, 6, 2); p.r(P.ink, 4, 14, 16, 2); p.r(P.metal, 10, 13, 4, 4);
+  },
+  grass_blanket: p => {
+    p.box(2, 8, 20, 13, P.green); for (let x = 4; x < 21; x += 3) p.line(P.greenDark, x, 9, x - 1, 19); p.r(P.wood, 3, 12, 18, 1); p.r(P.wood, 3, 17, 18, 1);
+    for (let x = 3; x < 21; x += 2) p.r(P.green, x, 21);
+  },
+  straw_cape: p => {
+    p.oval(8, 1, 8, 7, P.wood); for (let y = 6; y <= 20; y++) { const h = Math.min(10, 3 + Math.floor((y - 5) / 2)); p.r(P.ink, 12 - h - 1, y, h * 2 + 2); p.r(y % 4 === 0 ? P.wood : P.gold, 12 - h, y, h * 2); }
+    for (let x = 4; x < 21; x += 3) p.line(P.wood, x, 12, x, 20);
+  },
+  hide_vest: p => {
+    p.box(4, 4, 16, 18, P.wood); p.r(P.ink, 10, 4, 4, 18); p.r(P.cream, 11, 5, 2, 16); p.r(P.woodDark, 5, 12, 5, 4); p.r(P.woodDark, 14, 8, 5, 3);
+    p.oval(1, 4, 6, 8, P.ink); p.oval(17, 4, 6, 8, P.ink); for (const y of [8, 12, 16]) p.r(P.cream, 9, y, 6, 1);
+  },
+  fire_drill: p => {
+    p.line(P.ink, 3, 5, 20, 5, 2); p.line(P.wood, 3, 4, 20, 4); p.line(P.cream, 3, 8, 20, 8); p.line(P.ink, 11, 3, 11, 18, 3); p.line(P.woodDark, 12, 4, 12, 17);
+    p.box(3, 18, 18, 4, P.wood); p.r(P.ink, 11, 18, 3, 2); p.r(P.red, 15, 16, 2, 2);
+  },
+  torch: p => {
+    p.line(P.ink, 11, 11, 8, 20, 4); p.line(P.wood, 12, 11, 9, 20, 2); p.oval(8, 7, 9, 7, P.woodDark); p.oval(8, 1, 9, 10, P.red); p.oval(10, 4, 5, 7, P.gold); p.r(P.white, 12, 7, 1, 2);
+  },
+  spear: p => {
+    p.line(P.ink, 3, 20, 17, 6, 3); p.line(P.green, 4, 20, 18, 6, 1); p.box(16, 2, 6, 6, P.metal); p.r(P.metal, 19, 1, 4, 3); p.r(P.wood, 13, 9, 3, 3); p.r(P.greenDark, 8, 15, 2, 1);
+  },
+  fish_trap: p => {
+    p.oval(2, 6, 20, 14, P.wood); for (let x = 5; x < 20; x += 3) p.line(P.woodDark, x, 8, x + 1, 18); p.oval(2, 9, 7, 8, P.ink); p.r(P.blue, 13, 12, 5, 3); p.r(P.blue, 18, 11, 1, 5); p.r(P.ink, 14, 13);
+  },
+  snare: p => {
+    p.line(P.ink, 4, 21, 8, 3, 2); p.line(P.wood, 5, 21, 9, 3); p.line(P.ink, 9, 3, 17, 5, 1); p.oval(10, 8, 12, 12, P.green); p.oval(12, 10, 8, 8, P.cream); p.line(P.green, 17, 5, 16, 8, 1);
+  },
+  clay_pot: p => {
+    p.oval(3, 7, 18, 15, '#b5673f'); p.box(6, 4, 12, 5, '#b5673f'); p.r('#d98d5f', 6, 11, 3, 6); p.r(P.ink, 8, 5, 8, 1); p.r('#8a4a2c', 5, 15, 14, 1);
+  },
+  bamboo_flask: p => {
+    p.box(7, 4, 10, 18, P.green); p.r(P.greenDark, 8, 10, 8, 1); p.r(P.greenDark, 8, 16, 8, 1); p.box(9, 1, 6, 4, P.wood); p.r('#93b765', 9, 6, 2, 14); p.line(P.cream, 17, 6, 21, 12);
+  },
+  salve: p => {
+    p.oval(2, 9, 20, 12, P.cream); p.oval(5, 10, 14, 7, '#d98a3a'); p.r('#f0b56a', 8, 11, 5, 1); p.r(P.green, 15, 4, 5, 4); p.line(P.greenDark, 13, 12, 18, 6); p.r(P.wood, 4, 18, 16, 1);
+  },
+  necklace: p => {
+    for (const [x, y] of [[3, 4], [2, 8], [3, 12], [6, 16], [18, 4], [19, 8], [18, 12], [15, 16]]) p.oval(x, y, 4, 4, P.cream); p.line(P.wood, 5, 4, 12, 2); p.line(P.wood, 12, 2, 19, 4); p.oval(9, 16, 7, 7, P.white); p.r(P.red, 12, 18, 1, 3);
+  },
+} satisfies Record<string, Draw>);
 const EXTRAS: Record<string, Draw> = {
+  mat_bamboo: p => {
+    for (const x of [4, 10, 16]) { p.box(x, 2, 5, 20, P.green); p.r(P.greenDark, x + 1, 8, 3, 1); p.r(P.greenDark, x + 1, 15, 3, 1); p.r('#93b765', x + 1, 3, 1, 18); }
+  },
+  mat_clay: p => {
+    p.oval(2, 8, 20, 13, '#9a7a66'); p.oval(6, 4, 12, 11, '#b08d77'); p.r('#c7a891', 8, 6, 4, 2); p.r('#7d6050', 5, 16, 6, 1); p.r('#7d6050', 13, 13, 4, 1);
+  },
+  mat_resin: p => {
+    p.oval(5, 3, 14, 18, '#d98a3a'); p.oval(8, 6, 7, 10, '#f0b56a'); p.r(P.white, 9, 7, 2, 3); p.r(P.woodDark, 4, 19, 16, 2); p.r('#b96d22', 14, 14, 3, 4);
+  },
+  mat_hide: p => {
+    p.box(5, 4, 14, 16, P.wood); p.box(2, 3, 5, 5, P.wood); p.box(17, 3, 5, 5, P.wood); p.box(2, 16, 5, 5, P.wood); p.box(17, 16, 5, 5, P.wood); p.r(P.wood, 6, 5, 12, 14); p.r(P.woodDark, 9, 8, 4, 3); p.r(P.cream, 13, 13, 3, 2);
+  },
   // 손수 만들기 재료
   mat_fiber: p => {
     p.oval(3, 6, 18, 14, P.wood);

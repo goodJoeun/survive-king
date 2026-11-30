@@ -205,6 +205,11 @@
       out:
         text: 지팡이를 깎아 짚었다. 이틀이면 걸을 만할 것이다.
         fx: [{ timer: sprain, days: 2 }, { found: knife }]
+    - label: 등산화 끈을 바짝 조인다
+      need: { has: boots }
+      out:
+        text: 발목까지 오는 가죽이 절반은 막아 주었다. 욱신거리지만 걸을 수 있다.
+        fx: [{ cure: injury }, { hp: -3 }, { found: boots }]
     - label: 절뚝이며 버틴다
       out:
         text: 사흘은 탐험을 못 하겠다. 캠프에서 할 일을 찾아보자.

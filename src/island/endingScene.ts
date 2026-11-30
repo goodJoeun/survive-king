@@ -1,7 +1,7 @@
 import { content } from '../content';
 import type { PropId, SceneId, Weather } from '../content/types';
 import type { BoatKind, RunState } from '../survival/state';
-import { lookFor, type StageModel } from './scene';
+import { campShelter, lookFor, type StageModel } from './scene';
 
 interface EndingSceneSpec {
   scene: SceneId;
@@ -33,6 +33,21 @@ export const ENDING_SCENES: Record<string, EndingSceneSpec> = {
   star: { scene: 'camp', keepsake: 'smartphone', label: '섬의 하루를 담은 스마트폰' },
   monkey_king: { scene: 'palm', prop: 'monkey', label: '원숭이와 함께하는 야자숲' },
   treasure: { scene: 'beach', prop: 'ship', detail: 'chest', label: '금화 상자와 함께 기다리는 구조선' },
+  rescue_fisher: { scene: 'beach', prop: 'ship', evening: false, weather: 'cloudy', label: '새벽 바다에 들어온 고깃배' },
+  rescue_cargo: { scene: 'beach', prop: 'ship', label: '수평선을 가린 화물선' },
+  rescue_cruise: { scene: 'beach', prop: 'lights', evening: true, label: '불 밝힌 유람선이 뜬 저녁 바다' },
+  rescue_lighthouse: { scene: 'lighthouse', prop: 'ship', evening: true, label: '다시 켜진 등대의 빛기둥' },
+  last_seat: { scene: 'beach', prop: 'ship', evening: true, label: '멀어지는 배에 손을 흔드는 해변' },
+  volcano_dawn: { scene: 'beach', prop: 'volcano', weather: 'cloudy', label: '연기를 뿜는 섬과 잿빛 바다' },
+  new_land: { scene: 'beach', prop: 'volcano', evening: true, weather: 'cloudy', label: '새로 생긴 까만 땅' },
+  raft_lane: { scene: 'sea', prop: 'ship', weather: 'fog', label: '뱃길 한가운데서 만난 화물선' },
+  neighbor: { scene: 'sea', prop: 'lights', evening: true, label: '이웃 섬의 저녁 불빛' },
+  cave_hermit: { scene: 'cave', prop: 'pot', evening: true, label: '동굴 안의 작은 살림' },
+  diner: { scene: 'camp', prop: 'pot', keepsake: 'pot', label: '바다가 보이는 무인도 식당' },
+  research: { scene: 'lighthouse', prop: 'lamp', keepsake: 'diary', label: '등대 아래의 조사원 책상' },
+  frozen: { scene: 'camp', weather: 'rain', evening: true, label: '비 내리는 밤, 꺼진 불' },
+  poisoned: { scene: 'camp', prop: 'mushroom', evening: true, label: '차려진 채 식어 가는 저녁' },
+  ash: { scene: 'beach', prop: 'volcano', evening: true, label: '재가 내려앉은 해변' },
   starve: { scene: 'camp', evening: true, label: '사람이 떠난 조용한 캠프' },
   dehydrate: { scene: 'beach', weather: 'hot', evening: true, label: '아무도 없는 메마른 해변' },
   disease: { scene: 'camp', weather: 'cloudy', evening: true, label: '마지막 밤이 내려앉은 캠프' },
@@ -53,7 +68,8 @@ export function endingStage(run: RunState): StageModel {
     time: spec?.evening ? 'evening' : 'morning',
     cast: dead ? [] : run.people.map(p => ({ id: p.id, name: p.name, isPlayer: !!p.isPlayer, look: lookFor(p, run.job, run.ending?.day ?? run.day) })),
     pet: !dead && run.pet?.alive && !run.pet.missing ? run.pet.kind : null,
-    camp: { shelter: run.facilities.includes('hut') ? 'hut' : run.facilities.includes('shelter') ? 'shelter' : 'bag', fire },
+    camp: { shelter: campShelter(run), fire },
+    lamp: !!run.flags.lightOn || ending?.id === 'rescue_lighthouse',
     fireside: false, reaction: ending?.grade === 'survived' ? 'crit' : null,
     prop: spec?.prop ?? null,
     boat: spec?.boat ?? run.voyage?.boat ?? 'raft',

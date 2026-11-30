@@ -5,6 +5,7 @@ export const DELTA_LABEL: Record<string, string> = {
   thirst: '💧수분',
   health: '❤️체력',
   mental: '🧠멘탈',
+  warmth: '🌡️체온',
   water: '💧물',
   food: '🍖식량',
   ramen: '🍜컵라면',
@@ -41,6 +42,11 @@ export const CAT_NAME: Record<string, string> = {
   R: '대단원',
   S: '끄나풀·해적',
   V: '항해',
+  N: '밤과 추위',
+  M: '먹고 사는 일',
+  Z: '새로운 장소',
+  W: '봉화와 등대',
+  K: '화산',
 };
 
 export const GRADE_NAME: Record<string, string> = {

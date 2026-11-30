@@ -59,12 +59,14 @@ export interface StageModel {
   /** 앞에서부터 주인공, 사건 주인공, 나머지 */
   cast: StageActor[];
   pet: 'dog' | 'cat' | null;
-  camp: { shelter: 'bag' | 'shelter' | 'hut'; fire: boolean };
+  camp: { shelter: 'bag' | 'lean_to' | 'shelter' | 'hut'; fire: boolean };
   /** 저녁 캠프에 모닥불이 있으면 불가에 둘러앉는다 */
   fireside: boolean;
   /** 선택지를 고른 뒤의 판정 결과. 주인공이 몸으로 반응한다 (판정 없는 선택지는 null) */
   reaction: CheckResult['result'] | null;
   prop: PropId | null;
+  /** 등대에 불이 켜져 있는가 */
+  lamp?: boolean;
   /** 바다 무대에서 타고 있는 배 */
   boat?: BoatKind | null;
 }
@@ -134,7 +136,7 @@ export function lookFor(p: Person, job: JobId, day = 1): Look {
   return {
     outfit: p.isPlayer ? job : (p.template ?? 'generic'),
     variant: p.isPlayer ? 0 : strHash(`${p.id}:${p.name}`),
-    face: has('poisoning') ? 'green' : has('heatstroke') ? 'red' : has('infection') ? 'pale' : 'normal',
+    face: has('poisoning') ? 'green' : has('heatstroke') ? 'red' : has('infection') || has('hypothermia') || has('cold') ? 'pale' : 'normal',
     bandage: has('injury'),
     cloud: has('depression') || p.mental <= 20,
     sweat: has('heatstroke') || p.thirst <= 20,
@@ -176,25 +178,32 @@ export function placeStage(run: RunState): StageModel | null {
     cast,
     pet,
     camp: {
-      shelter: run.facilities.includes('hut') ? 'hut' : run.facilities.includes('shelter') ? 'shelter' : 'bag',
+      shelter: campShelter(run),
       fire,
     },
     fireside: scene === 'camp' && dusk && fire,
+    lamp: !!run.flags.lightOn,
     reaction: null,
     prop: null,
   };
 }
 
+/** 캠프의 집 */
+export function campShelter(run: RunState): StageModel['camp']['shelter'] {
+  return (['hut', 'shelter', 'lean_to'] as const).find((f) => run.facilities.includes(f)) ?? 'bag';
+}
+
 /** 캠프 밖이어도 일행 모두가 모여 겪는 사건 */
-const GATHER = new Set(['R1', 'R3', 'R3B', 'R3F', 'R5', 'R5F', 'R8', 'R8B', 'D8', 'P1', 'P2', 'V1', 'X8', 'X8B', 'I1S', 'T6', 'T7']);
+const GATHER = new Set(['R1', 'R3', 'R3B', 'R3F', 'R5', 'R5F', 'R8', 'R8B', 'D8', 'P1', 'P2', 'V1', 'X8', 'X8B', 'I1S', 'T6', 'T7', 'W1', 'W2', 'W3', 'W4', 'W7', 'W8', 'D8B', 'M21', 'M22', 'K4', 'K5', 'K6', 'K7', 'K8', 'VT', 'VC', 'V9R']);
 
 export function stageModel(run: RunState): StageModel | null {
   const def = run.current ? content.eventMap[run.current.id] : undefined;
   if (!def || run.people.length === 0) return null;
   // 낮의 현장 사건은 지금 서 있는 곳이 무대다
   // 배를 띄운 뒤에는 어떤 사건이든 바다 위에서 겪는다
-  const scene: SceneId =
-    run.phase === 'voyage' ? 'sea' : run.phase === 'field' && !def.scene ? (run.loc as SceneId) : sceneFor(def, run.today);
+  const usual = run.phase === 'field' && !def.scene ? (run.loc as SceneId) : sceneFor(def, run.today);
+  // 다른 곳에서 밤을 보내면 캠프의 사건도 그곳에서 겪는다
+  const scene: SceneId = run.phase === 'voyage' && def.id !== 'V9R' ? 'sea' : usual === 'camp' && !def.scene && run.bed && run.phase === 'evening' ? (run.bed as SceneId) : usual;
   const me = run.people[0];
   const actor = run.people.find((p) => p.id === run.current?.actorId && p !== me);
   // 캠프면 일행 전원, 낮의 현장이면 그곳에서 일하던 동료도 함께 선다
@@ -203,7 +212,7 @@ export function stageModel(run: RunState): StageModel | null {
     return run.phase === 'field' && !!job && jobPlace(run, job) === scene;
   };
   // 전야·결말의 날처럼 모두가 모이는 사건도 일행 전원이 선다
-  const together = scene === 'camp' || scene === 'sea' || GATHER.has(def.id);
+  const together = scene === 'camp' || scene === 'sea' || (!!run.bed && scene === run.bed) || GATHER.has(def.id);
   const others = run.people.filter((p) => p !== me && p !== actor && (together || workingHere(p)));
   const cast = [me, ...(actor ? [actor] : []), ...others].map((p) => ({
     id: p.id,
@@ -217,11 +226,11 @@ export function stageModel(run: RunState): StageModel | null {
   const time =
     run.phase === 'voyage'
       ? ['V2', 'V9', 'V12', 'V14'].includes(def.id) ? 'evening' : 'morning'
-      : run.phase === 'morning' || ['T6', 'T7'].includes(def.id) || (run.phase === 'field' && run.clock < 16 * 60 + 30)
+      : run.phase === 'morning' || ['T6', 'T7', 'K7', 'K8', 'V9R'].includes(def.id) || (run.phase === 'field' && run.clock < 16 * 60 + 30)
         ? 'morning'
         : 'evening';
   // 태풍 속에서는 모닥불에 둘러앉을 수 없다
-  const fire = run.facilities.includes('campfire') && !['T4', 'T5'].includes(def.id);
+  const fire = run.facilities.includes('campfire') && !['T4', 'T5', 'K5', 'K6'].includes(def.id);
   return {
     scene,
     weather: ['T6', 'T7'].includes(def.id) ? 'sunny' : run.weather,
@@ -229,12 +238,13 @@ export function stageModel(run: RunState): StageModel | null {
     cast,
     pet,
     camp: {
-      shelter: run.facilities.includes('hut') ? 'hut' : run.facilities.includes('shelter') ? 'shelter' : 'bag',
+      shelter: campShelter(run),
       fire,
     },
     fireside: scene === 'camp' && time === 'evening' && fire,
     reaction: run.current?.resolved?.check?.result ?? null,
     prop: def.prop ?? null,
     boat: run.voyage?.boat ?? null,
+    lamp: !!run.flags.lightOn,
   };
 }

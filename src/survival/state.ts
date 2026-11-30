@@ -9,6 +9,7 @@ import type {
   RuleId,
   SpyState,
   StatusId,
+  Season,
   Trait,
   Weather,
   ZoneId,
@@ -41,10 +42,16 @@ export const BALANCE = {
   restMental: 8,
   /** 하루에 여러 번 쉬면 회복이 준다 (첫 번째, 두 번째, …). 그늘 휴식은 반 번으로 친다 */
   restFalloff: [1, 0.8, 0.6, 0.4, 0.2],
-  /** 지붕 없이 자는 밤: 이 날부터 체력이 깎인다 (마른 밤, 비·폭풍). 모닥불·침낭·방수포가 덜어 준다 */
-  exposureFromDay: 3,
-  exposureDry: 3,
-  exposureWet: 7,
+  /** 밤이 얼마나 더 추운가 (climate.ts 의 밤 온기에서 뺀다) */
+  nightCold: -2,
+  /** 추운 밤에 깎이는 체력 배율 */
+  chillHarm: 0.5,
+  /** 추운 밤에 감기에 걸릴 확률 [추움, 얼어붙음] */
+  coldChance: [0.12, 0.28],
+  /** 불 없이 날것을 먹은 날 배탈이 날 확률 */
+  rawRisk: 0.02,
+  /** 급히 지은 집(바람막이·쉼터)이 비바람에 무너질 확률의 배율 */
+  wearHome: 0.5,
   /** 과로: 여덟 시간을 넘긴 뒤 한 시간마다 깎이는 체력 (첫 시간, 둘째 시간, …) */
   overwork: [1, 1, 2, 2, 3],
   /** 구급상자 없이 상처 돌보기: 그 자리에서 아물 확률 (매일 돌보면 감염은 오지 않는다) */
@@ -57,7 +64,7 @@ export const BALANCE = {
   madnessDays: 3,
   /** 거점 단계 해금 */
   stage2Day: 8,
-  stage3Day: 21,
+  stage3Day: 16,
   /** 사건 카드 개수 확률 (1장/2장/3장) */
   eventCountWeights: [40, 45, 15],
   /** 판정 */
@@ -132,10 +139,13 @@ export const BALANCE = {
   spyPatience: 9,
   /** 한 번 상륙한 해적이 다시 오기까지 */
   raidCalmDays: 6,
-  /** 대태풍 예고와 상륙 (maxDays 와 같다) */
+  /** 대태풍·화산의 예고 (그날은 maxDays) */
   stormSign: 33,
+  /** 봉화: 하룻밤에 쌓이는 '발견', 하룻밤에 드는 땔감 */
+  beaconGain: 9,
+  beaconWood: 2,
   /** 절정 사건(대단원·해적·항해)이 eventHarm 을 받는 비율 */
-  climaxHarm: 0.35,
+  climaxHarm: 0.5,
   /** 고비를 넘겼을 때의 체력 */
   reviveHealth: 25,
   /** 항해: 하루 한 장, 다섯 장 뒤 마지막 장면 */
@@ -154,42 +164,54 @@ export const DIFFICULTY: Record<Difficulty, Partial<Balance>> = {
   normal: {
     thirstDrain: 17,
     hungerDrain: 14,
-    thirstPerHour: [1.1, 1.7, 2.4],
+    thirstPerHour: [1.1, 1.75, 2.45],
+    nightCold: 0,
+    chillHarm: 0.65,
+    coldChance: [0.14, 0.3],
+    rawRisk: 0.04,
+    wearHome: 1,
     distillWater: 1,
-    harvestRegrow: 1.0,
+    harvestRegrow: 0.8,
     harvestLate: [
       [8, 0.8],
-      [14, 0.6],
-      [20, 0.42],
-      [28, 0.32],
+      [14, 0.57],
+      [20, 0.36],
+      [28, 0.23],
     ],
     eventHarm: [
       [1, 1],
-      [9, 1.4],
-      [16, 1.9],
-      [23, 2.4],
+      [8, 1.4],
+      [15, 1.9],
+      [22, 2.4],
+      [30, 2.8],
     ],
     wearyCheck: [
-      [10, 5],
-      [18, 10],
-      [25, 15],
+      [9, 5],
+      [15, 10],
+      [22, 16],
+      [30, 20],
     ],
   },
   // 매서운 섬: 처음부터 물이 귀하고, 날이 갈수록 채집·회복·판정이 모두 나빠지며, 배도 드물게 지나간다
   hard: {
-    thirstDrain: 19,
-    hungerDrain: 15,
+    thirstDrain: 20,
+    hungerDrain: 16,
     thirstPerHour: [1.3, 1.9, 2.8],
     hungerPerHour: [0.8, 1.3, 1.9],
     waterRestore: 36,
     foodRestore: 30,
+    nightCold: 2,
+    chillHarm: 0.8,
+    coldChance: [0.18, 0.36],
+    rawRisk: 0.06,
+    wearHome: 1.3,
     distillWater: 1,
-    harvestRegrow: 0.7,
+    harvestRegrow: 0.62,
     harvestLate: [
       [8, 0.75],
-      [14, 0.5],
-      [19, 0.3],
-      [25, 0.18],
+      [14, 0.46],
+      [19, 0.26],
+      [25, 0.14],
     ],
     eventHarm: [
       [1, 1],
@@ -237,6 +259,8 @@ export interface Person {
   thirst: number; // 수분 (0이면 탈수)
   health: number;
   mental: number;
+  /** 체온 0~100. 옛 저장에는 없다 (WARM_START 로 본다) */
+  warmth?: number;
   statuses: StatusEntry[];
   trait?: Trait;
   traitRevealed?: boolean;
@@ -450,6 +474,10 @@ export interface RunState {
   forcedWeather?: Weather;
   /** 지금 있는 곳 */
   loc: PlaceId;
+  /** 오늘 밤 잠자리. 없으면 캠프. 다음 날은 여기서 시작한다 */
+  bed?: PlaceId;
+  /** 이번 판에 해 본 요리 id */
+  dishes?: string[];
   /** 지금 시각 (자정부터 분) */
   clock: number;
   /** 오늘 움직일 수 있는 마지막 시각. 해 질 녘 기준, 야근 체질이면 더 버틴다 */
@@ -521,6 +549,10 @@ export const ZONE_NAMES: Record<ZoneId, string> = {
   cave: '동굴',
   peak: '산 정상',
   wreck: '난파선',
+  mangrove: '맹그로브',
+  falls: '폭포',
+  bamboo: '대나무숲',
+  lighthouse: '등대 곶',
 };
 
 export const ZONE_EMOJI: Record<ZoneId, string> = {
@@ -530,6 +562,10 @@ export const ZONE_EMOJI: Record<ZoneId, string> = {
   cave: '🕳️',
   peak: '⛰️',
   wreck: '🚢',
+  mangrove: '🦐',
+  falls: '💦',
+  bamboo: '🎋',
+  lighthouse: '🏮',
 };
 
 export const ZONE_LINKS: [ZoneId, ZoneId][] = [
@@ -539,6 +575,13 @@ export const ZONE_LINKS: [ZoneId, ZoneId][] = [
   ['jungle', 'cave'],
   ['jungle', 'peak'],
   ['cave', 'peak'],
+  ['palm', 'mangrove'],
+  ['mangrove', 'jungle'],
+  ['jungle', 'falls'],
+  ['falls', 'peak'],
+  ['cave', 'bamboo'],
+  ['bamboo', 'peak'],
+  ['palm', 'lighthouse'],
 ];
 
 export const WEATHER_INFO: Record<Weather, { name: string; emoji: string }> = {
@@ -570,6 +613,18 @@ export const STATUS_INFO: Record<StatusId, { name: string; emoji: string; desc: 
     desc: '매일 체력 -8',
     cure: '항생제(가방에서 사용) · 캠프에서 푹 쉬기(30%) · 사흘 지나면 밤마다 15% 저절로 (쉼터 +5%)',
   },
+  cold: {
+    name: '감기',
+    emoji: '🤧',
+    desc: '매일 체력 -2, 판정 -6%. 앓는 채 또 춥게 자면 폐렴(감염)이 될 수 있다',
+    cure: '따뜻하게 자기 · 약초차나 뜨거운 국물 · 푹 쉬기 · 종합감기약(가방에서 사용)',
+  },
+  hypothermia: {
+    name: '저체온',
+    emoji: '🥶',
+    desc: '매일 체력 -4, 몸 쓰는 판정 -10%, 걷기가 느려진다',
+    cure: '체온을 45 위로 올리면 낫는다: 젖은 옷 말리기 · 불 쬐기 · 뜨거운 음식 · 핫팩',
+  },
   depression: { name: '우울', emoji: '🌧️', desc: '매일 멘탈 -4', cure: '멘탈이 50을 넘으면 낫는다 (휴식·별 보기·동료·반려동물)' },
 };
 
@@ -596,7 +651,33 @@ export const GAUGE_INFO = {
   thirst: { name: '수분', emoji: '💧' },
   health: { name: '체력', emoji: '❤️' },
   mental: { name: '멘탈', emoji: '🧠' },
+  warmth: { name: '체온', emoji: '🌡️' },
 } as const;
+
+/** 섬에 닿았을 때의 체온 */
+export const WARM_START = 70;
+export function warmthOf(p: Person): number {
+  return p.warmth ?? WARM_START;
+}
+/** 옷이 젖은 정도 0~100 */
+export function wetOf(s: RunState): number {
+  return s.flags.wet ?? 0;
+}
+
+export const SEASON_INFO: Record<Season, { name: string; emoji: string; desc: string }> = {
+  mild: { name: '맑은 철', emoji: '🌤️', desc: '아직은 날씨가 봐주고 있다. 집과 불을 마련해 둘 때다.' },
+  rainy: { name: '장마', emoji: '🌧️', desc: '비가 잦고 밤이 춥다. 젖은 옷과 감기를 조심해야 한다.' },
+  dry: { name: '무더위', emoji: '🥵', desc: '비가 뜸하고 볕이 독하다. 물이 귀해진다.' },
+  storm: { name: '태풍철', emoji: '🌪️', desc: '바람이 사나워지고 파도가 높다. 튼튼한 지붕이 필요하다.' },
+};
+
+/** 오늘의 계절. 장마와 무더위의 순서는 섬마다 다르다 */
+export function seasonOf(s: { day: number; flags: Record<string, number> }, day = s.day): Season {
+  if (day < 9) return 'mild';
+  if (day < 18) return s.flags.dryFirst ? 'dry' : 'rainy';
+  if (day < 28) return s.flags.dryFirst ? 'rainy' : 'dry';
+  return 'storm';
+}
 
 /** 준비 단계: 남은 이 초마다 구명보트 비상 보관함에서 하나씩 더 챙긴다 */
 export const BOARD_BONUS_STEP = 6;

@@ -6,6 +6,7 @@ import { content } from '../content';
 import type { ArcId, CheckDef, CheckKind, Cond, Effect, MatId, Outcome, ResId, SpyState, StatusId, Weather, ZoneId } from '../content/types';
 import { RES_IDS, ZONE_IDS } from '../content/types';
 import { arcLeft, endArc, prepDef, prepDone, startArc } from './arcs';
+import { nightForecast, canFire } from './climate';
 import { fixJosa } from './journal';
 import { avgTrust, depart, leaderIsMe, leadershipOf, rivalLeader, spyChanceFor, spyOf } from './party';
 import { Rng } from '../core/rng';
@@ -23,6 +24,9 @@ import {
   bal,
   baseStage,
   byDay,
+  seasonOf,
+  warmthOf,
+  wetOf,
   clamp,
   companions,
   getItem,
@@ -72,6 +76,7 @@ export function petPresent(s: RunState): boolean {
 function flagValue(s: RunState, name: string): number {
   if (name === 'hasLost') return s.lostItems.length > 0 ? 1 : 0;
   // 끄나풀이 합류한 지 며칠째인가, 두고 온 동료가 있는가
+  if (name === 'seaLeg') return s.voyage?.leg ?? 0;
   if (name === 'spyAge') return s.flags.spyDay ? s.day - s.flags.spyDay : 0;
   if (name === 'leftBehind') return (s.departed ?? []).filter((d) => d.how === 'abandoned').length;
   return s.flags[name] ?? 0;
@@ -142,6 +147,16 @@ export function evalCond(ctx: Ctx, c: Cond | undefined): boolean {
     } else if (!spyOf(s, arr(c.spy as SpyState | SpyState[]))) return false;
   }
   if (c.actorSpy !== undefined && !!ctx.actor?.spy !== c.actorSpy) return false;
+  if (c.warmMax !== undefined && warmthOf(p) > c.warmMax) return false;
+  if (c.warmMin !== undefined && warmthOf(p) < c.warmMin) return false;
+  if (c.wetMin !== undefined && wetOf(s) < c.wetMin) return false;
+  if (c.bed && !arr(c.bed).includes(s.bed ?? 'camp')) return false;
+  if (c.nightMax !== undefined && nightForecast(s).warm > c.nightMax) return false;
+  if (c.fire !== undefined && canFire(s, s.bed ?? 'camp') !== c.fire) return false;
+  if (c.season && !arr(c.season).includes(seasonOf(s))) return false;
+  if (c.dish && !arr(c.dish).some((d) => s.dishes?.includes(d))) return false;
+  if (c.dishesMin !== undefined && (s.dishes?.length ?? 0) < c.dishesMin) return false;
+  for (const [k, v] of Object.entries(c.mat ?? {})) if ((s.mats?.[k as MatId] ?? 0) < (v ?? 0)) return false;
   if (c.voyage !== undefined && !!s.voyage !== c.voyage) return false;
   if (c.hullMax !== undefined && (s.voyage?.hull ?? 100) > c.hullMax) return false;
   if (c.any && !c.any.some((sub) => evalCond(ctx, sub))) return false;
@@ -183,12 +198,12 @@ export function changeRes(ctx: Ctx, key: ResId, n: number): void {
 export function changeGauge(
   ctx: Ctx,
   person: Person,
-  gauge: 'health' | 'mental' | 'hunger' | 'thirst',
+  gauge: 'health' | 'mental' | 'hunger' | 'thirst' | 'warmth',
   n: number,
 ): void {
-  const before = person[gauge];
+  const before = person[gauge] ?? warmthOf(person);
   person[gauge] = clamp(before + n);
-  if (person.isPlayer) addDelta(ctx, gauge, person[gauge] - before);
+  if (person.isPlayer) addDelta(ctx, gauge, gauge === 'warmth' ? Math.round(person[gauge]!) - Math.round(before) : person[gauge]! - before);
 }
 
 export function changeLeadership(ctx: Ctx, n: number): void {
@@ -258,7 +273,7 @@ export function addItem(ctx: Ctx, id: string, fromBag = false): void {
 
 function randomItemId(ctx: Ctx, mode: 'random' | 'wreck'): string | undefined {
   const owned = new Set(ctx.s.items.map((i) => i.id));
-  const pool = content.items.filter((i) => i.tag !== 'pet' && !owned.has(i.id) && !['seeds'].includes(i.id));
+  const pool = content.items.filter((i) => i.tag !== 'pet' && !i.craftOnly && !owned.has(i.id) && !['seeds'].includes(i.id));
   return ctx.rng.weighted(pool, (i) => {
     if (mode === 'wreck' && ['tool', 'signal', 'medical', 'shelter'].includes(i.tag)) return 3;
     if (i.tag === 'food' || i.tag === 'water') return 0.6; // 식량·물 물건은 자원으로 바뀌므로 덜 나오게
@@ -601,6 +616,21 @@ export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
         if (RES_IDS.includes(k as ResId)) changeRes(ctx, k as ResId, scaled(ctx, v));
       }
     } else if ('hp' in e) changeGauge(ctx, p, 'health', harm(ctx, e.hp as number));
+    else if ('warm' in e) changeGauge(ctx, p, 'warmth', scaled(ctx, e.warm as number));
+    else if ('allWarm' in e) for (const m of s.people) changeGauge(ctx, m, 'warmth', scaled(ctx, e.allWarm as number));
+    else if ('bedAt' in e) s.bed = e.bedAt as RunState['bed'];
+    else if ('wet' in e) s.flags.wet = clamp(wetOf(s) + (e.wet as number));
+    else if ('path' in e) s.path = e.path as RunState['path'];
+    else if ('undo' in e) {
+      const d = prepDef(e.undo as string);
+      const a = d && s.arcs?.[d.arc.id];
+      if (d && a?.done.includes(d.prep.id)) {
+        a.done = a.done.filter((x) => x !== d.prep.id);
+        ctx.notes.push(`💥 다시 해야 한다: ${d.prep.label}`);
+      }
+    } else if ('seaReturn' in e) seaReturn(ctx);
+    else if ('beacon' in e) addBeacon(ctx, e.beacon as number);
+    else if ('shipKind' in e) s.flags.shipKind = e.shipKind === 'random' ? ctx.rng.weighted([0, 1, 2, 3], (k) => [45, 22, 17, 16][k])! : (e.shipKind as number);
     else if ('mental' in e) changeGauge(ctx, p, 'mental', scaled(ctx, e.mental as number));
     else if ('hunger' in e) changeGauge(ctx, p, 'hunger', scaled(ctx, e.hunger as number));
     else if ('thirst' in e) changeGauge(ctx, p, 'thirst', scaled(ctx, e.thirst as number));
@@ -727,6 +757,8 @@ export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
       p.health = clamp(Math.max(p.health, (e.revive as number) || BALANCE.reviveHealth));
       p.thirst = Math.max(p.thirst, 25);
       p.hunger = Math.max(p.hunger, 25);
+      p.warmth = Math.max(warmthOf(p), 48);
+      p.statuses = p.statuses.filter((st) => st.id !== 'hypothermia');
       delete s.flags.brink;
     } else if ('die' in e) {
       delete s.flags.brink;
@@ -794,6 +826,39 @@ export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
   }
 }
 
+/** 봉화·등대의 빛이 닿은 만큼 '발견'이 쌓인다. 문턱을 넘을 때마다 저녁에 사건이 온다 */
+export const BEACON_STEPS: [number, string][] = [
+  [30, 'W1'],
+  [65, 'W2'],
+  [100, 'W3'],
+];
+export function addBeacon(ctx: Ctx, n: number): void {
+  const s = ctx.s;
+  const before = s.flags.beaconSeen ?? 0;
+  const after = clamp(before + n);
+  s.flags.beaconSeen = after;
+  for (const [at, id] of BEACON_STEPS) {
+    if (before < at && after >= at && s.seen[id] === undefined && !s.chains.some((c) => c.id === id)) s.chains.push({ id, day: s.day + 1 });
+  }
+}
+
+/** 바다가 돌려보냈다: 배는 부서졌고, 낯익은 해변에서 다시 시작한다 */
+function seaReturn(ctx: Ctx): void {
+  const s = ctx.s;
+  if (!s.voyage) return;
+  s.facilities = s.facilities.filter((f) => f !== 'raft');
+  delete s.flags.boat;
+  delete s.flags.pirateShip;
+  s.voyage = undefined;
+  if (s.arcs?.voyage) endArc(s, 'voyage');
+  delete s.flags.course;
+  for (const k of ['water', 'food', 'ramen', 'wood', 'materials'] as ResId[]) changeRes(ctx, k, -Math.ceil(s.res[k] / 2));
+  s.flags.returned = (s.flags.returned ?? 0) + 1;
+  s.flags.wet = 70;
+  // 바다에 나가 있는 동안에도 우기의 끝은 다가온다
+  if (s.day >= BALANCE.stormSign && !s.flags.stormDone) openArc(ctx, s.flags.volcanoIsle ? 'volcano' : 'storm', 3);
+}
+
 /** 무리의 리더를 정한다: me 나 / other 다른 사람 / vote 투표 (리더십과 신뢰가 가른다) / lottery 제비 */
 function setLeader(ctx: Ctx, how: string): void {
   const s = ctx.s;
@@ -812,15 +877,20 @@ function setLeader(ctx: Ctx, how: string): void {
 }
 
 /** 몸이 무너진 까닭 */
-export function deathCause(s: RunState): 'dehydrate' | 'starve' | 'disease' {
+export function deathCause(s: RunState): 'dehydrate' | 'starve' | 'frozen' | 'poisoned' | 'disease' {
   const p = player(s);
-  return p.thirst <= 0 ? 'dehydrate' : p.hunger <= 0 ? 'starve' : 'disease';
+  if (p.thirst <= 0) return 'dehydrate';
+  if (p.hunger <= 0) return 'starve';
+  if (p.statuses.some((x) => x.id === 'hypothermia') || warmthOf(p) <= 8) return 'frozen';
+  if (p.statuses.some((x) => x.id === 'poisoning')) return 'poisoned';
+  return 'disease';
 }
 
 /** 죽음의 이름: 태풍 속이면 태풍, 해적이 들이닥친 날이면 등 뒤의 칼, 쫓겨난 뒤면 거점을 빼앗김 */
 export function deathEnding(s: RunState): string {
   if (s.voyage) return 'raft_lost';
   if (s.flags.inStorm) return 'swept';
+  if (s.flags.inAsh) return 'ash';
   if ((s.flags.raidDay ?? -1) === s.day && s.flags.guide) return 'betrayed';
   if ((s.flags.exiledUntil ?? -1) >= s.day) return 'base_lost';
   return deathCause(s);
@@ -871,12 +941,19 @@ export function markFound(ctx: Ctx, itemId: string): void {
 export function resolveEndingId(s: RunState, id: string): string {
   if (id !== 'rescue') return id;
   if (hasItem(s, 'diary')) return 'memoir';
+  if (s.flags.lightOn) return 'rescue_lighthouse';
+  if (s.flags.shipKind === 1) return 'rescue_fisher';
+  if (s.flags.shipKind === 2) return 'rescue_cargo';
+  if (s.flags.shipKind === 3) return 'rescue_cruise';
   if (s.flags.radioRescue) return 'rescue_radio';
   return 'rescue_ship';
 }
 
 /** 보물 상자를 파낸 뒤 금화를 잔뜩 지닌 채 무사히 섬을 떠나면, 어떻게 떠났든 '보물섬의 주인'이 된다. */
-const LEAVE_ISLAND_ENDINGS = ['rescue_ship', 'rescue_heli', 'rescue_radio', 'memoir', 'raft_home', 'pirate_ship', 'storm_dawn'];
+const LEAVE_ISLAND_ENDINGS = [
+  'rescue_ship', 'rescue_heli', 'rescue_radio', 'rescue_fisher', 'rescue_cargo', 'rescue_cruise', 'rescue_lighthouse',
+  'memoir', 'raft_home', 'raft_lane', 'neighbor', 'pirate_ship', 'storm_dawn', 'volcano_dawn',
+];
 export function finalEndingId(s: RunState, raw: string): string {
   // 해적선을 몰고 돌아왔다면 '빼앗은 해적선'
   const id = raw === 'raft_home' && s.flags.pirateShip ? 'pirate_ship' : raw;
@@ -938,6 +1015,8 @@ export function computeChance(ctx: Ctx, check: CheckDef): ChanceBreakdown {
       chance -= 15;
       parts.push({ why: '체력 낮음', add: -15 });
     }
+    if (p.statuses.some((st) => st.id === 'cold')) put('감기', -6);
+    if (kind === 'physical' && p.statuses.some((st) => st.id === 'hypothermia')) put('저체온', -10);
     const weary = byDay(bal(s).wearyCheck, s.day, 0);
     if (weary) {
       chance -= weary;
@@ -995,6 +1074,10 @@ function describeMod(c: Cond): string {
   if (c.leadershipMin) return '리더십';
   if (c.trustMin || c.actorTrustMin) return '신뢰';
   if (c.spy) return '끄나풀';
+  if (c.fire !== undefined) return c.fire ? '불' : '불이 없음';
+  if (c.mat) return Object.keys(c.mat).map((m) => content.matMap[m]?.name ?? m).join('+');
+  if (c.dish || c.dishesMin) return '요리 솜씨';
+  if (c.warmMin || c.warmMax) return '체온';
   return '상황';
 }
 
@@ -1009,6 +1092,9 @@ const FLAG_NAMES: Record<string, string> = {
   hostage: '인질',
   hideout: '은신처',
   rescueLead: '수색 단서',
+  lightOn: '켜진 등대',
+  birdWay: '새들이 간 방향',
+  laneKnown: '뱃길을 안다',
 };
 
 export function verbalChance(chance: number): string {

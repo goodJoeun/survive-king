@@ -342,14 +342,17 @@ describe('몰래 도망', () => {
     expect(companions(s).map((m) => m.id)).toEqual(['c2']);
   });
 
-  it('배가 있으면 밤바다로 달아나 바로 항해가 시작된다', () => {
+  it('노나 돛이라도 갖춘 배가 있으면 밤바다로 달아나 바로 항해가 시작된다', () => {
     let s = camp([mate({ spy: 'known' })]);
     s.facilities = ['raft'];
     startArc(s, 'voyage', 0);
     s.phase = 'evening';
     s.current = { id: 'S8' };
-    const c = eventView(s)!.choices.find((x) => x.label.includes('배를 띄워'))!;
-    s = chooseOption(s, c.index);
+    const row = () => eventView(s)!.choices.find((x) => x.label.includes('배를 띄워') && !x.disabled);
+    // 뼈대뿐인 배로는 떠날 수 없다
+    expect(row()).toBeUndefined();
+    s.arcs!.voyage!.done = ['oars'];
+    s = chooseOption(s, row()!.index);
     expect(s.voyage?.chased).toBe(true);
     expect(s.flags.seaChased).toBe(1);
   });

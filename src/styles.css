@@ -4137,3 +4137,17 @@ input { caret-color: var(--teal2); }
   background: var(--teal2);
   color: #fff;
 }
+
+/* ── 체온·젖음·밤의 온기 ── */
+.wet-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 2px solid var(--ink, #2b2220); background: #d7eef8; color: #1d4e7a; font-size: 0.86em; align-self: center; }
+.wet-chip.soaked { background: #2f5f86; color: #f3f0e6; }
+.night-chip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.clockbar .night-chip { padding: 2px 8px; border: 2px solid var(--ink, #2b2220); border-radius: 999px; background: #f3f0e6; color: #2b2220; font-size: 0.82em; }
+.clockbar .night-chip.night-cozy, .fc-row .night-cozy { background: #ffe3b0; color: #7a4e25; }
+.clockbar .night-chip.night-chilly, .fc-row .night-chilly { background: #d7eef8; color: #1d4e7a; }
+.clockbar .night-chip.night-cold, .fc-row .night-cold { background: #6fa8d6; color: #12263a; }
+.clockbar .night-chip.night-frozen, .fc-row .night-frozen { background: #2f5f86; color: #ffffff; }
+.arc-meter { height: 10px; margin: 4px 0 8px; border: 2px solid var(--ink, #2b2220); background: #f3f0e6; }
+.arc-meter span { display: block; height: 100%; background: #e8b64c; }
+.tl-block.tl-cook { background: #f2a65a; }
+.tl-block.tl-sleep { background: #4a4a7a; }

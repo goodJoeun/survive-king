@@ -24,8 +24,9 @@ function whereTo(endingId: string): Where {
   const e = content.endingMap[endingId];
   if (!e || e.grade === 'dead') return 'dead';
   if (endingId === 'raft_other_island') return 'other';
+  if (endingId === 'last_seat') return 'island';
   if (endingId === 'pirate' || endingId === 'captain') return 'sea';
-  if (['village', 'republic', 'paradise', 'still_here', 'monkey_king'].includes(endingId)) return 'island';
+  if (['village', 'republic', 'paradise', 'still_here', 'monkey_king', 'cave_hermit', 'diner', 'research', 'new_land'].includes(endingId)) return 'island';
   return 'home';
 }
 
@@ -122,6 +123,10 @@ function islandLines(s: RunState, where: Where): string[] {
   if (has('hut')) out.push(leaving || where === 'dead' ? '오두막은 다음 조난자가 썼다. 벽에 새겨 둔 글을 읽고 이틀을 더 버텼다고 한다.' : '오두막 지붕은 태풍이 올 때마다 조금씩 튼튼해진다.');
   if (has('town_hall') && out.length < 4) out.push('회관 벽에는 규칙이 그대로 적혀 있다. 제7조의 오타도 그대로다.');
   if (has('well') && out.length < 4) out.push('우물은 마르지 않았다.');
+  if (s.flags.lightOn && out.length < 4) out.push('등대는 지금도 켜져 있다. 밤바다를 지나는 배들이 길게 한 번씩 기적을 울린다.');
+  if (has('stove') && out.length < 4) out.push('돌화덕에는 아직 그을음 냄새가 배어 있다.');
+  if ((s.flags.slept_cave ?? 0) >= 3 && out.length < 4) out.push('동굴 벽에는 빗금과 물고기 세 마리가 남았다. 학자들이 연대를 두고 다투는 중이다.');
+  if (s.flags.ringBird && out.length < 4) out.push('다리에 고리를 찬 새가 해마다 그 곶에 들른다.');
   if (has('signal_tower') && out.length < 4) out.push('신호탑은 새들의 집이 됐다. 이번에는 새들이 신호를 보낸다.');
   if (s.flags.treasureLeft) out.push('금화 상자는 어딘가에 있다. 위치를 아는 사람은 많지만, 찾으러 가는 사람은 없다.');
   if (s.moments.some((m) => m.text.includes('해적의 상륙을 막아') || m.text.includes('해적선을 손에'))) out.push('해적들은 그 섬 근처를 지날 때면 깃발을 내린다고 한다.');
@@ -154,6 +159,9 @@ function meLines(s: RunState, where: Where, endingId: string): string[] {
 
   if (where === 'home') {
     out.push(WISH_HOME[s.flags.wish ?? 0] || JOB_HOME[s.job]);
+    if (s.flags.keeperLetter) out.push('등대지기의 편지를 부쳤다. 받는 사람은 없었지만, 우체부가 손녀를 찾아 전해 주었다. 답장이 왔다. 한 줄이었다. "할머니도 기다리셨대요."');
+    if ((s.dishes?.length ?? 0) >= 6) out.push(`섬에서 익힌 요리가 ${s.dishes!.length}가지. 가끔 냄비 앞에서 파도 소리를 튼다. 그래야 간이 맞는다.`);
+    if (s.flags.returned) out.push('그 바다를 두 번 떠났다고 말하면 다들 농담인 줄 안다.');
     if (s.flags.lastOne) out.push('마지막으로 섬을 떠난 사람이 누구였는지, 함께 있던 사람들은 전부 기억하고 있다.');
     if (s.flags.soldOut) out.push('손가락으로 가리킨 그 자리를, 나는 아직도 꿈에서 가리킨다.');
     out.push(`${s.ending?.day ?? s.day}일. 챙겨 간 것은 ${Math.max(1, s.bagItems.length)}가지였고, 가지고 나온 것은 그보다 많았다.`);
@@ -165,6 +173,8 @@ function meLines(s: RunState, where: Where, endingId: string): string[] {
           ? '배를 보낸 날을 후회한 적이 한 번도 없다면 거짓말이다. 두 번 있다. 두 번 다 이가 아플 때였다.'
           : '가끔 수평선에 배가 지나간다. 이제는 손을 흔드는 이유가 조금 다르다.',
     );
+    if (endingId === 'last_seat') out.push('다음 배는 열하루 뒤에 왔다. 그들이 전부 타고 있었다. 자리를 하나 비운 채로.');
+    if (endingId === 'diner') out.push('오늘의 메뉴는 아직 정하지 않았다. 바다가 아직 정하지 않았기 때문이다.');
     if (endingId === 'still_here') out.push('일지는 아직 끝나지 않았다. 다음 장에는 날짜만 적혀 있다.');
   } else if (where === 'sea') {
     out.push(endingId === 'captain' ? '선원들은 내 명령에 이유를 묻는다. 대답하면 따른다. 섬에서 배운 방식 그대로다.' : '밤에 갑판을 닦다 보면 섬이 있던 방향을 보게 된다. 걸레는 거기서 꼭 한 번 멈춘다.');
@@ -188,7 +198,7 @@ function peopleLines(s: RunState, where: Where): string[] {
       say('{n}은(는) 모래에 내 이름을 새겼다. 글씨는 삐뚤었지만 깊었다.', mates.map((m) => m.name).join(', '));
       out.push(leadershipOf(s) >= 60 ? '남은 사람들은 내가 정한 규칙을 그대로 지켰다. 규칙이 사람들을 살렸다.' : '남은 사람들은 각자의 방식으로 버텼다.');
     }
-  } else for (const m of mates.slice(0, 4)) say(fateOf(m, where), m.name);
+  } else for (const m of mates.slice(0, 4)) say(s.ending?.id === 'last_seat' ? fateOf(m, 'home') : fateOf(m, where), m.name);
   for (const d of (s.departed ?? []).slice(0, Math.max(1, 5 - out.length))) say(departedLine(d, where), d.name);
   return out;
 }

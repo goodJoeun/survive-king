@@ -58,7 +58,7 @@ const firstChoice = (_: string, v: NonNullable<ReturnType<typeof eventView>>) =>
 
 describe('결말로 바로 끝나는 길이 없다', () => {
   it('구조·탈출·해적·스타 엔딩은 모두 준비 기간 뒤의 사건에서만 난다', () => {
-    const allowed = new Set(['R3B', 'D8', 'P4', 'V8', 'V9', 'V9S', 'X8', 'X8B', 'X13', 'I1S', 'T6', 'T7', 'E1Q', 'X14', 'X15']);
+    const allowed = new Set(['R3B', 'D8', 'P4', 'V8', 'V9', 'V9S', 'X8', 'X8B', 'X13', 'I1S', 'T6', 'T7', 'E1Q', 'X14', 'X15', 'D8B', 'V9L', 'W8', 'M21', 'M22', 'K7', 'K8']);
     for (const ev of content.events) {
       const json = JSON.stringify(ev.choices);
       if (json.includes('"ending"')) expect(allowed.has(ev.id), `${ev.id} 에서 바로 끝난다`).toBe(true);
@@ -70,9 +70,10 @@ describe('결말로 바로 끝나는 길이 없다', () => {
     const uses = (key: string) => content.events.some((e) => JSON.stringify(e).includes(`"${key}"`)) || key.startsWith('voyage.') || key.startsWith('storm.');
     for (const a of content.arcs) {
       expect(a.prep.length, a.id).toBeGreaterThanOrEqual(3);
-      if (a.id !== 'voyage') expect(content.eventMap[a.final!].trigger, a.id).toBe(true);
+      // 기한 없이 쌓아 가는 국면(출항·봉화·등대)은 결말 사건이 따로 없다
+      if (!['voyage', 'beacon', 'light'].includes(a.id)) expect(content.eventMap[a.final!].trigger, a.id).toBe(true);
     }
-    for (const id of ['heli', 'ship', 'raid', 'village'] as ArcId[]) {
+    for (const id of ['heli', 'ship', 'raid', 'village', 'diner', 'volcano', 'light'] as ArcId[]) {
       for (const p of content.arcMap[id].prep) {
         if (p.fx?.length) continue; // 준비 자체가 보상인 것 (멘탈·신뢰 …)
         expect(uses(`${id}.${p.id}`), `${id}.${p.id} 를 쓰는 사건이 없다`).toBe(true);
@@ -180,8 +181,13 @@ describe('수색 단서와 국면', () => {
     expect(answer(() => {}, '두 팔을 흔들어')).toBeNull();
   });
 
-  it('단서 2개, 신호탑, 21일째 중 하나면 배를 기다리는 국면이 열린다', () => {
-    for (const patch of [(s: RunState) => void (s.flags.rescueLead = 2), (s: RunState) => void s.facilities.push('signal_tower'), (s: RunState) => void (s.day = 21)]) {
+  it('단서 3개, 또는 단서 2개에 신호탑·등대·25일째면 배를 기다리는 국면이 열린다', () => {
+    const two = (more: (s: RunState) => unknown) => (s: RunState) => {
+      s.flags.rescueLead = 2;
+      more(s);
+    };
+    for (const alone of [(s: RunState) => void s.facilities.push('signal_tower'), (s: RunState) => void (s.day = 25)]) expect(answer(alone, '두 팔을 흔들어')).toBeNull();
+    for (const patch of [(s: RunState) => void (s.flags.rescueLead = 3), two((s) => s.facilities.push('signal_tower')), two((s) => (s.flags.lightOn = 1)), two((s) => (s.day = 25))]) {
       const s = answer(patch, '두 팔을 흔들어')!;
       expect(arcLeft(s, 'ship')).toBe(3);
       expect(answer(patch, '달려나간다')).toBeNull();
@@ -194,7 +200,7 @@ describe('수색 단서와 국면', () => {
     expect(evalCond(makeCtx(s), ok.cases![0].when)).toBe(false);
     applyEffects(makeCtx(s), ok.cases![1].fx);
     expect(s.flags.rescueLead).toBe(1);
-    s.flags.rescueLead = 2;
+    s.flags.rescueLead = 3;
     expect(evalCond(makeCtx(s), ok.cases![0].when)).toBe(true);
     applyEffects(makeCtx(s), ok.cases![0].fx);
     expect(s.arcs?.heli).toBeDefined();
@@ -273,7 +279,8 @@ describe('항해', () => {
 
   it('출항은 전날 밤 → 새벽 → 바다 위 며칠을 거쳐 수평선의 불빛에서 끝난다', () => {
     let s = withRaft();
-    s.arcs!.voyage!.done = ['sail', 'hull', 'stars'];
+    s.arcs!.voyage!.done = ['sail', 'hull', 'stars', 'trial', 'course'];
+    s.flags.course = 3;
     s = performAction(s, 'voyage').state;
     expect(s.pendingEnding).toBeUndefined();
     const day = s.day;
@@ -321,6 +328,7 @@ describe('항해', () => {
 describe('대태풍', () => {
   it('33일째 예고되고 40일째에 온다. 바람·물·아침 세 장을 거쳐야 끝난다', () => {
     const s = atActions(run('STORM', 32));
+    delete s.flags.volcanoIsle;
     player(s).health = 100;
     const seen: { id: string; day: number }[] = [];
     const end = advance(s, (id, v) => {
@@ -335,6 +343,7 @@ describe('대태풍', () => {
       // 다른 결말로 새지 않도록 나머지 국면은 걷어 낸다
       for (const id of Object.keys(x.arcs ?? {}) as ArcId[]) if (id !== 'storm') delete x.arcs![id];
       x.chains = x.chains.filter((c) => !['D3', 'P3', 'P4', 'R1'].includes(c.id));
+      x.flags.rescueLead = 0;
       return x.phase === 'ended';
     });
     const ids = seen.map((x) => x.id);
@@ -346,8 +355,18 @@ describe('대태풍', () => {
   it('예고 없이 40일째에 그냥 끝나지 않는다', () => {
     const t1 = content.eventMap['T1'];
     expect(t1.priority).toBe(true);
-    expect(evalCond(makeCtx(run('A', 33)), t1.when)).toBe(true);
-    expect(evalCond(makeCtx(run('A', 32)), t1.when)).toBe(false);
+    const k1 = content.eventMap['K1'];
+    expect(k1.priority).toBe(true);
+    // 섬마다 우기의 끝에 오는 것이 다르다: 대태풍 아니면 화산, 둘 중 하나는 반드시
+    for (const volcano of [0, 1]) {
+      const at = (day: number) => {
+        const s = run('A', day);
+        s.flags.volcanoIsle = volcano;
+        return [evalCond(makeCtx(s), t1.when), evalCond(makeCtx(s), k1.when)];
+      };
+      expect(at(33)).toEqual([!volcano, !!volcano]);
+      expect(at(32)).toEqual([false, false]);
+    }
   });
 });
 

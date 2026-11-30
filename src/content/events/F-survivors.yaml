@@ -284,7 +284,7 @@
       out:
         text: 뗏목을 붙잡았다. {actor}은(는) 그날부터 나와 눈을 마주치지 않는다.
         fx: [{ trust: -12 }]
-    - label: 따라간다
+    - label: 같이 제대로 준비하자고 한다
       out:
-        text: '"같이 갑시다." {actor}의 얼굴이 환해졌다. 통나무 뗏목에 짐을 옮겨 실었다. 내일 새벽, 물이 빠질 때 떠나기로 했다.'
-        fx: [{ flag: boat, value: 1 }, { actorTrust: 15 }, { flag: sailSet }, { chain: V1, delay: 1 }, { chain: V0, delay: 0 }]
+        text: '"이대로는 못 가요. 같이 만들죠." {actor}의 얼굴이 환해졌다. 통나무 뗏목을 물 밖으로 끌어 올렸다. 노를 깎고, 앞바다에서 시험해 보고, 갈 길을 정한 다음에 떠나기로 했다.'
+        fx: [{ flag: boat, value: 1 }, { actorTrust: 15 }, { trust: 3 }, { res: { materials: 2 } }]

@@ -26,8 +26,12 @@ export interface MapModel {
   route: PlaceId[] | null;
   clock: number;
   weather: Weather;
-  camp: 'bag' | 'shelter' | 'hut';
+  camp: 'bag' | 'lean_to' | 'shelter' | 'hut';
   facilities: string[];
+  /** 등대에 불이 켜져 있는가 */
+  lamp?: boolean;
+  /** 산이 연기를 뿜는가 (화산 국면) */
+  volcano?: boolean;
   /** 물때 0 = 가장 낮은 썰물, 1 = 가장 높은 밀물. 썰물이면 갯벌과 난파선 가는 모래톱이 드러난다 */
   tide?: number;
   /** 오늘 걸어 다닌 길 (발자국을 남긴다) */
@@ -182,6 +186,11 @@ const BLOBS: { at: PlaceId; dx: number; dy: number; rx: number; ry: number }[] =
   { at: 'jungle', dx: -18, dy: 18, rx: 18, ry: 14 },
   { at: 'peak', dx: 18, dy: 18, rx: 16, ry: 14 },
   { at: 'palm', dx: 22, dy: 10, rx: 19, ry: 13 },
+  { at: 'mangrove', dx: -2, dy: -2, rx: 17, ry: 12 },
+  { at: 'falls', dx: 2, dy: 2, rx: 15, ry: 13 },
+  { at: 'bamboo', dx: -2, dy: 2, rx: 16, ry: 14 },
+  { at: 'lighthouse', dx: 0, dy: 1, rx: 10, ry: 8 },
+  { at: 'lighthouse', dx: 14, dy: 12, rx: 13, ry: 9 },
 ];
 
 function chamfer(src: (i: number) => boolean): Float32Array {
@@ -375,7 +384,7 @@ function geo(flip: boolean): Geo {
   // 7. 안개 뭉치
   const fog = {} as Record<PlaceId, Puff[]>;
   PLACE_IDS.forEach((p, pi) => {
-    const R = p === 'jungle' ? 20 : p === 'peak' ? 17 : p === 'wreck' ? 13 : 15;
+    const R = p === 'jungle' ? 18 : p === 'peak' ? 16 : p === 'wreck' ? 13 : p === 'lighthouse' ? 12 : ['falls', 'bamboo', 'mangrove'].includes(p) ? 13 : 15;
     const [fx, fy] = pos[p];
     const puffs: Puff[] = [];
     for (let k = 0; k < 18; k++) {
@@ -422,6 +431,14 @@ function geo(flip: boolean): Geo {
     const b = biome[y * W + x];
     if (b === SEA || b === ROCK) continue;
     palms.push([x, y, hash(k, 2, 25) > 0.5 ? 1 : -1]);
+  }
+  // 폭포 둘레의 큰 나무
+  for (let k = 0; k < 7; k++) {
+    const ang = (k / 7) * Math.PI * 2 + hash(k, 0, 27);
+    const x = Math.round(pos.falls[0] + Math.cos(ang) * 10);
+    const y = Math.round(pos.falls[1] + Math.sin(ang) * 7);
+    const b = biome[y * W + x];
+    if (b === GRASS) trees.push([x, y, 3]);
   }
   // 해변을 따라 몇 그루
   let coastal = 0;
@@ -568,6 +585,13 @@ const HUT = [
 const HUT_PAL = { t: '#c99a3a', T: '#e3bb55', w: '#7a4e25', W: '#9a6a35', d: '#2e1c0e' };
 const HALL_PAL = { t: '#a8482a', T: '#c9663f', w: '#8a5a2b', W: '#b07a40', d: '#2e1c0e' };
 
+const LEANTO = ['....l', '...lg', '..lgG', '.lgGg', 'lgGgG'];
+const LEANTO_PAL = { l: '#8fb862', g: '#5f9a4a', G: '#2c6e3c' };
+
+const LIGHTHOUSE = ['.LL.', 'KLLK', '.ww.', '.rr.', '.ww.', '.rr.', 'wwww', 'wwdw'];
+const LIGHTHOUSE_PAL = { L: '#5f7680', K: '#2b2220', w: '#e6dfcf', r: '#b34a3a', d: '#3a2412' };
+const LIGHTHOUSE_LIT = { ...LIGHTHOUSE_PAL, L: '#ffe27a' };
+
 const BAG = ['.ccc.', 'cCCCc', 'cCsCc', 'cCCCc', 'ccccc'];
 const BAG_PAL = { c: '#a8321f', C: '#d9493a', s: '#e9b949' };
 
@@ -690,6 +714,7 @@ function staticLayer(g: Geo, m: MapModel): HTMLCanvasElement {
     m.frontier.join(','),
     [...m.facilities].sort().join(','),
     m.camp,
+    m.lamp ? 1 : 0,
     thr,
   ].join('|');
   if (staticCache?.key === key) return staticCache.cv;
@@ -806,6 +831,53 @@ function drawSprites(ctx: Ctx, g: Geo, m: MapModel) {
     paint(ctx, WRECK, WRECK_PAL, ox, oy, mirror);
   });
 
+  // 맹그로브: 물가에 얽힌 뿌리
+  const [mx, my] = g.pos.mangrove;
+  for (let k = 0; k < 9; k++) {
+    const x = mx + Math.round((hash(k, 1, 28) - 0.5) * 24);
+    const y = my + Math.round((hash(k, 2, 28) - 0.5) * 12);
+    add(y + 2, () => {
+      for (const d of [-2, 0, 2]) r(ctx, '#4a3524', x + d, y, 1, 2);
+      r(ctx, '#6f9fa0', x - 3, y + 2, 7, 1);
+      disc(ctx, '#1f5638', x, y - 2, 3);
+      disc(ctx, '#3a8458', x - 1, y - 3, 2);
+      r(ctx, '#7fc07a', x - 2, y - 4);
+    });
+  }
+
+  // 폭포: 바위벽과 물줄기
+  const [vx, vy] = g.pos.falls;
+  add(vy + 3, () => {
+    r(ctx, INK, vx - 6, vy - 8, 13, 10);
+    r(ctx, '#6f6a60', vx - 5, vy - 7, 11, 8);
+    r(ctx, '#948d80', vx - 5, vy - 7, 11, 1);
+    r(ctx, '#7fc4dc', vx - 2, vy - 7, 5, 9);
+    r(ctx, '#f3fbff', vx - 1, vy - 7, 2, 9);
+    r(ctx, '#3f93a8', vx - 5, vy + 2, 12, 3);
+    r(ctx, '#bfe6f3', vx - 3, vy + 1, 7, 2);
+  });
+
+  // 대나무숲
+  const [zx, zy] = g.pos.bamboo;
+  for (let k = 0; k < 16; k++) {
+    const x = zx + Math.round((hash(k, 3, 28) - 0.5) * 20);
+    const y = zy + Math.round((hash(k, 4, 28) - 0.5) * 13);
+    const h = 5 + Math.floor(hash(k, 5, 28) * 4);
+    add(y, () => {
+      r(ctx, '#2f5a2a', x + 1, y - h, 1, h);
+      r(ctx, k % 3 ? '#7fb350' : '#a7d36f', x, y - h, 1, h);
+      r(ctx, '#8cc763', x - 1, y - h, 1, 1);
+      r(ctx, '#8cc763', x + 2, y - h + 1, 1, 1);
+    });
+  }
+
+  // 등대
+  const [lx, ly] = g.pos.lighthouse;
+  add(ly, () => {
+    const [ox, oy] = anchored(LIGHTHOUSE, lx, ly);
+    paint(ctx, LIGHTHOUSE, m.lamp ? LIGHTHOUSE_LIT : LIGHTHOUSE_PAL, ox, oy, mirror);
+  });
+
   // 캠프
   const [kx, ky] = g.pos.camp;
   const f = new Set(m.facilities);
@@ -816,6 +888,9 @@ function drawSprites(ctx: Ctx, g: Geo, m: MapModel) {
     } else if (m.camp === 'shelter') {
       const [ox, oy] = anchored(TENT, kx, ky);
       paint(ctx, TENT, TENT_PAL, ox, oy, mirror);
+    } else if (m.camp === 'lean_to') {
+      const [ox, oy] = anchored(LEANTO, kx, ky);
+      paint(ctx, LEANTO, LEANTO_PAL, ox, oy, mirror);
     } else {
       const [ox, oy] = anchored(BAG, kx, ky);
       paint(ctx, BAG, BAG_PAL, ox, oy, mirror);
@@ -864,6 +939,19 @@ function drawSprites(ctx: Ctx, g: Geo, m: MapModel) {
       r(ctx, '#5a3a1e', ax, ay - 1, 5, 1);
       r(ctx, '#d99a6a', ax + 1, ay, 1, 2);
       r(ctx, '#d99a6a', ax + 3, ay, 1, 2);
+    });
+  }
+  if (f.has('fence')) {
+    for (const [dx, dy] of [[-15, 5], [-11, 6], [-7, 7], [-3, 7], [1, 7], [5, 7], [9, 6], [13, 5]] as const) {
+      add(ky + dy, () => {
+        r(ctx, '#5a3a1e', kx + dx * sx, ky + dy - 2, 1, 3);
+        r(ctx, '#8a6239', kx + dx * sx, ky + dy - 1, 4, 1);
+      });
+    }
+  }
+  if (f.has('fish_weir')) {
+    add(my + 9, () => {
+      for (let k = -4; k <= 4; k++) r(ctx, '#8f877a', mx + k * 2, my + 9 - Math.round((16 - k * k) / 8), 2, 1);
     });
   }
   if (f.has('storehouse')) {
@@ -1115,6 +1203,33 @@ function applyLight(ctx: Ctx, clock: number): number {
   return night;
 }
 
+/** 깨어난 산의 연기 */
+function ashCloud(ctx: Ctx, g: Geo, t: number) {
+  const [px, py] = g.pos.peak;
+  r(ctx, '#ff7a2a', px - 1, py - 4, 3, 1);
+  r(ctx, '#ffd84d', px, py - 4);
+  for (let k = 0; k < 7; k++) {
+    const age = (t + k * 5) % 35;
+    ctx.globalAlpha = 0.75 * (1 - age / 35);
+    disc(ctx, k % 2 ? '#4f4a52' : '#6b656e', px + Math.round(Math.sin((t + k * 5) * 0.2) * 2 + age * 0.25), py - 5 - Math.round(age * 0.5), 1 + Math.floor(age / 9));
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** 등대의 빛기둥이 바다를 쓸고 지나간다 */
+function beam(ctx: Ctx, g: Geo, night: number, t: number) {
+  const [lx, ly] = g.pos.lighthouse;
+  const ang = (t * 0.16) % (Math.PI * 2);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let d = 3; d < 60; d++) {
+    ctx.globalAlpha = 0.16 * night * (1 - d / 60);
+    const w = 1 + Math.floor(d / 9);
+    r(ctx, '#fff1c2', lx + Math.cos(ang) * d - w / 2, ly - 8 + Math.sin(ang) * d * 0.6, w, w);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 function glow(ctx: Ctx, g: Geo, night: number, t: number) {
   const [fx, fy] = g.fire;
   const flick = t % 3 === 1 ? 1 : 0;
@@ -1219,6 +1334,7 @@ export function drawIslandMap(ctx: Ctx, m: MapModel, t: number): void {
   if (m.walked?.length) drawFootprints(ctx, g, m.walked);
   const fire = m.facilities.includes('campfire');
   if (fire) smoke(ctx, g, t, m.weather === 'storm' ? 3 : 1);
+  if (m.volcano) ashCloud(ctx, g, t);
   drawFog(ctx, g, m, t);
   weatherLayer(ctx, m, t);
   const night = applyLight(ctx, m.clock);
@@ -1226,6 +1342,7 @@ export function drawIslandMap(ctx: Ctx, m: MapModel, t: number): void {
     if (night > 0.05) glow(ctx, g, night, t);
     flame(ctx, g, t);
   }
+  if (m.lamp && night > 0.1) beam(ctx, g, night, t);
   if (m.route && m.route.length > 1) drawRoute(ctx, g, m.route, t);
   drawMarker(ctx, g, m.here, t);
 }

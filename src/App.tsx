@@ -38,7 +38,7 @@ function seedFromUrl(): string | null {
 /** 테스트용: 준비 단계를 건너뛰고 무작위 가방 */
 function randomBag(seed: string): string[] {
   const rng = new Rng(`${seed}:quickbag`);
-  const pool = rng.shuffle(content.items.filter((i) => i.tag !== 'pet').map((i) => i.id));
+  const pool = rng.shuffle(content.items.filter((i) => i.tag !== 'pet' && !i.craftOnly).map((i) => i.id));
   const bag = pool.slice(0, 5);
   if (rng.chance(0.35)) bag[4] = rng.chance(0.5) ? 'dog' : 'cat';
   return bag;

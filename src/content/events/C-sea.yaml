@@ -102,7 +102,7 @@
   title: 떠다니는 구명보트
   text: 먼바다에서 주황색 구명보트가 떠내려온다. 우리 배의 것이다! 옆구리에 구멍이 났다.
   tone: good
-  when: { dayMin: 15, today: [explore:beach, gather:beach, fish], noFlag: boat }
+  when: { dayMin: 17, today: [explore:beach, gather:beach, fish], noFlag: boat, chance: 0.5 }
   choices:
     - label: 끌어와서 청테이프로 수리한다
       need: { has: duct_tape, res: { materials: 3 } }
@@ -110,7 +110,7 @@
       use: duct_tape
       check: { base: 65, kind: physical }
       ok:
-        text: 구멍을 청테이프로 일곱 겹 막았다. 뗏목보다 훨씬 그럴듯하다. 이제 떠날 수 있다.
+        text: 구멍을 청테이프로 일곱 겹 막았다. 뗏목보다 훨씬 그럴듯하다. 노와 돛을 갖추고 시험해 보면, 정말로 떠날 수 있겠다.
         fx: [{ flag: boat, value: 2 }, { mental: 10 }]
       fail:
         text: 끌어오다 놓쳤다. 보트는 바다를 택했다.

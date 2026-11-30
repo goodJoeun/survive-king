@@ -18,7 +18,7 @@ export const CRAFT_FAIL_MINUTES = 40;
 /** 이미 가진 물건이 될 조합이라 손을 멈췄을 때 */
 export const CRAFT_SKIP_MINUTES = 20;
 
-export const INGREDIENT_IDS: IngredientId[] = ['wood', 'fiber', 'vine', 'stone', 'shell', 'scrap', 'herb'];
+export const INGREDIENT_IDS: IngredientId[] = ['wood', 'fiber', 'vine', 'stone', 'shell', 'scrap', 'herb', 'bamboo', 'clay', 'resin', 'hide'];
 
 export function ingredientName(id: IngredientId): string {
   return id === 'wood' ? '땔감' : content.matMap[id]?.name ?? id;
@@ -66,7 +66,7 @@ const GATHER: Record<string, [MatId, number, number][]> = {
   driftwood: [['scrap', 0.25, 1], ['shell', 0.2, 1]],
   coconut: [['fiber', 0.35, 1]],
   fronds: [['fiber', 0.75, 2], ['herb', 0.4, 1]],
-  chop: [['vine', 0.3, 1]],
+  chop: [['vine', 0.3, 1], ['resin', 0.25, 1]],
   vines: [['vine', 0.9, 2]],
   fruit: [['herb', 0.5, 1]],
   spring: [['herb', 0.25, 1]],
@@ -75,6 +75,16 @@ const GATHER: Record<string, [MatId, number, number][]> = {
   deadwood: [['stone', 0.5, 1]],
   salvage: [['scrap', 0.75, 2]],
   hold: [['scrap', 0.4, 1]],
+  dive: [['shell', 0.6, 2]],
+  spearfish: [['shell', 0.3, 1]],
+  mudcrab: [['shell', 0.3, 1], ['clay', 0.3, 1]],
+  claydig: [['shell', 0.25, 1]],
+  fallwater: [['herb', 0.25, 1]],
+  streamfish: [['stone', 0.4, 1]],
+  culm: [['fiber', 0.2, 1]],
+  shoots: [['bamboo', 0.5, 1]],
+  tap: [['herb', 0.3, 1]],
+  rockpool: [['scrap', 0.2, 1]],
 };
 
 /** 그 일로 잘 챙기는 재료 (선택지 설명에 붙인다) */
@@ -91,6 +101,10 @@ const SURVEY: Partial<Record<ZoneId, MatId[]>> = {
   cave: ['stone'],
   peak: ['stone'],
   wreck: ['scrap'],
+  mangrove: ['clay', 'shell'],
+  falls: ['stone', 'herb'],
+  bamboo: ['bamboo', 'resin'],
+  lighthouse: ['scrap', 'shell'],
 };
 
 /** 어떤 장소에서 어떤 재료가 나는지 (가방 화면·작업대 설명용) */
@@ -100,7 +114,11 @@ export const MAT_PLACES: Record<MatId, ZoneId[]> = {
   stone: ['cave', 'peak'],
   shell: ['beach'],
   scrap: ['wreck', 'beach'],
-  herb: ['palm', 'jungle'],
+  herb: ['palm', 'jungle', 'falls'],
+  bamboo: ['bamboo'],
+  clay: ['mangrove'],
+  resin: ['bamboo', 'jungle'],
+  hide: ['jungle'],
 };
 
 export function gatherFromTask(ctx: Ctx, taskId: string): void {

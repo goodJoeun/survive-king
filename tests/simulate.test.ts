@@ -23,7 +23,7 @@ import { player } from '../src/survival/state';
 import { activeArcs } from '../src/survival/arcs';
 import { type PlaceId, isKnown } from '../src/survival/world';
 
-const NON_PET = content.items.filter((i) => i.tag !== 'pet').map((i) => i.id);
+const NON_PET = content.items.filter((i) => i.tag !== 'pet' && !i.craftOnly).map((i) => i.id);
 
 function randomBag(rng: Rng): string[] {
   const pool = [...NON_PET];

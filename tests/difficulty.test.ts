@@ -3,9 +3,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { FATIGUE_LIMIT, harvestRatio, listActions, overworkDamage, passTime, performAction, restScale } from '../src/survival/actions';
+import { nightForecast } from '../src/survival/climate';
 import { applyAllocation, chooseOption, continueEvent, createRun, endActions, eventView, nextDay } from '../src/survival/engine';
 import { applyEffects, computeChance, makeCtx } from '../src/survival/rules';
-import { BALANCE, DIFFICULTY, DIFFICULTY_NAME, RULES, bal, byDay, player, type RunState } from '../src/survival/state';
+import { DIFFICULTY, DIFFICULTY_NAME, RULES, bal, byDay, player, type RunState } from '../src/survival/state';
 
 function run(bag: string[] = [], seed = 'DIFF'): RunState {
   const s = createRun({ seed, job: 'chef', difficulty: 'normal', bag, lostItems: [], drifted: false, prepTimeLeft: 0 });
@@ -81,35 +82,36 @@ describe('거듭 쉬기', () => {
   });
 });
 
-describe('지붕 없는 밤', () => {
-  const exposed = (patch: (s: RunState) => void, bag: string[] = []) => {
+describe('추운 밤', () => {
+  const hit = (patch: (s: RunState) => void, bag: string[] = []) => {
     const s = run(bag);
     s.day = 5;
     s.page.day = 5;
+    s.flags.firstCold = 1;
     patch(s);
-    const lines = toJournal(s).page.lines.map((l) => l.text);
-    const hit = lines.find((l) => l.startsWith('지붕 없이'));
-    return hit ? Number(/체력 -(\d+)/.exec(hit)![1]) : 0;
+    const line = toJournal(s).page.lines.map((l) => l.text).find((l) => l.includes('온기'));
+    return line ? Number(/체력 -(\d+)/.exec(line)![1]) : 0;
   };
 
-  it('3일째부터 깎이고, 쉼터가 있으면 괜찮다', () => {
-    expect(exposed(() => {})).toBe(BALANCE.exposureDry);
-    expect(exposed((s) => s.facilities.push('shelter'))).toBe(0);
-    expect(exposed((s) => ((s.day = 2), (s.page.day = 2)))).toBe(0);
+  it('지붕도 불도 없으면 깎이고, 집을 지으면 괜찮다', () => {
+    expect(hit((s) => (s.weather = 'rain'))).toBeGreaterThan(0);
+    expect(hit((s) => ((s.weather = 'rain'), s.facilities.push('shelter')))).toBe(0);
+    expect(hit((s) => ((s.weather = 'rain'), s.facilities.push('hut')))).toBe(0);
   });
 
-  it('침낭과 모닥불이 덜어 주고, 비 오는 밤은 더 춥지만 방수포가 막아 준다', () => {
-    expect(exposed(() => {}, ['sleeping_bag'])).toBeLessThan(BALANCE.exposureDry);
-    expect(exposed((s) => (s.facilities.push('campfire'), (s.res.wood = 5)))).toBeLessThan(BALANCE.exposureDry);
-    expect(exposed((s) => (s.weather = 'rain'))).toBe(BALANCE.exposureWet);
-    expect(exposed((s) => (s.weather = 'rain'), ['tarp'])).toBe(BALANCE.exposureDry);
+  it('비 오는 밤은 마른 밤보다, 어려움은 쉬움보다 춥다', () => {
+    const warm = (w: RunState['weather'], d: RunState['difficulty'] = 'normal') => nightForecast({ ...run(), weather: w, difficulty: d }, 'camp').warm;
+    expect(warm('rain')).toBeLessThan(warm('cloudy'));
+    expect(warm('storm')).toBeLessThan(warm('rain'));
+    expect(warm('cloudy', 'hard')).toBeLessThan(warm('cloudy', 'easy'));
   });
 
-  it('지붕이 없으면 아침에 미리 알려 준다', () => {
+  it('추운 밤이 될 것 같으면 아침에 미리 알려 준다', () => {
     const s = run();
     s.day = 2;
+    s.forcedWeather = 'rain';
     const next = nextDay({ ...s, phase: 'journal' });
-    expect(next.alerts!.some((a) => a.includes('지붕이 없다'))).toBe(true);
+    expect(next.alerts!.some((a) => a.includes('온기'))).toBe(true);
   });
 });
 

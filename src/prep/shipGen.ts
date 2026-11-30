@@ -486,7 +486,7 @@ function removePlaced(id: string, furniture: Furniture[], floor: FloorItem[], oc
 }
 
 function chooseItems(rng: Rng, count: number): string[] {
-  const pool = content.items.filter((i) => i.tag !== 'pet');
+  const pool = content.items.filter((i) => i.tag !== 'pet' && !i.craftOnly);
   const byTag = (tag: ItemDef['tag']) => rng.shuffle(pool.filter((i) => i.tag === tag).map((i) => i.id));
   const chosen = new Set<string>();
   const take = (ids: string[], n: number) => ids.slice(0, n).forEach((id) => chosen.add(id));
@@ -495,6 +495,7 @@ function chooseItems(rng: Rng, count: number): string[] {
   take(byTag('food'), 3);
   take(byTag('signal'), 1);
   take(byTag('medical'), 1);
+  take(byTag('shelter'), 1);
   const rest = rng.shuffle(pool.map((i) => i.id).filter((id) => !chosen.has(id)));
   for (const id of rest) {
     if (chosen.size >= count) break;

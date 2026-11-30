@@ -1,4 +1,6 @@
-# 물건 40종 + 반려동물 2종 (기획안 '물건 목록' 탭)
+# 기획안 물건 40종 + 추가 물건 19종 + 섬에서만 만드는 물건 12종 + 반려동물 2종
+# warm: 밤에 덮거나 입어 따뜻해지는 정도 (climate.ts). 가장 따뜻한 것 하나는 온전히, 나머지는 절반만 친다
+# craftOnly: 배와 무작위 발견에는 나오지 않는다
 # rooms: 주로 나오는 곳 — 확률이 높은 방일 뿐 다른 방에서도 나온다.
 #   my_cabin 내 선실 / next_cabin 옆 선실(배에 3개) / corridor 층마다 있는 계단 복도 / dining 식당 / kitchen 주방
 #   infirmary 의무실 / storage 창고·화물칸(2개) / lifeboat 구명보트 갑판 / lounge 라운지 / engine 기관실 / bridge 조타실
@@ -156,7 +158,7 @@
   emoji: "🍲"
   tag: tool
   rooms: [kitchen]
-  use: 조리
+  use: 불이 있으면 라면·밥·국을 끓인다
   hidden: 빗물받이, 두드려서 신호
   luck: 원숭이가 훔쳐 가기 좋아한다
 
@@ -223,9 +225,10 @@
   emoji: "🛌"
   tag: shelter
   rooms: [my_cabin, next_cabin]
-  use: 밤사이 체력 회복 증가
+  use: 따뜻한 밤, 밤사이 체력 회복 증가
   hidden: 추운 밤에 동료에게 양보 (신뢰 증가)
   luck: 벌레가 들어갈 확률 (멘탈 감소)
+  warm: 14
 
 # ── 신호 4 ─────────────────────────────
 - id: flare
@@ -392,6 +395,316 @@
   use: 쓸모없음
   hidden: 해적·생존자와 거래하면 아주 비싸게 팔린다, 가죽은 물주머니로
   luck: 진품일 확률 50% (가짜면 거래 실패)
+
+# ── 추가 물건 19 ───────────────────────
+- id: burner
+  name: 휴대용 버너
+  emoji: "🎛️"
+  tag: fire
+  rooms: [kitchen, engine, lifeboat]
+  use: 비가 와도, 모닥불이 없어도 어디서든 요리한다
+  hidden: 젖은 장작에 불을 붙인다
+  luck: 부탄가스가 얼마나 남았는지는 흔들어 봐도 모른다
+  charges: [6, 10]
+
+- id: hot_pack
+  name: 핫팩 세 개
+  emoji: "♨️"
+  tag: medical
+  rooms: [my_cabin, next_cabin, infirmary]
+  use: 체온을 확 올리고 그날 밤을 데운다
+  hidden: 저체온으로 쓰러진 사람을 살린다
+  luck: 하나쯤은 터져 있을 확률
+  charges: [2, 4]
+
+- id: blanket
+  name: 담요
+  emoji: "🧣"
+  tag: shelter
+  rooms: [my_cabin, next_cabin, infirmary, lounge]
+  use: 밤이 덜 춥다
+  hidden: 젖은 사람을 감싸 준다, 돛이 찢어지면 기운다
+  luck: 젖으면 무겁기만 하다
+  warm: 10
+
+- id: raincoat
+  name: 우비
+  emoji: "🧥"
+  tag: shelter
+  rooms: [corridor, lifeboat, bridge, engine]
+  use: 비를 맞아도 옷이 거의 젖지 않는다
+  hidden: 펼치면 빗물받이가 된다
+  luck: 솔기가 터져 있을 확률
+  warm: 4
+
+- id: mosquito_net
+  name: 모기장
+  emoji: "🕸️"
+  tag: shelter
+  rooms: [next_cabin, storage]
+  use: 벌레 없는 밤
+  hidden: 촘촘한 그물이라 새우를 뜬다
+  luck: 구멍 하나가 전부를 망친다
+  warm: 2
+
+- id: net
+  name: 그물
+  emoji: "🥅"
+  tag: tool
+  heavy: true
+  rooms: [storage, lifeboat]
+  use: 물가에 쳐 두면 밤사이 물고기가 든다
+  hidden: 폭포의 소에서 민물고기를 몬다
+  luck: 큰 놈이 찢고 나갈 확률
+
+- id: snorkel
+  name: 물안경과 오리발
+  emoji: "🤿"
+  tag: tool
+  rooms: [next_cabin, lounge, lifeboat]
+  use: 해변에서 잠수해 식량을 잡는다
+  hidden: 가라앉은 것을 찾는다
+  luck: 해파리와 눈이 마주칠 확률
+
+- id: sewing_kit
+  name: 반짇고리
+  emoji: "🪡"
+  tag: tool
+  rooms: [my_cabin, next_cabin]
+  use: 옷을 꿰매 바람을 막는다 (하루 한 번 체온 +12)
+  hidden: 상처도 꿰맨다, 돛도 꿰맨다
+  luck: 바늘을 잃어버릴 확률
+
+- id: boots
+  name: 등산화
+  emoji: "🥾"
+  tag: tool
+  rooms: [my_cabin, corridor, engine]
+  use: 숲길과 바윗길을 빠르게 걷는다
+  hidden: 발목을 지켜 준다
+  luck: 새 신발이라 물집이 잡힐 확률
+
+- id: thermos
+  name: 보온병
+  emoji: "🍶"
+  tag: tool
+  rooms: [dining, kitchen, bridge]
+  use: 저녁에 뜨거운 물을 채워 두고 아무 데서나 마신다
+  hidden: 추운 밖에서 체온을 되찾는다
+  luck: 뚜껑이 헐거울 확률
+
+- id: binoculars
+  name: 쌍안경
+  emoji: "🔭"
+  tag: signal
+  rooms: [bridge, lounge]
+  use: 산 정상에서 수평선을 더 멀리 살핀다
+  hidden: 깃발을 먼저 알아본다, 뱃길을 찾는다
+  luck: 한쪽 렌즈가 금 가 있을 확률
+
+- id: firework
+  name: 폭죽 한 상자
+  emoji: "🎇"
+  tag: signal
+  rooms: [lounge, storage, dining]
+  use: 밤바다에 쏘아 올려 이목을 끈다
+  hidden: 멧돼지도 해적도 놀란다
+  luck: 눅눅해져 피식거릴 확률
+  charges: [3, 4]
+
+- id: compass
+  name: 나침반
+  emoji: "🧭"
+  tag: knowledge
+  rooms: [bridge, lifeboat, corridor]
+  use: 안개 속에서도 길을 잃지 않는다, 탐험 성공률 증가
+  hidden: 항해의 길잡이
+  luck: 이 섬의 바위에는 쇠가 섞여 있다
+
+- id: cold_medicine
+  name: 종합감기약
+  emoji: "🩺"
+  tag: medical
+  rooms: [infirmary, my_cabin]
+  use: 감기 치료
+  hidden: 앓는 동료에게 주면 잊지 않는다
+  luck: 먹으면 졸리다
+  charges: [3, 5]
+
+- id: coffee
+  name: 믹스커피 한 줌
+  emoji: "☕"
+  tag: food
+  rooms: [dining, bridge, my_cabin]
+  use: 끓여 마시면 멘탈이 오르고 피로가 풀린다
+  hidden: 밤샘 당번의 친구, 거래품
+  luck: 봉지가 젖어 굳어 있을 확률
+  charges: [6, 9]
+
+- id: gochujang
+  name: 고추장 튜브
+  emoji: "🌶️"
+  tag: food
+  rooms: [kitchen, my_cabin]
+  use: 무엇이든 찌개가 된다 (멘탈 크게 회복)
+  hidden: 원숭이도 울면서 다시 온다
+  luck: 짜다 보면 남은 양을 모른다
+  charges: [5, 8]
+
+- id: whiskey
+  name: 위스키 한 병
+  emoji: "🥃"
+  tag: misc
+  rooms: [lounge, dining, next_cabin]
+  use: 뜨겁게 데워 마시면 몸이 풀린다
+  hidden: 상처 소독, 해적과의 거래
+  luck: 한 잔이 두 잔이 될 확률
+  charges: [4, 6]
+
+- id: harmonica
+  name: 하모니카
+  emoji: "🎵"
+  tag: mental
+  rooms: [my_cabin, lounge]
+  use: 하루 한 번 모두의 멘탈 회복
+  hidden: 안개 속에서 나를 찾는 소리
+  luck: 아는 노래가 세 곡뿐
+
+- id: life_vest
+  name: 구명조끼
+  emoji: "🦺"
+  tag: misc
+  rooms: [lifeboat, corridor]
+  use: 폭풍 치는 갯바위도, 뒤집힌 배도 견딘다
+  hidden: 뗏목의 부력이 된다
+  luck: 호루라기가 빠져 있을 확률
+  warm: 3
+
+# ── 섬에서 손으로만 만드는 물건 12 ───────
+- id: grass_blanket
+  name: 풀 이불
+  emoji: "🛋️"
+  tag: shelter
+  craftOnly: true
+  rooms: [storage]
+  use: 밤이 덜 춥다
+  hidden: 깔면 요, 덮으면 이불, 걸면 발
+  luck: 벌레가 먼저 눕는다
+  warm: 8
+
+- id: straw_cape
+  name: 도롱이
+  emoji: "🎽"
+  tag: shelter
+  craftOnly: true
+  rooms: [storage]
+  use: 비를 절반쯤 막아 준다
+  hidden: 엎드리면 덤불처럼 보인다
+  luck: 걸을 때마다 조금씩 빠진다
+  warm: 3
+
+- id: hide_vest
+  name: 가죽 조끼
+  emoji: "🦬"
+  tag: shelter
+  craftOnly: true
+  rooms: [storage]
+  use: 바람이 들지 않는다, 밤이 덜 춥다
+  hidden: 멧돼지의 엄니도 한 번은 막는다
+  luck: 비를 맞으면 냄새가 난다
+  warm: 11
+
+- id: fire_drill
+  name: 활비비
+  emoji: "🏹"
+  tag: fire
+  craftOnly: true
+  rooms: [storage]
+  use: 라이터 없이도 불을 피운다
+  hidden: 비 오는 날에도 절반은 붙는다
+  luck: 비 오는 날은 손바닥만 뜨겁다
+
+- id: torch
+  name: 송진 횃불
+  emoji: "🪔"
+  tag: fire
+  craftOnly: true
+  rooms: [storage]
+  use: 동굴을 밝히고 불씨가 된다
+  hidden: 짐승이 물러선다
+  luck: 바람이 세면 그을음이 얼굴로 온다
+  charges: [4, 4]
+
+- id: spear
+  name: 대나무 창
+  emoji: "🔱"
+  tag: tool
+  craftOnly: true
+  rooms: [storage]
+  use: 얕은 물의 물고기를 찌른다
+  hidden: 멧돼지와 해적을 막는다
+  luck: 끝이 부러질 확률
+
+- id: fish_trap
+  name: 통발
+  emoji: "🧺"
+  tag: tool
+  craftOnly: true
+  rooms: [storage]
+  use: 갯골에 담가 두면 밤사이 물고기가 든다
+  hidden: 뒤집으면 새장이 된다
+  luck: 수달이 먼저 열어 볼 확률
+
+- id: snare
+  name: 올무
+  emoji: "➿"
+  tag: tool
+  craftOnly: true
+  rooms: [storage]
+  use: 밤사이 새나 들쥐가 걸린다, 가끔 가죽을 얻는다
+  hidden: 도둑도 걸린다
+  luck: 내 발이 걸릴 확률
+
+- id: clay_pot
+  name: 질그릇
+  emoji: "🏺"
+  tag: tool
+  craftOnly: true
+  rooms: [storage]
+  use: 냄비 대신 쓴다 (요리·증류·물 받기)
+  hidden: 음식 맛이 순해진다
+  luck: 금이 가면 그걸로 끝
+
+- id: bamboo_flask
+  name: 대나무 물통
+  emoji: "🎍"
+  tag: water
+  craftOnly: true
+  rooms: [storage]
+  use: 물을 더 길어 온다
+  hidden: 물에서 푸른 냄새가 난다
+  luck: 마개를 잃어버릴 확률
+
+- id: salve
+  name: 송진 연고
+  emoji: "🍯"
+  tag: medical
+  craftOnly: true
+  rooms: [infirmary]
+  use: 상처에 바른다 (부상 치료 60%)
+  hidden: 튼 손에도, 새는 배에도
+  luck: 옷에 묻으면 안 지워진다
+  charges: [2, 2]
+
+- id: necklace
+  name: 조개 목걸이
+  emoji: "📿"
+  tag: mental
+  craftOnly: true
+  rooms: [my_cabin]
+  use: 섬사람에게도 동료에게도 좋은 선물
+  hidden: 주고받은 것은 오래 기억된다
+  luck: 실이 끊어질 확률
 
 # ── 반려동물 2 (가방 한 칸 차지, 판마다 둘 중 하나만 배에 나온다) ──
 - id: dog
