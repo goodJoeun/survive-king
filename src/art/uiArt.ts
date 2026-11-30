@@ -120,6 +120,13 @@ const EXTRA_UI_ART: Record<string,Draw> = {
   'ui-crab': p => {p.oval(6,9,12,10,P.red);p.box(2,5,5,7,P.red);p.box(18,5,5,7,P.red);p.r(P.ink,8,7,2,2);p.r(P.ink,14,7,2,2);for(const x of [3,19]){p.r(P.red,x,14,3,2);p.r(P.red,x,19,3,2);}},
   'ui-fire': p => {p.oval(6,7,13,13,P.red);p.line(P.red,12,3,10,9,3);p.oval(9,10,7,10,P.gold);p.r(P.white,12,14,2,4);p.box(3,20,18,3,P.wood);},
   'ui-raft': p => {p.box(3,15,18,7,P.wood);p.r(P.woodDark,4,18,16,1);p.r(P.ink,6,16,1,5);p.r(P.ink,17,16,1,5);p.box(11,2,3,16,P.woodDark);for(let y=3;y<=13;y++)p.r(P.white,14,y,Math.max(1,Math.floor((y-2)*.7)),1);},
+  'ui-pirate': p => {p.box(4,2,3,21,P.wood);p.box(7,3,15,12,P.ink);p.r(P.white,12,5,6,5);p.r(P.ink,13,7,2,2);p.r(P.ink,16,7,2,2);p.r(P.white,13,10,4,2);p.line(P.white,10,12,19,13);},
+  'ui-heli': p => {p.r(P.ink,2,4,20,2);p.r(P.ink,11,4,2,5);p.box(6,9,13,9,P.white);p.r(P.blue,14,11,4,4);p.r(P.red,8,12,4,2);p.r(P.red,9,11,2,4);p.box(1,10,6,4,P.white);p.r(P.ink,1,7,2,6);p.r(P.ink,6,20,13,1);p.r(P.ink,8,18,1,2);p.r(P.ink,16,18,1,2);},
+  'ui-lantern': p => {p.box(9,2,6,4,P.metal);p.box(6,6,12,14,P.gold);p.r(P.white,10,9,4,8);p.r(P.red,11,11,2,5);p.box(5,19,14,4,P.wood);p.r(P.ink,6,12,12,1);},
+  'ui-door': p => {p.box(5,2,14,21,P.wood);p.r(P.woodDark,8,5,8,6);p.r(P.woodDark,8,14,8,6);p.box(14,11,3,3,P.gold);p.r(P.cream,6,3,1,18);},
+  'ui-leader': p => {p.box(4,2,3,21,P.wood);p.box(7,3,14,9,P.red);p.r(P.gold,11,5,5,5);p.r(P.white,13,6,1,3);p.r(P.woodDark,2,22,8,1);},
+  'ui-check': p => {p.box(3,3,18,18,P.green);p.line(P.white,7,12,10,16,2);p.line(P.white,10,16,17,7,2);},
+  'ui-hand': p => {p.box(7,10,11,12,P.cream);for(const [x,y] of [[6,5],[9,2],[12,2],[15,5]])p.box(x,y,4,11,P.cream);p.box(16,11,5,6,P.cream);},
   'ui-spark': p => {p.line(P.gold,12,2,12,22,2);p.line(P.gold,2,12,22,12,2);p.line(P.cream,6,6,18,18);p.line(P.cream,18,6,6,18);p.r(P.white,10,10,5,5);},
 };
 Object.assign(UI_ART, EXTRA_UI_ART);
@@ -146,3 +153,8 @@ Object.assign(UI_SYMBOLS, {'🔥':'ui-fire','🛶':'ui-raft','⛵':'ui-raft'});
 export const FACILITY_ART: Record<FacilityId,string> = {
   campfire:'ui-fire',shelter:'tent',rain_catcher:'water_jug',hut:'ui-house',smoker:'resource_food',garden:'ui-leaf',well:'ui-well',signal_tower:'ui-tower',raft:'ui-raft',storehouse:'ui-crate',town_hall:'ui-hall',
 };
+
+Object.assign(UI_SYMBOLS, {
+  '🚁':'ui-heli','🏴‍☠️':'ui-pirate','🕯️':'ui-lantern','🚪':'ui-door','🚩':'ui-leader','✅':'ui-check','✋':'ui-hand',
+  '✏️':'ui-journal','🔱':'ui-tools','🪧':'ui-flag','🪢':'rope','🪞':'mirror','💥':'ui-warning',
+});

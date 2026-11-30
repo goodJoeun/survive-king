@@ -944,7 +944,61 @@ function wreck(ctx: Ctx, W: number, m: StageModel) {
   r(ctx, '#b9875a', Math.round(W * 0.34), 39, 9, 1);
 }
 
-const BACKDROP = { camp, beach, palm: palmGrove, jungle, cave, peak, wreck } as const;
+/** 배 위에 서는 사람 수에 맞춘 갑판의 왼쪽·오른쪽 끝 */
+function deckSpan(m: StageModel, W: number): [number, number] {
+  const cx = Math.floor(W / 2);
+  const n = m.cast.length;
+  return n <= 2 ? [cx - 34, cx + 26] : n <= 4 ? [cx - 50, cx + 46] : [cx - 50, cx + 66];
+}
+
+/** 항해 중: 사방이 바다, 발밑에 배 */
+function openSea(ctx: Ctx, W: number, m: StageModel) {
+  sky(ctx, W, 30, m);
+  sea(ctx, W, 30, STAGE_H, m);
+  const boat = m.boat ?? 'raft';
+  const [l, rr] = deckSpan(m, W);
+  const w = rr - l;
+  const deck = FOOT - 1;
+  // 돛대와 돛
+  const mast = l + Math.round(w * 0.62);
+  if (boat === 'raft' || boat === 'pirate') {
+    const top = boat === 'pirate' ? 2 : 10;
+    const cloth = boat === 'pirate' ? '#d9cdb4' : '#f3f0e6';
+    r(ctx, INK, mast - 1, top, 4, deck - top);
+    r(ctx, '#8a6239', mast, top, 2, deck - top);
+    for (let i = 0; i < 24; i++) {
+      const sw = Math.round(8 + Math.sin((i / 24) * Math.PI) * (boat === 'pirate' ? 12 : 8));
+      r(ctx, INK, mast + 3, top + 2 + i, sw + 1, 1);
+      r(ctx, i % 6 === 5 ? mix(cloth, '#8a7a5a', 0.25) : cloth, mast + 3, top + 2 + i, sw, 1);
+    }
+    // 기운 자국
+    r(ctx, boat === 'pirate' ? '#9c2f36' : '#f2b632', mast + 7, top + 12, 5, 4);
+  }
+  // 물에 비친 그림자
+  ctx.globalAlpha = 0.22;
+  r(ctx, '#0b2233', l + 2, deck + 8, w - 4, 2);
+  ctx.globalAlpha = 1;
+  if (boat === 'raft') {
+    for (let i = 0; i < 3; i++) {
+      const y = deck + i * 3;
+      r(ctx, INK, l + i, y, w - i * 2, 4);
+      r(ctx, i === 0 ? '#c08f5e' : '#a8743f', l + 1 + i, y + 1, w - 2 - i * 2, 2);
+      for (let x = l + 8; x < rr - 4; x += 14) r(ctx, '#e8d9b0', x + i, y + 1, 2, 2);
+    }
+  } else {
+    const body = boat === 'pirate' ? '#3a2a1c' : boat === 'canoe' ? '#8a5a2b' : '#5f7f8f';
+    const trim = boat === 'pirate' ? '#9c2f36' : boat === 'canoe' ? '#c58d52' : '#f3f0e6';
+    for (let i = 0; i < 9; i++) {
+      r(ctx, INK, l - 4 + i, deck + i, w + 8 - i * 2, 1);
+      if (i < 8) r(ctx, i === 1 ? trim : body, l - 3 + i, deck + i, w + 6 - i * 2, 1);
+    }
+    r(ctx, INK, l - 5, deck - 3, 3, 4);
+    r(ctx, INK, rr + 2, deck - 3, 3, 4);
+    if (boat === 'pirate') for (let x = l + 2; x < rr; x += 9) r(ctx, INK, x, deck - 4, 1, 4);
+  }
+}
+
+const BACKDROP = { camp, beach, palm: palmGrove, jungle, cave, peak, wreck, sea: openSea } as const;
 
 // ─────────────── 날씨·불 ───────────────
 
@@ -1086,7 +1140,7 @@ const EXTRA: Look = {
 const SEATED: Act = { pose: 'sit', bent: false, dy: 0, lying: false, mark: null };
 
 function hasSea(m: StageModel): boolean {
-  return m.scene === 'camp' || m.scene === 'beach' || m.scene === 'wreck';
+  return m.scene === 'camp' || m.scene === 'beach' || m.scene === 'wreck' || m.scene === 'sea';
 }
 
 function shipAt(ctx: Ctx, x: number, t: number, pirate: boolean) {
@@ -1193,10 +1247,10 @@ const PROPS: Record<PropId, PropDraw> = {
     r(ctx, INK, x - 9, base - 8);
   },
   ship: (ctx, _x, t, m, W) => {
-    if (hasSea(m)) shipAt(ctx, Math.round(W * 0.5) + 22, t, false);
+    if (hasSea(m)) shipAt(ctx, m.scene === 'sea' ? Math.round(W * 0.12) : Math.round(W * 0.5) + 22, t, false);
   },
   pirate: (ctx, _x, t, m, W) => {
-    if (hasSea(m)) shipAt(ctx, Math.round(W * 0.5) + 22, t, true);
+    if (hasSea(m)) shipAt(ctx, m.scene === 'sea' ? Math.round(W * 0.12) : Math.round(W * 0.5) + 22, t, true);
   },
   plane: (ctx, _x, t, m, W) => {
     if (m.scene === 'cave' || m.scene === 'jungle') return;
@@ -1287,6 +1341,63 @@ const PROPS: Record<PropId, PropDraw> = {
     const O = [[1, 0], [0, 1], [2, 1], [0, 2], [2, 2], [0, 3], [2, 3], [1, 4]];
     [S, O, S].forEach((letter, i) => letter.forEach(([gx, gy]) => stone(i * 8 + gx * 2, gy)));
   },
+  helicopter: (ctx, _x, t, m, W) => {
+    if (m.scene === 'cave' || m.scene === 'jungle') return;
+    const x = Math.round(W * 0.74 + Math.sin(t / 5) * 3);
+    const y = 9 + Math.round(Math.cos(t / 4) * 1);
+    const blade = t % 2 ? 18 : 11;
+    r(ctx, INK, x - blade, y - 3, blade * 2 + 2, 1);
+    r(ctx, INK, x, y - 3, 2, 4);
+    r(ctx, INK, x - 6, y, 17, 10);
+    r(ctx, '#f3f0e6', x - 5, y + 1, 15, 8);
+    r(ctx, '#6fc3ee', x + 4, y + 2, 5, 4);
+    r(ctx, '#d9493a', x - 3, y + 3, 5, 2);
+    r(ctx, '#d9493a', x - 2, y + 2, 2, 4);
+    r(ctx, INK, x - 17, y + 2, 12, 4);
+    r(ctx, '#f3f0e6', x - 16, y + 3, 11, 2);
+    r(ctx, INK, x - 18, t % 2 ? y - 2 : y, 2, t % 2 ? 8 : 4);
+    r(ctx, INK, x - 5, y + 12, 15, 1);
+    r(ctx, INK, x - 3, y + 10, 1, 2);
+    r(ctx, INK, x + 7, y + 10, 1, 2);
+    // 내려온 줄과 흩날리는 모래
+    r(ctx, '#6b4a2a', x + 1, y + 12, 1, 20);
+    for (let k = 0; k < 8; k++) {
+      ctx.globalAlpha = 0.6;
+      r(ctx, '#f6e9bd', x - 24 + ((k * 13 + t * 5) % 50), GY + 2 + (k % 4) * 3, 3, 1);
+    }
+    ctx.globalAlpha = 1;
+  },
+  lantern: (ctx, x, t) => {
+    const base = FOOT + 1;
+    const glow = 11 + (t % 4 === 1 ? 1 : 0);
+    const lit = t % 14 < 9;
+    if (lit) {
+      ctx.globalAlpha = 0.16;
+      disc(ctx, '#ffd84d', x, base - 6, glow);
+      disc(ctx, '#ffe9a8', x, base - 6, 6);
+      ctx.globalAlpha = 1;
+    }
+    r(ctx, INK, x - 3, base - 10, 7, 10);
+    r(ctx, lit ? '#ffd84d' : '#5a4a3a', x - 2, base - 8, 5, 6);
+    if (lit) r(ctx, '#fff7cf', x, base - 7, 1, 4);
+    r(ctx, '#6b4a2a', x - 2, base - 2, 5, 1);
+    r(ctx, INK, x - 1, base - 12, 3, 2);
+  },
+  lights: (ctx, _x, t, m, W) => {
+    if (!hasSea(m)) return;
+    // 수평선에 흔들리지 않는 불빛 몇 개
+    for (let k = 0; k < 6; k++) {
+      // 바다에서는 돛에 가리지 않게 왼쪽 수평선에
+      const lx = Math.round(W * (m.scene === 'sea' ? 0.04 + k * 0.035 : 0.56 + k * 0.066));
+      const on = (t + k * 5) % 17 > 1;
+      r(ctx, on ? '#fff3b0' : '#c98a00', lx, 28 - (k % 3 === 1 ? 1 : 0), 2, 2);
+      if (on) {
+        ctx.globalAlpha = 0.5;
+        r(ctx, '#ffe27a', lx, 31 + (k % 2), 1, 2);
+        ctx.globalAlpha = 1;
+      }
+    }
+  },
   volleyball: (ctx, x) => art(ctx, BALL, { K: INK, W: '#f3f0e6', E: '#34405e', e: '#34405e' }, x, 0, false),
 };
 
@@ -1350,7 +1461,7 @@ let bgKey = '';
 let bg: HTMLCanvasElement | null = null;
 
 function backdrop(m: StageModel, W: number): HTMLCanvasElement {
-  const key = `${m.scene}|${m.weather}|${m.time}|${m.camp.shelter}|${W}`;
+  const key = `${m.scene}|${m.weather}|${m.time}|${m.camp.shelter}|${W}|${m.scene === 'sea' ? `${m.boat}:${deckSpan(m, W)[1]}` : ''}`;
   if (bg && key === bgKey) return bg;
   const [c, ctx] = canvas(W, STAGE_H);
   BACKDROP[m.scene](ctx, W, m);
@@ -1365,6 +1476,7 @@ export function drawStage(ctx: Ctx, m: StageModel, W: number, t: number): void {
   ctx.globalAlpha = 1;
   ctx.drawImage(backdrop(m, W), 0, 0);
   if (m.scene === 'camp' || m.scene === 'beach' || m.scene === 'wreck') glints(ctx, W, 30, GY, t);
+  else if (m.scene === 'sea') glints(ctx, W, 30, FOOT - 2, t);
   const cx = Math.floor(W / 2);
   const solo = m.cast.length === 1;
   const slots = m.fireside ? FIRE_SLOTS : SLOTS;
@@ -1372,7 +1484,10 @@ export function drawStage(ctx: Ctx, m: StageModel, W: number, t: number): void {
     // 소품은 사람들이 서지 않는 오른쪽 빈자리에 (다섯 명이 다 서면 왼쪽 끝)
     const n = m.cast.length;
     const at = m.fireside ? (n <= 2 ? 44 : 60) : n <= 2 ? 34 : n <= 4 ? 55 : -62;
-    PROPS[m.prop](ctx, cx + at, t, m, W);
+    // 배 위에서는 등불만 갑판에 놓이고, 나머지는 뱃전 너머에 있다
+    const [dl, dr] = m.scene === 'sea' ? deckSpan(m, W) : [0, 0];
+    const x = m.scene !== 'sea' ? cx + at : m.prop === 'lantern' ? dr - 6 : n <= 4 ? dr + 18 : dl - 14;
+    PROPS[m.prop](ctx, x, t, m, W);
   }
   // 주인공이 맨 앞에 보이도록 뒤에서부터 그린다
   for (let i = Math.min(m.cast.length, slots.length) - 1; i >= 0; i--) {
@@ -1393,6 +1508,16 @@ export function drawStage(ctx: Ctx, m: StageModel, W: number, t: number): void {
   if (m.scene === 'camp' && m.camp.fire) {
     if (m.fireside) campfire(ctx, cx - 5, t, true);
     else campfire(ctx, Math.min(W - 14, cx + 72), t, false);
+  }
+  if (m.scene === 'sea') {
+    // 뱃전에 부서지는 물결
+    const [l, rr] = deckSpan(m, W);
+    const rough = m.weather === 'storm' || m.weather === 'rain';
+    for (let x = l - 12; x < rr + 12; x += 3) {
+      const y = FOOT + 6 + Math.round(Math.sin((x + t * 3) / 5) * (rough ? 2 : 1));
+      r(ctx, rough ? '#9fb9c9' : '#dff3fb', x, y, 2, 1);
+      if (rough && (x + t) % 7 === 0) r(ctx, '#f2fbff', x, y - 3, 1, 2);
+    }
   }
   weatherFx(ctx, W, m, t);
 }

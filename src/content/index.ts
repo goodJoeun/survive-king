@@ -5,7 +5,9 @@ import endingsRaw from './endings.yaml?raw';
 import setupRaw from './setup.yaml?raw';
 import linesRaw from './lines.yaml?raw';
 import craftingRaw from './crafting.yaml?raw';
+import arcsRaw from './arcs.yaml?raw';
 import type {
+  ArcDef,
   Cond,
   Effect,
   EndingDef,
@@ -19,7 +21,7 @@ import type {
   RuleDef,
   ScenarioDef,
 } from './types';
-import { MAT_IDS, PROP_IDS, RES_IDS, SCENE_IDS, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
+import { ARC_IDS, MAT_IDS, PROP_IDS, RES_IDS, SCENE_IDS, SPY_STATES, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
 
 const eventFiles = import.meta.glob('./events/*.yaml', {
   query: '?raw',
@@ -47,6 +49,8 @@ export interface Content {
   matMap: Record<string, MatDef>;
   recipes: RecipeDef[];
   recipeMap: Record<string, RecipeDef>;
+  arcs: ArcDef[];
+  arcMap: Record<string, ArcDef>;
 }
 
 function byId<T extends { id: string }>(list: T[]): Record<string, T> {
@@ -73,6 +77,7 @@ function buildContent(): Content {
   );
   const lines = parseYaml<Lines>(linesRaw, 'lines.yaml');
   const crafting = parseYaml<{ mats: MatDef[]; recipes: RecipeDef[] }>(craftingRaw, 'crafting.yaml');
+  const arcs = parseYaml<ArcDef[]>(arcsRaw, 'arcs.yaml');
   const events: EventDef[] = [];
   for (const [file, raw] of Object.entries(eventFiles).sort(([a], [b]) => a.localeCompare(b))) {
     const list = parseYaml<EventDef[]>(raw, file);
@@ -96,6 +101,8 @@ function buildContent(): Content {
     matMap: byId(crafting.mats),
     recipes: crafting.recipes,
     recipeMap: byId(crafting.recipes),
+    arcs,
+    arcMap: byId(arcs),
   };
 }
 
@@ -112,9 +119,11 @@ const EFFECT_KEYS = new Set([
   'unflag', 'timer', 'days', 'join', 'count', 'leave', 'reveal', 'rule', 'discoverZone',
   'facility', 'breakFacility', 'pet', 'curse', 'blessing', 'skipActions', 'actions',
   'weatherNext', 'ending', 'found', 'moment', 'if', 'fx', 'else', 'spring', 'exile',
+  'leadership', 'actorTrust', 'leader', 'arc', 'arcDelay', 'endArc', 'prepare', 'sabotage', 'suspect', 'spy',
+  'expel', 'flee', 'rescueLeft', 'loseLeft', 'voyage', 'hull', 'dist', 'revive', 'die', 'how',
 ]);
 const PRIMARY_EFFECT_KEYS = [...EFFECT_KEYS].filter(
-  (k) => !['delay', 'value', 'by', 'days', 'count', 'fx', 'else'].includes(k),
+  (k) => !['delay', 'value', 'by', 'days', 'count', 'fx', 'else', 'how'].includes(k),
 );
 const COND_KEYS = new Set([
   'dayMin', 'dayMax', 'weather', 'has', 'hasAny', 'lacks', 'facility', 'facilityAny', 'noFacility',
@@ -122,6 +131,8 @@ const COND_KEYS = new Set([
   'mentalMax', 'mentalMin', 'hpMax', 'hpMin', 'res', 'resMax', 'flag', 'noFlag', 'flagMin',
   'timer', 'noTimer', 'rule', 'noRule', 'rulesMin', 'rulesMax', 'trait', 'actorTrait', 'drifted',
   'stage', 'path', 'job', 'chance', 'any', 'not', 'add',
+  'arc', 'noArc', 'arcLeft', 'prep', 'prepMin', 'leadershipMin', 'leadershipMax', 'trustMin', 'actorTrustMin',
+  'leader', 'spy', 'actorSpy', 'voyage', 'hullMax',
 ]);
 const SPECIAL_GAIN = new Set(['random', 'lost', 'wreck']);
 const SPECIAL_ENDINGS = new Set(['rescue']);
@@ -142,6 +153,11 @@ export function validateContent(c: Content = content): string[] {
       if (!it[k]) err(`item ${it.id}`, `${k} 누락`);
     }
   }
+
+  const prepOk = (key: unknown) => {
+    const [a, b] = String(key).split('.');
+    return !!c.arcMap[a]?.prep.some((x) => x.id === b);
+  };
 
   const checkCond = (where: string, cond: Cond | undefined) => {
     if (!cond) return;
@@ -172,6 +188,11 @@ export function validateContent(c: Content = content): string[] {
     for (const rk of [...Object.keys(cond.res ?? {}), ...Object.keys(cond.resMax ?? {})]) {
       if (!RES_IDS.includes(rk as never)) err(where, `없는 자원 '${rk}'`);
     }
+    for (const a of [...arr(cond.arc), ...arr(cond.noArc), ...Object.keys(cond.arcLeft ?? {}), ...Object.keys(cond.prepMin ?? {})]) {
+      if (!c.arcMap[a as string]) err(where, `없는 국면 '${String(a)}'`);
+    }
+    for (const k of arr(cond.prep)) if (!prepOk(k)) err(where, `없는 준비 '${String(k)}'`);
+    for (const st of arr(cond.spy)) if (st !== 'none' && !SPY_STATES.includes(st as never)) err(where, `없는 끄나풀 상태 '${String(st)}'`);
     for (const sub of cond.any ?? []) checkCond(where, sub);
     if (cond.not) checkCond(where, cond.not);
   };
@@ -213,6 +234,11 @@ export function validateContent(c: Content = content): string[] {
       if ('discoverZone' in e && e.discoverZone !== 'all' && !ZONE_IDS.includes(e.discoverZone as never)) {
         err(where, `discoverZone: 없는 구역 '${String(e.discoverZone)}'`);
       }
+      for (const k of ['arc', 'arcDelay', 'endArc'] as const) if (k in e && !c.arcMap[e[k] as string]) err(where, `${k}: 없는 국면 '${String(e[k])}'`);
+      if ('prepare' in e && !prepOk(e.prepare)) err(where, `prepare: 없는 준비 '${String(e.prepare)}'`);
+      if ('spy' in e && e.spy !== 'flee' && !SPY_STATES.includes(e.spy as never)) err(where, `spy: 알 수 없는 값 '${String(e.spy)}'`);
+      if ('flee' in e && !['alone', 'trusted', 'all'].includes(e.flee as string)) err(where, `flee: 알 수 없는 값 '${String(e.flee)}'`);
+      if ('leader' in e && !['me', 'other', 'vote', 'lottery'].includes(e.leader as string)) err(where, `leader: 알 수 없는 값 '${String(e.leader)}'`);
       if ('if' in e) {
         checkCond(where, e.if as Cond);
         checkEffects(where, e.fx as Effect[]);
@@ -241,7 +267,7 @@ export function validateContent(c: Content = content): string[] {
     if (!ev.choices || ev.choices.length === 0) err(w, '선택지 없음');
     checkCond(`${w}.when`, ev.when);
     checkEffects(`${w}.fx`, ev.fx);
-    if (ev.actor && !/^(any|prefer:(diligent|lazy|thief|liar)|diligent|lazy|thief|liar)$/.test(ev.actor)) {
+    if (ev.actor && !/^(any|spy|innocent|prefer:(diligent|lazy|thief|liar)|diligent|lazy|thief|liar)$/.test(ev.actor)) {
       err(w, `actor 형식 오류 '${ev.actor}'`);
     }
     if (ev.scene && !SCENE_IDS.includes(ev.scene)) err(w, `scene: 없는 무대 '${String(ev.scene)}'`);
@@ -273,6 +299,27 @@ export function validateContent(c: Content = content): string[] {
   }
 
   for (const f of c.facilities) checkCond(`facility ${f.id}`, f.requires);
+
+  // 국면: 결말 사건이 있고, 준비마다 문장·장소·시간이 있다
+  for (const a of c.arcs) {
+    const w = `arc ${a.id}`;
+    if (!ARC_IDS.includes(a.id)) err(w, '타입에 없는 국면 id');
+    for (const k of ['name', 'emoji', 'desc', 'epilogue', 'tone'] as const) if (!a[k]) err(w, `${k} 누락`);
+    if (a.final && !c.eventMap[a.final]) err(w, `final: 없는 사건 '${a.final}'`);
+    const ids = new Set<string>();
+    for (const pr of a.prep ?? []) {
+      const pw = `${w}.prep ${pr.id}`;
+      if (ids.has(pr.id)) err(pw, '중복 id');
+      ids.add(pr.id);
+      for (const k of ['label', 'emoji', 'place', 'desc', 'text'] as const) if (!pr[k]) err(pw, `${k} 누락`);
+      if (!(pr.minutes > 0)) err(pw, 'minutes 누락');
+      if (pr.place !== 'camp' && !ZONE_IDS.includes(pr.place)) err(pw, `없는 장소 '${pr.place}'`);
+      for (const rk of Object.keys(pr.cost ?? {})) if (!RES_IDS.includes(rk as never)) err(pw, `cost: 없는 자원 '${rk}'`);
+      checkCond(pw, pr.need);
+      checkEffects(pw, pr.fx);
+    }
+  }
+  for (const id of ARC_IDS) if (!c.arcMap[id]) err(`arc ${id}`, 'arcs.yaml 에 정의 없음');
 
   // 손수 만들기: 재료·결과 물건이 있고, 두 레시피가 같은 재료 묶음을 쓰지 않는다
   for (const m of c.mats) {

@@ -3574,3 +3574,366 @@ input { caret-color: var(--teal2); }
 .mat-item.none {
   opacity: 0.55;
 }
+
+/* ═════════════ 국면: 결말로 가는 준비 ═════════════ */
+.arcs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.arc {
+  border: var(--line);
+  border-radius: 12px;
+  background: #eaf4ee;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.arc-bad {
+  background: #fde3d8;
+}
+.arc-head {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+}
+.arc-head:disabled {
+  cursor: default;
+}
+.arc-head:focus-visible {
+  outline: 3px solid var(--sea);
+  outline-offset: -3px;
+}
+.arc-icon {
+  display: inline-flex;
+}
+.arc-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.arc-title b {
+  font-size: 15px;
+}
+.arc-bar {
+  display: flex;
+  gap: 3px;
+}
+.arc-bar span {
+  width: 18px;
+  height: 7px;
+  border: 2px solid var(--ink);
+  background: #fff;
+}
+.arc-bar span.on {
+  background: var(--good);
+}
+.arc-bad .arc-bar span.on {
+  background: var(--red);
+}
+.arc-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.arc-dday {
+  font-family: var(--pixel);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 4px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--teal2);
+  color: #fff;
+  white-space: nowrap;
+}
+.arc-bad .arc-dday {
+  background: var(--red2);
+}
+.arc-urgent .arc-dday {
+  animation: arc-beat 1s steps(2) infinite;
+}
+@keyframes arc-beat {
+  50% {
+    background: var(--ink);
+  }
+}
+.arc-body {
+  border-top: 2px dashed #231d1755;
+  padding: 8px 12px 10px;
+}
+.arc-body p {
+  margin: 0 0 6px;
+}
+.arc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.arc-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.arc-list li.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.arc-check {
+  font-size: 12px;
+}
+.arc-place {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 1px 7px;
+  border: 1px solid var(--ink);
+  border-radius: 99px;
+  background: #fff;
+  white-space: nowrap;
+}
+.arc-place.here {
+  background: var(--mustard);
+  font-weight: 700;
+}
+.arc-place.unknown {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+/* 리더십 */
+.leadership {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 2px dashed #231d1733;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.leadership .gauge {
+  flex: 1 1 220px;
+}
+.gauge-fill.lead {
+  background: var(--mustard);
+}
+.chip-good {
+  background: #d6f0cf;
+}
+.mate-name .chip {
+  flex: none;
+}
+
+/* 항해 */
+.voyage-panel {
+  border: var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  background: #cfe8f3;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.voyage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.voyage-head b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.voyage-sea {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 26px 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background-color: #3f9cc8;
+  background-image: repeating-linear-gradient(0deg, transparent 0 9px, #ffffff2e 9px 11px);
+}
+.voyage-isle {
+  display: inline-flex;
+}
+.voyage-track {
+  position: relative;
+  height: 6px;
+  background: #ffffff55;
+  border-radius: 3px;
+  margin: 0 12px;
+}
+.voyage-wake {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #fff;
+  border-radius: 3px;
+  transition: width 0.6s steps(8);
+}
+.voyage-boat,
+.voyage-chaser {
+  position: absolute;
+  bottom: -2px;
+  transform: translateX(-50%);
+  transition: left 0.6s steps(8);
+}
+.voyage-hull {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.voyage-hull-track {
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+.voyage-hull-track span {
+  display: block;
+  height: 100%;
+  background: #a8743f;
+  transition: width 0.4s steps(6);
+}
+.voyage-hull-track span.low {
+  background: var(--red);
+}
+
+/* 에필로그 */
+.epilogue {
+  max-width: 720px;
+  margin: 0 auto;
+  min-height: 82dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  font-family: var(--pixel);
+}
+.epi-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.epi-dots span {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+.epi-dots span.on {
+  background: var(--ink);
+}
+.epi-page {
+  background: #fffaf0;
+  border: var(--line);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+  padding: 24px 22px;
+  min-height: 260px;
+}
+.epi-title {
+  margin: 0 0 14px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+}
+.epi-line {
+  margin: 0 0 14px;
+  font-size: 17px;
+  line-height: 1.9;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  opacity: 0;
+  animation: epi-in 0.7s ease-out forwards;
+}
+@keyframes epi-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.epi-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.epi-again {
+  text-align: left;
+  margin: 14px 0;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+}
+.epi-again summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.epi-again p {
+  line-height: 1.8;
+  margin: 4px 0;
+  word-break: keep-all;
+}
+@media (prefers-reduced-motion: reduce) {
+  .epi-line {
+    animation: none;
+    opacity: 1;
+  }
+  .arc-urgent .arc-dday {
+    animation: none;
+  }
+  .voyage-wake,
+  .voyage-boat,
+  .voyage-chaser {
+    transition: none;
+  }
+}
+@media (max-width: 480px) {
+  .arc-head {
+    grid-template-columns: auto 1fr auto;
+  }
+  .arc-count {
+    display: none;
+  }
+}
+
+/* 행동 탭: 국면이 열리면 탭이 늘어난다. 잘리지 않게 줄을 바꾼다 */
+.actions-panel .tabs {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.actions-panel .tab {
+  flex: none;
+  padding: 6px 12px;
+}
+.tab.tab-prep {
+  background: #d7ebe0;
+}
+.tab.tab-prep.active {
+  background: var(--teal2);
+  color: #fff;
+}

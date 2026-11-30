@@ -1,6 +1,6 @@
 import { content } from '../content';
 import type { PropId, SceneId, Weather } from '../content/types';
-import type { RunState } from '../survival/state';
+import type { BoatKind, RunState } from '../survival/state';
 import { lookFor, type StageModel } from './scene';
 
 interface EndingSceneSpec {
@@ -11,6 +11,8 @@ interface EndingSceneSpec {
   evening?: boolean;
   detail?: 'helicopter' | 'raft' | 'broken-raft' | 'flag' | 'chest';
   keepsake?: string;
+  /** 바다 장면에서 타고 있는 배 (안 적으면 실제로 타고 나간 배) */
+  boat?: BoatKind;
 }
 /** 엔딩의 이야기에 맞춘 마지막 장면. 결과·인벤토리·생존 규칙은 바꾸지 않는다. */
 export const ENDING_SCENES: Record<string, EndingSceneSpec> = {
@@ -18,13 +20,16 @@ export const ENDING_SCENES: Record<string, EndingSceneSpec> = {
   rescue_heli: { scene: 'beach', prop: 'sos', detail: 'helicopter', label: 'SOS 위로 다가오는 수색 헬기' },
   rescue_radio: { scene: 'beach', prop: 'ship', keepsake: 'radio', label: '무전기와 수평선의 구조선' },
   memoir: { scene: 'beach', prop: 'ship', keepsake: 'diary', label: '일기장에 남긴 섬의 기억' },
-  raft_home: { scene: 'beach', prop: 'ship', detail: 'raft', label: '구조선을 만난 뗏목' },
+  raft_home: { scene: 'sea', prop: 'ship', label: '어선을 만난 배' },
+  pirate_ship: { scene: 'sea', prop: 'lights', boat: 'pirate', evening: true, label: '해적선을 몰고 항구의 불빛으로' },
   raft_other_island: { scene: 'beach', detail: 'raft', evening: true, label: '다른 섬 앞에 닿은 뗏목' },
   raft_lost: { scene: 'beach', detail: 'broken-raft', evening: true, weather: 'storm', label: '어두운 파도 위에 흩어진 뗏목' },
   village: { scene: 'camp', keepsake: 'seeds', label: '함께 일군 섬 마을' },
   republic: { scene: 'camp', detail: 'flag', label: '새 공동체의 깃발을 세운 캠프' },
   paradise: { scene: 'camp', keepsake: 'seeds', label: '정착한 캠프와 텃밭의 씨앗' },
   pirate: { scene: 'beach', prop: 'pirate', evening: true, label: '해적선이 떠 있는 저녁 바다' },
+  captain: { scene: 'sea', boat: 'pirate', label: '새 선장의 첫 항해' },
+  storm_dawn: { scene: 'beach', prop: 'ship', label: '태풍이 지나간 바다의 순찰선' },
   star: { scene: 'camp', keepsake: 'smartphone', label: '섬의 하루를 담은 스마트폰' },
   monkey_king: { scene: 'palm', prop: 'monkey', label: '원숭이와 함께하는 야자숲' },
   treasure: { scene: 'beach', prop: 'ship', detail: 'chest', label: '금화 상자와 함께 기다리는 구조선' },
@@ -33,6 +38,8 @@ export const ENDING_SCENES: Record<string, EndingSceneSpec> = {
   disease: { scene: 'camp', weather: 'cloudy', evening: true, label: '마지막 밤이 내려앉은 캠프' },
   lost: { scene: 'jungle', prop: 'footprints', evening: true, weather: 'fog', label: '정글 안쪽으로 이어진 마지막 발자국' },
   base_lost: { scene: 'camp', prop: 'pirate', evening: true, label: '주인을 잃은 캠프와 바다의 해적선' },
+  betrayed: { scene: 'beach', prop: 'pirate', evening: true, weather: 'fog', label: '안개 속 해적선과 아무도 없는 해변' },
+  swept: { scene: 'beach', weather: 'storm', prop: 'crate', evening: true, label: '태풍이 휩쓸고 간 해변' },
   madness: { scene: 'camp', prop: 'volleyball', evening: true, label: '빈 캠프에 남겨진 배구공' },
   still_here: { scene: 'camp', evening: true, label: '아직 끝나지 않은 섬의 저녁' },
 };
@@ -49,5 +56,6 @@ export function endingStage(run: RunState): StageModel {
     camp: { shelter: run.facilities.includes('hut') ? 'hut' : run.facilities.includes('shelter') ? 'shelter' : 'bag', fire },
     fireside: false, reaction: ending?.grade === 'survived' ? 'crit' : null,
     prop: spec?.prop ?? null,
+    boat: spec?.boat ?? run.voyage?.boat ?? 'raft',
   };
 }

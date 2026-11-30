@@ -164,25 +164,25 @@
   title: 반란
   text: 동료들이 모닥불 앞에 모여 수군거린다. 내가 다가가자 조용해졌다. "얘기 좀 하죠."
   tone: bad
-  when: { people: 3, dayMin: 8, noRule: ration, any: [{ rulesMax: 0 }, { flagMin: { unfair: 2 } }] }
+  when: { people: 3, dayMin: 8, noRule: ration, leader: me, leadershipMax: 64, any: [{ rulesMax: 0 }, { flagMin: { unfair: 2 } }, { leadershipMax: 24 }] }
   choices:
     - label: 리더 자리를 내준다
       out:
         text: 리더 자리를 내려놓았다. 어깨가 가벼워졌다. 발언권도 가벼워졌다.
-        fx: [{ trust: 15 }, { mental: -5 }, { unflag: unfair }]
+        fx: [{ trust: 15 }, { mental: -5 }, { unflag: unfair }, { leader: other }, { leadership: -6 }]
     - label: 설득한다
       check: { base: 45, kind: social, mods: [{ rulesMin: 2, add: 15 }] }
       ok:
         text: 앞으로 배급을 공평하게 하겠다고 약속했다. 박수가 나왔다. 한 명은 안 쳤다.
-        fx: [{ trust: 10 }, { rule: ration }, { unflag: unfair }]
+        fx: [{ trust: 10 }, { rule: ration }, { unflag: unfair }, { leadership: 8 }]
       fail:
         text: 설득은 실패했다. 오늘부터 나는 '전 리더'다.
-        fx: [{ trust: -10 }, { mental: -10 }]
+        fx: [{ trust: -10 }, { mental: -10 }, { leader: other }]
     - label: 버틴다
-      check: { base: 40, kind: social }
+      check: { base: 40, kind: vote }
       ok:
         text: 눈싸움 끝에 동료들이 먼저 눈을 피했다. 당분간은 내가 리더다.
-        fx: [{ trust: -5 }]
+        fx: [{ trust: -5 }, { leadership: 5 }]
       fail:
         text: 투표 결과, 추방. 내가 지은 캠프에서 내가 쫓겨났다. 해변 반대편 끝에서 맨손으로 다시 시작해야 한다.
         fx: [{ exile: rebellion }, { mental: -15 }, { moment: 동료들에게 캠프에서 쫓겨났다 }]
@@ -241,15 +241,16 @@
   title: 생존자의 비밀
   text: '{actor}가 밤마다 몰래 어딘가로 간다. 오늘 밤도 슬그머니 일어났다.'
   tone: neutral
-  when: { people: 2, dayMin: 8 }
+  when: { people: 2, dayMin: 7 }
+  weight: 2
   actor: any
   choices:
     - label: 미행한다
       out:
         cases:
-          - when: { actorTrait: liar }
-            text: '{actor}는 해변에서 손전등으로 바다에 신호를 보내고 있었다. 해적의 끄나풀이었다!'
-            fx: [{ reveal: actor }, { chain: D3, delay: 1 }, { trust: -10 }]
+          - when: { actorSpy: true }
+            text: '{actor}는 해변에서 등불로 바다에 신호를 보내고 있었다. 길게, 짧게, 길게. 먼바다에서 불빛 하나가 대답했다.'
+            fx: [{ suspect: actor, by: 2 }]
           - text: '{actor}는 바위 틈에 숨겨 둔 무전기로 가족 이름을 부르고 있었다. 사실 무전기를 숨기고 있었다.'
             fx: [{ reveal: actor }, { gain: radio }, { chain: D5, delay: 0 }]
     - label: 모른 척한다
@@ -277,26 +278,13 @@
             text: '{actor}는 고맙다며 떠났다. 무사히 도착하길.'
             fx: [{ leave: actor }]
           - w: 1
-            text: '{actor}는 떠나면서 약속했다. "꼭 사람을 데려올게요." 닷새 뒤, 정말로 배가 왔다.'
-            fx: [{ leave: actor }, { chain: D8, delay: 5 }]
+            text: '{actor}는 떠나면서 약속했다. "닷새만 기다려요. 꼭 사람을 데려올게요." 이상하게 믿음이 갔다.'
+            fx: [{ leave: actor }, { flag: shipSafe }, { arc: ship, days: 5 }]
     - label: 막는다
       out:
         text: 뗏목을 붙잡았다. {actor}는 그날부터 나와 눈을 마주치지 않는다.
         fx: [{ trust: -12 }]
     - label: 따라간다
-      check:
-        base: 30
-        kind: luck
-        mods:
-          - { has: sea_map, add: 20 }
-          - { has: water_jug, add: 10 }
-          - { res: { water: 4, food: 4 }, add: 10 }
-      crit:
-        text: 사흘 만에 어선을 만났다. 두 사람은 뱃전에서 부둥켜안고 울었다.
-        fx: [{ ending: raft_home }]
-      ok:
-        text: 통나무 뗏목은 생각보다 튼튼했다. 그리고 생각보다 엉뚱한 곳에 닿았다.
-        fx: [{ ending: raft_other_island }]
-      fail:
-        text: 이틀째, 통나무가 하나씩 풀리기 시작했다.
-        fx: [{ ending: raft_lost }]
+      out:
+        text: '"같이 갑시다." {actor}의 얼굴이 환해졌다. 통나무 뗏목에 짐을 옮겨 실었다. 내일 새벽, 물이 빠질 때 떠나기로 했다.'
+        fx: [{ flag: boat, value: 1 }, { actorTrust: 15 }, { flag: sailSet }, { chain: V1, delay: 1 }, { chain: V0, delay: 0 }]

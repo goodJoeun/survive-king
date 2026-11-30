@@ -8,6 +8,7 @@ import { play, setTheme } from '../../core/sfx';
 import { performAction } from '../../survival/actions';
 import { useItemNow, usableItems } from '../../survival/engine';
 import { MAT_PLACES } from '../../survival/craft';
+import { activeArcs } from '../../survival/arcs';
 
 /** 손수 만든 물건의 한계: 횟수가 적거나, 쓰다 보면 망가진다 */
 function craftNote(itemId: string): string | undefined {
@@ -17,6 +18,7 @@ function craftNote(itemId: string): string | undefined {
 }
 import { BALANCE, type RunState, WEATHER_INFO, ZONE_NAMES, baseStage } from '../../survival/state';
 import { type DayPart, ITEM_USE_AT, PLACE_NAMES, dayPart, fmtClock } from '../../survival/world';
+import ArcPanel, { VoyagePanel } from '../components/ArcPanel';
 import IslandMap from '../components/IslandMap';
 import { ActionsPanel, AllocationPanel, EventCard, JournalLineText, JournalView } from '../components/Panels';
 import StatusPanel, { ResourceBar } from '../components/StatusPanel';
@@ -34,6 +36,7 @@ const STAGE_NAME = ['', '버티기', '자리잡기', '갈림길'];
 
 /** 화면 전체가 섬의 하루를 따라 물든다: 배분·아침 사건은 새벽, 낮에는 시계, 저녁 사건·일지는 밤 */
 function ambientPart(run: RunState): DayPart {
+  if (run.phase === 'voyage') return run.current && ['V2', 'V9', 'V12', 'V14'].includes(run.current.id) ? 'night' : 'noon';
   if (run.phase === 'allocate' || run.phase === 'morning') return 'dawn';
   if (run.phase === 'evening') return dayPart(run.clock) === 'night' ? 'night' : 'dusk';
   if (run.phase === 'journal' || run.phase === 'ended') return 'night';
@@ -43,7 +46,7 @@ function ambientPart(run: RunState): DayPart {
 export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props) {
   const [modal, setModal] = useState<'bag' | 'journal' | 'menu' | null>(null);
   const part = ambientPart(run);
-  const music = run.weather === 'storm' ? 'storm' : part === 'dusk' || part === 'night' ? 'fire' : 'shore';
+  const music = run.weather === 'storm' || run.flags.inStorm ? 'storm' : part === 'dusk' || part === 'night' ? 'fire' : 'shore';
   useEffect(() => {
     setTheme(music);
     return () => setTheme(null);
@@ -80,7 +83,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         <div className="topbar-day">
           <span className="cal-top">DAY</span>
           <b>{run.day}</b>
-          <span className="cal-max">/ {BALANCE.maxDays}일</span>
+          <span className="cal-max">{run.voyage ? '바다 위' : `/ ${BALANCE.maxDays}일`}</span>
         </div>
         <div className="topbar-weather">
           <ItemIcon id={WEATHER_ART[run.weather]} size={20} /> {WEATHER_INFO[run.weather].name}
@@ -91,8 +94,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
           </div>
         )}
         <div className="topbar-stage muted small">
-          거점 {stage}단계 {STAGE_NAME[stage]}
-          {pathText}
+          {run.voyage ? '항해 중' : `거점 ${stage}단계 ${STAGE_NAME[stage]}${pathText}`}
         </div>
         <div className="topbar-btns">
           <button className="icon-btn" aria-label="가방과 캠프 창고" onClick={() => setModal('bag')}>
@@ -109,17 +111,21 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
 
       <div className="island-grid">
         <aside className="island-side">
-          <IslandMap
-            run={run}
-            canTravel={run.phase === 'actions' && run.clock < run.dayEnd && !run.pendingEnding}
-            onTravel={(to) => {
-              play('step');
-              onChange(performAction(run, 'travel', to).state);
-            }}
-          />
+          {run.voyage ? (
+            <VoyagePanel run={run} />
+          ) : (
+            <IslandMap
+              run={run}
+              canTravel={run.phase === 'actions' && run.clock < run.dayEnd && !run.pendingEnding}
+              onTravel={(to) => {
+                play('step');
+                onChange(performAction(run, 'travel', to).state);
+              }}
+            />
+          )}
           <ResourceBar run={run} />
           <StatusPanel run={run} />
-          {run.facilities.length > 0 && (
+          {!run.voyage && (run.facilities.length > 0 || run.rules.length > 0) && (
             <div className="facilities">
               {run.facilities.map((f) => (
                 <span key={f} className="chip" title={content.facilityMap[f].desc}>
@@ -137,8 +143,9 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         </aside>
 
         <main className="phase">
+          <ArcPanel run={run} />
           {run.phase === 'allocate' && <AllocationPanel key={`a${run.day}`} run={run} onChange={onChange} />}
-          {(run.phase === 'morning' || run.phase === 'evening' || run.phase === 'field') && <EventCard run={run} onChange={onChange} />}
+          {(run.phase === 'morning' || run.phase === 'evening' || run.phase === 'field' || run.phase === 'voyage') && <EventCard run={run} onChange={onChange} />}
           {run.phase === 'actions' && <ActionsPanel key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} knownRecipes={meta.recipesFound ?? []} />}
           {run.phase === 'journal' && <JournalView run={run} onChange={onChange} />}
         </main>
@@ -149,9 +156,10 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
           <div className="dawn-sun" aria-hidden />
           <span className="dawn-day">DAY {dawnCard}</span>
           <span className="dawn-weather">
-            <ItemIcon id={WEATHER_ART[run.weather]} size={20} /> {WEATHER_INFO[run.weather].name} · 06:00 해가 뜬다
+            <ItemIcon id={WEATHER_ART[run.weather]} size={20} /> {WEATHER_INFO[run.weather].name}
+            {!run.voyage && ' · 06:00 해가 뜬다'}
           </span>
-          <span className="dawn-left">섬에서 맞는 {dawnCard}번째 아침</span>
+          <span className="dawn-left">{run.voyage ? '바다에서 맞는 아침' : dawnNote(run, dawnCard)}</span>
         </div>
       )}
       {modal && (
@@ -187,6 +195,15 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
       )}
     </div>
   );
+}
+
+/** 새벽 카드의 한 줄: 결말이 가까우면 그 이야기를 한다 */
+function dawnNote(run: RunState, day: number): string {
+  const next = activeArcs(run).find((a) => a.left !== null);
+  if (next?.left === 0) return `${next.def.name} — 오늘이다`;
+  if (next?.left === 1) return `${next.def.name} — 내일이다`;
+  if (next?.left) return `${next.def.name} — ${next.left}일 남았다`;
+  return `섬에서 맞는 ${day}번째 아침`;
 }
 
 /** 텃밭 칩 옆: 첫 수확까지 남은 날 (수확은 심은 날부터 gardenDays 째 밤에 시작) */

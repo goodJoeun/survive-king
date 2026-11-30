@@ -1,4 +1,5 @@
 import type {
+  ArcId,
   CompanionTemplate,
   Difficulty,
   FacilityId,
@@ -6,6 +7,7 @@ import type {
   MatId,
   ResId,
   RuleId,
+  SpyState,
   StatusId,
   Trait,
   Weather,
@@ -65,6 +67,28 @@ export const BALANCE = {
   exileDays: 7,
   /** 보물섬의 주인: 이만큼 금화를 지니고 섬을 떠나야 한다 */
   treasureGold: 20,
+  /** 리더십 (0~100): 처음 값, 추방 회의에 필요한 기본값 */
+  leadershipStart: 30,
+  /** 추방 회의를 열 수 있는 리더십 문턱 (증거에 따라) */
+  expelNeed: { exposed: 25, known: 40, thief: 40, liar: 48, lazy: 55, none: 65 },
+  /** '도둑질은 추방' 규칙이 있으면 문턱이 낮아진다 */
+  expelRuleBonus: 10,
+  /** 다른 사람에게 넘어간 리더 자리를 되찾으려면 */
+  campaignNeed: 45,
+  /** 끄나풀일 확률 (성향별). 한 판에 한 명뿐 */
+  spyChance: { liar: 0.6, thief: 0.25, lazy: 0.18, diligent: 0.1 },
+  /** 들키지 않은 끄나풀이 이만큼 머물면 해적을 부른다 */
+  spyPatience: 9,
+  /** 한 번 상륙한 해적이 다시 오기까지 */
+  raidCalmDays: 6,
+  /** 대태풍 예고와 상륙 (maxDays 와 같다) */
+  stormSign: 33,
+  /** 고비를 넘겼을 때의 체력 */
+  reviveHealth: 25,
+  /** 항해: 하루 한 장, 다섯 장 뒤 마지막 장면 */
+  seaLegs: 5,
+  seaSpeed: 12,
+  hullWear: 5,
 } as const;
 
 export interface StatusEntry {
@@ -88,6 +112,46 @@ export interface Person {
   template?: CompanionTemplate;
   joinedDay?: number;
   zeroMentalDays: number;
+  /** 해적의 끄나풀이면 그 상태. 아니면 없다 */
+  spy?: SpyState;
+  /** 내가 품은 의심 (0~2). 2가 되면 정체를 알아챈다 */
+  suspect?: number;
+  /** 뒤를 밟아 보고 의심을 거뒀다 */
+  cleared?: boolean;
+}
+
+/** 일행에서 빠진 사람 (에필로그에 쓴다) */
+export interface Departed {
+  name: string;
+  day: number;
+  how: 'dead' | 'left' | 'expelled' | 'abandoned' | 'stayed' | 'fled' | 'taken' | 'held';
+  trait?: Trait;
+  spy?: boolean;
+  /** 구하러 갈 수 있도록 남겨 둔 사람 (버리고 온 동료) */
+  person?: Person;
+}
+
+/** 진행 중인 국면 */
+export interface ArcRun {
+  start: number;
+  /** 결말 사건이 오는 날. 0이면 기한 없음 */
+  due: number;
+  /** 마친 준비 id */
+  done: string[];
+}
+
+export type BoatKind = 'raft' | 'canoe' | 'dinghy' | 'pirate';
+
+/** 항해 중 상태 */
+export interface VoyageRun {
+  boat: BoatKind;
+  /** 선체 0~100. 0이면 배가 풀린다 */
+  hull: number;
+  /** 육지까지 온 거리 0~100 */
+  dist: number;
+  leg: number;
+  chased: boolean;
+  startDay: number;
 }
 
 export interface Pet {
@@ -136,6 +200,8 @@ export interface ScheduledChain {
 export interface JournalLine {
   text: string;
   kind?: 'weather' | 'action' | 'event' | 'night' | 'bonus' | 'alert' | 'luck';
+  /** 사건의 결과 문장만 (제목·부가 문장 없이). 에필로그의 마지막 장면에 쓴다 */
+  scene?: string;
 }
 
 export interface JournalPage {
@@ -162,6 +228,8 @@ export interface CheckResult {
 export interface ActiveEvent {
   id: string;
   actorId?: string;
+  /** 카드가 나타나며 생긴 일 */
+  notes?: string[];
   /** 고른 뒤 결과 */
   resolved?: {
     choiceIndex: number;
@@ -172,7 +240,8 @@ export interface ActiveEvent {
 }
 
 /** field: 낮에 일하던 자리에서 벌어진 사건 */
-export type Phase = 'allocate' | 'morning' | 'actions' | 'field' | 'evening' | 'journal' | 'ended';
+/** voyage: 바다 위. 하루에 사건 한 장씩 겪는다 */
+export type Phase = 'allocate' | 'morning' | 'actions' | 'field' | 'evening' | 'voyage' | 'journal' | 'ended';
 
 export type CompanionJob = 'help' | 'water' | 'food' | 'wood' | 'rest';
 
@@ -283,6 +352,16 @@ export interface RunState {
   recipes?: string[];
   /** 작업대에서 해 본 조합과 그 느낌 (최근 것부터) */
   craftTries?: CraftTry[];
+  /** 리더십 0~100. 예전 저장에는 없다 (처음 값으로 본다) */
+  leadership?: number;
+  /** 무리의 리더 (동료 id). 없으면 나 */
+  leader?: string;
+  /** 진행 중인 국면 */
+  arcs?: Partial<Record<ArcId, ArcRun>>;
+  /** 지나온 국면 (에필로그) */
+  arcLog?: { id: ArcId; done: number; total: number; day: number }[];
+  voyage?: VoyageRun;
+  departed?: Departed[];
   pendingEnding?: { id: string; cause?: string };
   ending?: { id: string; day: number; titles: string[] };
   /** 오늘 배급 결과 */

@@ -7,15 +7,20 @@ import { content } from '../content';
 import type { Difficulty, EventDef, JobId, ResId, Weather } from '../content/types';
 import { WEATHERS, ZONE_IDS } from '../content/types';
 import { Rng } from '../core/rng';
-import { addLine, pickLine } from './journal';
+import { addLine, fixJosa, pickLine } from './journal';
 import {
   addStatus,
   applyEffects,
+  addDelta,
   changeGauge,
+  changeLeadership,
   changeRes,
   commit,
   computeChance,
   convertConsumable,
+  deathCause,
+  deathEnding,
+  openArc,
   type Ctx,
   cureStatus,
   eul,
@@ -51,6 +56,9 @@ import {
 import { computeTitles } from './titles';
 import { wearCraftedTools } from './craft';
 import { passTime, returnToCamp } from './actions';
+import { activeArcs, endArc, syncArcs } from './arcs';
+import { depart, leadershipOf, spyOf } from './party';
+import { seaSpeed } from './voyage';
 import { DAY_START, SUNSET, WEATHER_SHIFTS, fmtClock } from './world';
 
 const clone = (s: RunState): RunState => structuredClone(s);
@@ -217,6 +225,9 @@ function startDay(s: RunState, first = false): void {
   if (!first) s.day++;
   s.weather = s.forcedWeather ?? rollWeather(ctx);
   s.forcedWeather = undefined;
+  // 대태풍이 오는 날은 하늘도 안다
+  if (s.arcs?.storm && s.arcs.storm.due <= s.day) s.weather = 'storm';
+  syncArcs(s);
   s.today = [];
   s.flags.labor = 0;
   delete s.flags.adviceMod;
@@ -276,6 +287,16 @@ function startDay(s: RunState, first = false): void {
     addLine(s, pickLine(ctx, right ? 'night.expert_right' : 'night.expert_wrong', { name: expert.name, advice }), 'bonus');
   }
 
+  // 국면: 남은 날을 알리고, 정해진 날이면 결말 사건을 앞세운다
+  for (const { def, run, left } of activeArcs(s)) {
+    if (left === null) continue;
+    if (run.due <= s.day && def.final) {
+      const ev = content.eventMap[def.final];
+      (ev.time === 'morning' ? s.morningQueue : s.eveningQueue).push(def.final);
+    } else if (left === 1) addLine(s, `${def.emoji} ${pickLine(ctx, 'arc_eve', { name: def.name })}`, def.tone === 'bad' ? 'alert' : 'bonus');
+    else if (run.start < s.day) addLine(s, `${def.emoji} ${pickLine(ctx, def.tone === 'bad' ? 'arc_wait_bad' : 'arc_wait_good', { name: def.name, n: left })}`, def.tone === 'bad' ? 'alert' : 'bonus');
+  }
+
   // 예정된 연쇄 사건
   const due = s.chains.filter((c) => c.day <= s.day);
   s.chains = s.chains.filter((c) => c.day > s.day);
@@ -315,6 +336,11 @@ function pickActor(ctx: Ctx, ev: EventDef): Person | undefined | null {
   const comps = companions(ctx.s);
   if (comps.length === 0) return null;
   if (ev.actor === 'any') return ctx.rng.pick(comps);
+  if (ev.actor === 'spy') return spyOf(ctx.s) ?? null;
+  if (ev.actor === 'innocent') {
+    const clean = comps.filter((m) => !m.spy);
+    return clean.length ? ctx.rng.pick(clean) : null;
+  }
   if (ev.actor.startsWith('prefer:')) {
     const t = ev.actor.slice(7);
     const match = comps.filter((m) => m.trait === t);
@@ -322,6 +348,15 @@ function pickActor(ctx: Ctx, ev: EventDef): Person | undefined | null {
   }
   const match = comps.filter((m) => m.trait === ev.actor);
   return match.length ? ctx.rng.pick(match) : null;
+}
+
+/** 사건 주인공이 될 사람이 일행에 있는가 */
+function actorAvailable(s: RunState, actor: string): boolean {
+  const comps = companions(s);
+  if (actor === 'any' || actor.startsWith('prefer:')) return comps.length > 0;
+  if (actor === 'spy') return !!spyOf(s);
+  if (actor === 'innocent') return comps.some((m) => !m.spy);
+  return comps.some((m) => m.trait === actor);
 }
 
 function isEligible(ctx: Ctx, ev: EventDef): boolean {
@@ -337,7 +372,7 @@ function isEligible(ctx: Ctx, ev: EventDef): boolean {
     // 성향 필수 사건은 그 성향의 동료가 있어야 한다
     const comps = companions(s);
     if (comps.length === 0) return false;
-    if (!ev.actor.startsWith('prefer:') && ev.actor !== 'any' && !comps.some((m) => m.trait === ev.actor)) return false;
+    if (!actorAvailable(s, ev.actor)) return false;
   }
   return evalCond(ctx, ev.when);
 }
@@ -364,6 +399,14 @@ function drawRandom(ctx: Ctx, time: 'morning' | 'evening'): string | undefined {
   return ctx.rng.weighted(pool, (ev) => eventWeight(s, ev))?.id;
 }
 
+/** 지금 하던 일을 멈추고 이 사건을 그 자리에서 겪는다 (낮의 행동 중) */
+export function startNow(ctx: Ctx, id: string, actorId?: string): void {
+  const s = ctx.s;
+  if (actorId) s.queueActors[id] = actorId;
+  s.phase = 'field';
+  setCurrent(ctx, id);
+}
+
 function setCurrent(ctx: Ctx, id: string): void {
   const s = ctx.s;
   const def = content.eventMap[id];
@@ -374,8 +417,9 @@ function setCurrent(ctx: Ctx, id: string): void {
   }
   // 사건 주인공이 떠났으면 다른 동료로
   if (actorId && !s.people.some((p) => p.id === actorId)) {
+    const other = def.actor ? pickActor(ctx, def) : undefined;
     const comps = companions(s);
-    actorId = comps.length ? ctx.rng.pick(comps).id : '';
+    actorId = other?.id ?? (comps.length ? ctx.rng.pick(comps).id : '');
   }
   s.current = { id, actorId: actorId || undefined };
   s.seen[id] = s.day;
@@ -383,6 +427,7 @@ function setCurrent(ctx: Ctx, id: string): void {
     const actor = s.people.find((p) => p.id === actorId);
     const sub = { ...ctx, actor, notes: [] as string[], deltas: {} };
     applyEffects(sub, def.fx);
+    s.current.notes = sub.notes.length ? sub.notes : undefined;
   }
 }
 
@@ -396,7 +441,7 @@ function advanceQueue(ctx: Ctx, queue: 'morning' | 'evening'): boolean {
     if (!def) continue;
     // 연쇄가 아닌 사건은 직전 상황 변화로 조건이 깨졌을 수 있다
     if (!def.trigger && !evalCond({ ...ctx, rng: new Rng(1) }, stripChance(def.when))) continue;
-    if (def.actor && companions(s).length === 0) continue;
+    if (def.actor && !actorAvailable(s, def.actor)) continue;
     setCurrent(ctx, id);
     return true;
   }
@@ -430,6 +475,8 @@ export interface EventView {
   text: string;
   tone?: string;
   actorName?: string;
+  /** 카드가 나타나며 생긴 일 (망가진 준비, 열린 국면 …) */
+  notes?: string[];
   choices: ChoiceView[];
   resolved?: NonNullable<RunState['current']>['resolved'] & { notes?: string[] };
   showNumbers: boolean;
@@ -471,6 +518,7 @@ export function eventView(s: RunState): EventView | null {
     text: fmt(ctx, def.text),
     tone: def.tone,
     actorName: actor?.name,
+    notes: s.current.notes,
     choices,
     resolved: s.current.resolved,
     showNumbers,
@@ -527,12 +575,21 @@ export function chooseOption(state: RunState, index: number): RunState {
       text = resolveOutcome(ctx, ch.out);
     }
   }
+  // 사람들 앞에서 한 말과 행동은 리더십으로 쌓인다
+  if (check && companions(s).length) {
+    const kind = ch?.check?.kind;
+    const won = check.result === 'ok' || check.result === 'crit';
+    if (kind === 'social') changeLeadership(ctx, won ? (check.result === 'crit' ? 4 : 2) : check.result === 'fumble' ? -4 : -2);
+    else if (kind === 'physical' && def.tone === 'bad' && won) changeLeadership(ctx, 1);
+  }
+  syncArcs(s);
   if (def.tone === 'bad' && !(check && (check.result === 'ok' || check.result === 'crit'))) s.dayBad = true;
   if (def.tone === 'good' || (check && (check.result === 'ok' || check.result === 'crit'))) s.dayGood = true;
 
   s.current!.resolved = { choiceIndex: index, text, check, deltas: ctx.deltas };
-  (s.current!.resolved as { notes?: string[] }).notes = [...ctx.notes];
+  (s.current!.resolved as { notes?: string[] }).notes = ctx.notes.map(fixJosa);
   addLine(s, `「${def.title}」 ${[text, ...ctx.notes].filter(Boolean).join(' ')}`, 'event');
+  s.page.lines[s.page.lines.length - 1].scene = fixJosa(text.replace(/^(대성공! |대실패\. )/, ''));
   checkDeath(ctx);
   commit(ctx);
   return s;
@@ -546,12 +603,31 @@ export function continueEvent(state: RunState): RunState {
     s.morningQueue = [];
     s.eveningQueue = [];
     s.current = null;
-    runNight(ctx);
+    if (s.flags.nightDone) {
+      delete s.flags.nightDone;
+      s.phase = 'journal';
+    } else runNight(ctx);
+    commit(ctx);
+    return s;
+  }
+  // 쓰러졌다면 먼저 고비를 넘겨야 한다
+  if (s.flags.brink && s.current?.id !== 'X10') {
+    setCurrent(ctx, 'X10');
+    commit(ctx);
+    return s;
+  }
+  // 배를 띄웠다: 섬에서의 하루는 여기서 끝난다
+  if (s.voyage) {
+    if (s.phase !== 'voyage') setSail(ctx);
+    nextSeaDay(ctx);
     commit(ctx);
     return s;
   }
   if (s.phase === 'morning') {
-    if (!advanceQueue(ctx, 'morning')) s.phase = 'actions';
+    if (!advanceQueue(ctx, 'morning')) {
+      closeDueArcs(s);
+      s.phase = 'actions';
+    }
   } else if (s.phase === 'field') {
     // 현장 사건을 수습하느라 반 시간쯤 흘렀다
     passTime(ctx, FIELD_EVENT_MINUTES, 1);
@@ -559,12 +635,145 @@ export function continueEvent(state: RunState): RunState {
     ctx.notes = [];
     checkDeath(ctx);
     s.current = null;
-    s.phase = 'actions';
+    if (s.flags.brink) setCurrent(ctx, 'X10');
+    else s.phase = 'actions';
   } else if (s.phase === 'evening') {
-    if (!advanceQueue(ctx, 'evening')) runNight(ctx);
+    // 밤사이 쓰러졌다가 고비를 넘긴 아침: 밤 정산은 이미 끝났다
+    if (s.flags.nightDone) {
+      s.current = null;
+      s.phase = 'journal';
+      delete s.flags.nightDone;
+    } else if (!advanceQueue(ctx, 'evening')) {
+      closeDueArcs(s);
+      runNight(ctx);
+    }
   }
   commit(ctx);
   return s;
+}
+
+/** 결말 사건이 지나간 국면을 닫는다 (미뤄진 것은 남는다) */
+function closeDueArcs(s: RunState): void {
+  for (const { def, run } of activeArcs(s)) {
+    if (!run.due || run.due > s.day || !def.final) continue;
+    // 저녁에 올 결말 사건(대태풍)은 저녁까지 기다린다
+    if (s.phase === 'morning' && content.eventMap[def.final].time !== 'morning') continue;
+    endArc(s, def.id);
+    if (def.id === 'raid') s.flags.raidCalm = s.day + BALANCE.raidCalmDays;
+  }
+}
+
+// ─────────────── 항해 ───────────────
+
+/** 섬을 떠나는 순간: 남은 사건을 접고 바다 위의 첫날로 */
+function setSail(ctx: Ctx): void {
+  const s = ctx.s;
+  s.morningQueue = [];
+  s.eveningQueue = [];
+  s.chains = [];
+  s.phase = 'voyage';
+  s.loc = 'beach';
+  addLine(s, '섬이 점이 되어 사라졌다. 앞에는 바다뿐이다.', 'event');
+}
+
+const SEA_WEATHER: Record<Weather, number> = { sunny: 34, cloudy: 26, rain: 14, storm: 8, hot: 12, fog: 6 };
+
+/** 바다 위의 하루가 저물고 다음 날이 온다: 먹고 마시고, 배가 닳고, 앞으로 나아간다 */
+function nextSeaDay(ctx: Ctx): void {
+  const s = ctx.s;
+  const v = s.voyage!;
+  // 배가 풀렸으면 그 자리에서 붙들어야 한다
+  if (v.hull <= 0 && s.current?.id !== 'V8') {
+    setCurrent(ctx, 'V8');
+    return;
+  }
+  // 이어지는 사건 (구명정이 내려온다 …)
+  const follow = s.eveningQueue.shift();
+  if (follow && content.eventMap[follow]) {
+    setCurrent(ctx, follow);
+    return;
+  }
+  if (v.leg >= BALANCE.seaLegs || v.dist >= 100) {
+    if (s.seen.V9 !== undefined && s.seen.V9 >= v.startDay) {
+      // 마지막 장면까지 왔는데 결말이 없다면 (있어서는 안 되는 길) 다른 섬에 닿는다
+      s.pendingEnding = { id: 'raft_other_island' };
+      endAtSea(ctx);
+      return;
+    }
+    newSeaPage(ctx);
+    setCurrent(ctx, 'V9');
+    return;
+  }
+  v.leg++;
+  newSeaPage(ctx);
+  seaToll(ctx);
+  checkDeath(ctx);
+  if (s.pendingEnding) {
+    endAtSea(ctx);
+    return;
+  }
+  if (s.flags.brink) {
+    setCurrent(ctx, 'X10');
+    return;
+  }
+  const pool = content.events.filter((ev) => ev.cat === 'V' && isEligible(ctx, ev));
+  const urgent = pool.find((ev) => ev.priority);
+  const ev = urgent ?? ctx.rng.weighted(pool, (e) => e.weight ?? 1);
+  setCurrent(ctx, ev?.id ?? 'V9');
+}
+
+function newSeaPage(ctx: Ctx): void {
+  const s = ctx.s;
+  s.journal.push(s.page);
+  s.day++;
+  s.weather = ctx.rng.weighted(Object.keys(SEA_WEATHER) as Weather[], (w) => SEA_WEATHER[w])!;
+  s.page = { day: s.day, weather: s.weather, lines: [], deltas: {} };
+  s.timeline = [];
+  addLine(s, `⛵ 바다 위, ${s.day - s.voyage!.startDay}일째. ${WEATHER_INFO[s.weather].name}.`, 'weather');
+}
+
+/** 하루 치 물과 식량, 선체, 나아간 거리 */
+function seaToll(ctx: Ctx): void {
+  const s = ctx.s;
+  const v = s.voyage!;
+  for (const m of s.people) {
+    changeGauge(ctx, m, 'thirst', -(s.weather === 'hot' ? 30 : 22));
+    changeGauge(ctx, m, 'hunger', -16);
+    if (s.res.water > 0) {
+      changeRes(ctx, 'water', -1);
+      changeGauge(ctx, m, 'thirst', 26);
+    }
+    if (s.res.food > 0) {
+      changeRes(ctx, 'food', -1);
+      changeGauge(ctx, m, 'hunger', 18);
+    } else if (s.res.ramen > 0) {
+      changeRes(ctx, 'ramen', -1);
+      changeGauge(ctx, m, 'hunger', 18);
+      if (m.isPlayer) s.stats.ramenEaten++;
+    }
+    if (m.thirst <= 0) changeGauge(ctx, m, 'health', -18);
+    if (m.hunger <= 0) changeGauge(ctx, m, 'health', -8);
+  }
+  for (const m of companions(s)) {
+    if (m.health > 0) continue;
+    addLine(s, pickLine(ctx, 'night.companion_dead', { name: m.name }), 'alert');
+    s.people = s.people.filter((x) => x.id !== m.id);
+    depart(s, m, 'dead');
+    s.stats.companionsLost++;
+    changeGauge(ctx, player(s), 'mental', -10);
+  }
+  const rough = s.weather === 'storm' ? 5 : s.weather === 'rain' ? 2 : 0;
+  const wear = BALANCE.hullWear + rough;
+  const go = Math.max(4, seaSpeed(s, v.boat) + (s.weather === 'storm' ? -3 : s.weather === 'sunny' ? 1 : s.weather === 'fog' ? -2 : 0));
+  addDelta(ctx, 'hull', -Math.min(wear, v.hull));
+  v.hull = clamp(v.hull - wear);
+  addDelta(ctx, 'dist', Math.min(go, 100 - v.dist));
+  v.dist = clamp(v.dist + go);
+}
+
+function endAtSea(ctx: Ctx): void {
+  ctx.s.current = null;
+  ctx.s.phase = 'journal';
 }
 
 // ─────────────── 배분 ───────────────
@@ -653,6 +862,10 @@ export function applyAllocation(state: RunState, alloc: Allocation): RunState {
   if (playerAte && companions(s).some((m) => !alloc.food[m.id] && m.hunger < 75)) {
     s.flags.unfair = (s.flags.unfair ?? 0) + 1;
     for (const m of companions(s)) if (!alloc.food[m.id]) m.trust = clamp(m.trust - 4);
+    changeLeadership(ctx, -2);
+  } else if (companions(s).length && fed > 0 && companions(s).every((m) => alloc.food[m.id] || m.hunger >= 75)) {
+    // 골고루 나눈 하루가 쌓여 리더를 만든다. 내가 굶으면서 나눴다면 더
+    changeLeadership(ctx, !playerAte && p.hunger < 60 ? 2 : 0.7);
   }
   s.fedToday = fed > 0;
   let line = pickLine(ctx, fed === 0 ? 'ration.none' : fed < wanted ? 'ration.partial' : 'ration.full');
@@ -665,7 +878,10 @@ export function applyAllocation(state: RunState, alloc: Allocation): RunState {
   }
   addLine(s, line, 'action');
   s.phase = 'morning';
-  if (!advanceQueue(ctx, 'morning')) s.phase = 'actions';
+  if (!advanceQueue(ctx, 'morning')) {
+    closeDueArcs(s);
+    s.phase = 'actions';
+  }
   commit(ctx);
   return s;
 }
@@ -785,7 +1001,11 @@ export function endActions(state: RunState): RunState {
     s.eveningQueue.push(id);
   }
   s.phase = 'evening';
-  if (!advanceQueue(ctx, 'evening')) runNight(ctx);
+  if (s.flags.brink) setCurrent(ctx, 'X10');
+  else if (!advanceQueue(ctx, 'evening')) {
+    closeDueArcs(s);
+    runNight(ctx);
+  }
   commit(ctx);
   return s;
 }
@@ -796,18 +1016,29 @@ export function checkDeath(ctx: Ctx): void {
   const s = ctx.s;
   const p = player(s);
   if (p.health > 0 || s.pendingEnding) return;
-  let cause = 'disease';
-  if (p.thirst <= 0) cause = 'dehydrate';
-  else if (p.hunger <= 0) cause = 'starve';
-  // 쫓겨난 뒤 다시 일어서지 못했다
-  if ((s.flags.exiledUntil ?? -1) >= s.day) s.pendingEnding = { id: 'base_lost', cause };
-  else s.pendingEnding = { id: cause, cause };
+  // 처음 쓰러진 순간은 끝이 아니라 고비다 (X10). 두 번은 없다
+  if (!s.flags.lastStand) {
+    s.flags.lastStand = 1;
+    s.flags.brink = 1;
+    p.health = 1;
+    addLine(s, pickLine(ctx, 'brink'), 'alert');
+    return;
+  }
+  if (s.flags.brink) {
+    p.health = 1;
+    return;
+  }
+  s.pendingEnding = { id: deathEnding(s), cause: deathCause(s) };
 }
 
 function runNight(ctx: Ctx): void {
   const s = ctx.s;
   const rng = ctx.rng;
   const p = player(s);
+  if (s.voyage) {
+    endAtSea(ctx);
+    return;
+  }
   const night = (key: string, vars: Record<string, string | number> = {}, kind: 'night' | 'alert' | 'bonus' = 'night') =>
     addLine(s, pickLine(ctx, key, vars), kind);
 
@@ -897,12 +1128,26 @@ function runNight(ctx: Ctx): void {
     if (m.health <= 0) {
       night('night.companion_dead', { name: m.name }, 'alert');
       s.people = s.people.filter((x) => x.id !== m.id);
+      depart(s, m, 'dead');
+      changeLeadership(ctx, -5);
       s.stats.companionsLost++;
       for (const o of s.people) changeGauge(ctx, o, 'mental', -10);
     } else if (m.mental <= 0 || m.trust <= 0) {
-      night('night.companion_left', { name: m.name }, 'alert');
       s.people = s.people.filter((x) => x.id !== m.id);
       s.stats.companionsLost++;
+      if (m.spy && m.spy !== 'turned') {
+        // 믿음을 잃은 끄나풀은 해적에게 돌아간다
+        night('night.spy_gone', { name: m.name }, 'alert');
+        depart(s, m, 'fled');
+        s.flags.guide = 1;
+        openArc(ctx, 'raid', 4);
+        addLine(s, ctx.notes.join(' '), 'alert');
+        ctx.notes = [];
+      } else {
+        night('night.companion_left', { name: m.name }, 'alert');
+        depart(s, m, 'left');
+      }
+      changeLeadership(ctx, -4);
     } else {
       if (m.trait === 'thief' && s.res.food > 0 && rng.chance(0.15) && !s.rules.includes('watch')) {
         changeRes(ctx, 'food', -1);
@@ -989,10 +1234,15 @@ function runNight(ctx: Ctx): void {
   }
 
   // 모래 위 SOS
-  if (s.flags.sos && !s.pendingEnding && rng.chance(BALANCE.sosDailyChance)) {
-    s.pendingEnding = { id: 'rescue_heli' };
+  if (s.flags.sos && !s.pendingEnding && !s.arcs?.heli && rng.chance(BALANCE.sosDailyChance)) {
     night('night.heli_sos', {}, 'bonus');
+    openArc(ctx, 'heli', 3);
+    s.chains.push({ id: 'R1', day: s.day + 1 });
+    ctx.notes = [];
   }
+
+  // 말하지 않아도 앞장서 온 일은 조금씩 잊힌다
+  if (companions(s).length && leadershipOf(s) > 50) s.leadership = leadershipOf(s) - 0.4;
 
   // 카운터
   if (s.weather === 'storm') delete s.flags.typhoonReady;
@@ -1005,11 +1255,13 @@ function runNight(ctx: Ctx): void {
   if (p.mental <= 0) {
     p.zeroMentalDays++;
     if (p.zeroMentalDays === 1) night('night.madness_warn', {}, 'alert');
+    if (p.zeroMentalDays === 2) s.chains.push({ id: 'X15', day: s.day + 1 });
     if (p.zeroMentalDays >= BALANCE.madnessDays && !s.pendingEnding) s.pendingEnding = { id: 'madness' };
   } else p.zeroMentalDays = 0;
 
   // 정착 엔딩은 조건이 갖춰진 다음 날 아침 사건(X8 마을 투표, X9 한 달째 아침)에서 직접 고른다
-  if (!s.pendingEnding && s.day >= BALANCE.maxDays) s.pendingEnding = { id: 'still_here' };
+  // 40일째의 결말은 대태풍(국면 storm)이 정한다. 태풍이 늦어졌으면 하루 더 기다린다
+  if (!s.pendingEnding && s.day >= BALANCE.maxDays && !s.arcs?.storm) s.pendingEnding = { id: 'still_here' };
 
   // 밤의 한 줄
   if (!s.pendingEnding || !content.endingMap[s.pendingEnding.id] || content.endingMap[s.pendingEnding.id].grade !== 'dead') {
@@ -1032,6 +1284,13 @@ function runNight(ctx: Ctx): void {
   else if (s.dayGood) s.badStreak = 0;
 
   s.current = null;
+  // 밤사이 쓰러졌다: 일지를 쓰기 전에 고비를 넘겨야 한다
+  if (s.flags.brink && !s.pendingEnding) {
+    s.flags.nightDone = 1;
+    s.phase = 'evening';
+    setCurrent(ctx, 'X10');
+    return;
+  }
   s.phase = 'journal';
 }
 

@@ -1,0 +1,548 @@
+# V. 항해: 출항 전날 밤부터 수평선의 불빛까지
+# V0 전야 → V1 출항의 새벽 → 바다 위 며칠(trigger 없는 V 카드에서 하루 한 장) → V9 수평선의 불빛
+# { dist: n } 나아간 거리, { hull: n } 선체. 기본 속도와 닳는 정도는 src/survival/voyage.ts 와 BALANCE 에 있다.
+
+- id: V0
+  cat: V
+  scene: camp
+  title: 떠나기 전날 밤
+  text: 내일 새벽이면 이 섬을 떠난다. 배는 해변에 묶여 있고, 짐은 쌌다. 모닥불이 마지막으로 타고 있다.
+  tone: good
+  trigger: true
+  choices:
+    - label: 사람들과 둘러앉아 마지막 저녁을 먹는다
+      need: { people: 2 }
+      out:
+        text: 누가 노를 잡고 누가 별을 볼지 정했다. 정할 것이 없어진 뒤에도 아무도 일어나지 않았다.
+        fx: [{ trust: 10 }, { allMental: 10 }, { leadership: 3 }]
+    - label: 남고 싶은 사람은 남아도 된다고 말한다
+      need: { people: 2 }
+      out:
+        pick:
+          - w: 3
+            text: 아무도 대답하지 않았다. 대신 다들 자기 짐을 배 쪽으로 한 뼘씩 밀었다.
+            fx: [{ trust: 14 }, { leadership: 6 }]
+          - w: 2
+            text: 한 사람이 손을 들었다. "저는 바다가 무서워요." 물자를 나눠 주고 오래 안아 주었다.
+            fx: [{ leave: random, how: stayed }, { res: { water: -1, food: -1 } }, { leadership: 4 }, { mental: -4 }]
+    - label: 혼자 해변에 나가 바다를 본다
+      out:
+        text: 올 때는 떠밀려 왔다. 갈 때는 내가 간다. 그 차이를 오래 생각했다.
+        fx: [{ mental: 8 }, { flag: saidBye }]
+    - label: 배의 매듭을 하나하나 다시 묶는다
+      out:
+        text: 매듭을 전부 풀었다 다시 묶었다. 손은 부르텄고, 마음은 조금 펴졌다.
+        fx: [{ prepare: voyage.hull }, { hp: -4 }]
+
+- id: V1
+  cat: V
+  scene: beach
+  title: 출항의 새벽
+  text: 동이 튼다. 배가 물에 반쯤 떠서 흔들린다. 이제 줄 하나만 풀면 된다.
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 줄을 푼다
+      out:
+        cases:
+          - when: { weather: [storm] }
+            text: 비바람 속에서 줄을 풀었다. 배가 튀어 나가듯 파도를 탔다. 무모하다는 건 다들 알았다.
+            fx: [{ voyage: start }, { hull: -14 }, { mental: -4 }]
+          - when: { flag: saidBye }
+            text: 줄을 풀었다. 섬이 천천히 멀어진다. 인사는 이미 했는데, 손이 저절로 올라갔다.
+            fx: [{ voyage: start }, { mental: 8 }]
+          - text: 줄을 풀었다. 발밑이 흔들리고, 섬이 천천히 멀어진다. 생각보다 빨리 작아진다.
+            fx: [{ voyage: start }]
+    - label: 하루만 더 기다린다
+      out:
+        text: 줄을 다시 묶었다. 겁이 난 건지 신중한 건지, 내일의 나는 알 것이다.
+        fx: [{ chain: V1, delay: 1 }]
+
+# ── 바다 위의 하루 ──
+- id: V2
+  cat: V
+  scene: sea
+  prop: lights
+  title: 섬이 보이지 않는 밤
+  text: 돌아봐도 섬이 없다. 사방이 똑같은 검은 물이다. 어디로 가고 있는지 아는 사람이, 이 배에는 없다.
+  tone: neutral
+  when: { voyage: true }
+  choices:
+    - label: 별자리로 방향을 잡는다
+      check: { base: 50, kind: normal, mods: [{ prep: voyage.stars, add: 25 }, { has: sea_map, add: 15 }, { flag: birdWay, add: 15 }, { weather: [storm, rain, fog], add: -25 }] }
+      ok:
+        text: 정상에서 외운 별이 그 자리에 있었다. 뱃머리를 돌렸다. 처음으로 바다가 길처럼 보였다.
+        fx: [{ dist: 8 }, { mental: 6 }]
+      fail:
+        text: 별이 너무 많았다. 아침에 보니 왔던 길을 반쯤 되돌아와 있었다.
+        fx: [{ dist: -5 }, { mental: -5 }]
+    - label: 해류에 몸을 맡긴다
+      out:
+        text: 노를 거두고 누웠다. 바다는 바다의 속도로 우리를 데려간다.
+        fx: [{ dist: 1 }, { hp: 3 }]
+    - label: 노래를 부른다
+      need: { any: [{ people: 2 }, { has: guitar }] }
+      out:
+        text: 누군가 먼저 흥얼거렸다. 2절부터는 다 같이 불렀다. 가사는 아무도 몰랐다.
+        fx: [{ allMental: 12 }, { trust: 4 }]
+
+- id: V3
+  cat: V
+  scene: sea
+  title: 먹구름의 벽
+  text: 앞에 구름이 벽처럼 서 있다. 피할 길이 없다. 파도가 배보다 높아지기 시작한다.
+  tone: bad
+  when: { voyage: true }
+  weight: 2
+  choices:
+    - label: 돛을 내리고 배에 몸을 묶는다
+      check: { base: 58, kind: physical, mods: [{ has: rope, add: 15 }, { has: tarp, add: 8 }, { prep: voyage.hull, add: 10 }] }
+      ok:
+        text: 밤새 물이 얼굴을 때렸다. 아침에 셌다. 사람은 전부, 판자는 거의 전부.
+        fx: [{ hull: -6 }, { hp: -4 }]
+      fail:
+        text: 판자 몇 장과 물통 하나가 밤바다로 사라졌다.
+        fx: [{ hull: -20 }, { res: { water: -3, food: -2 } }, { hp: -8 }]
+    - label: 파도를 타고 질러간다
+      check: { base: 38, kind: physical, mods: [{ prep: voyage.trial, add: 18 }, { prep: voyage.sail, add: 8 }, { flag: pirateShip, add: 15 }] }
+      ok:
+        text: 파도의 등을 타고 미끄러졌다. 하룻밤에 이틀 치를 왔다. 다시 하라면 못 한다.
+        fx: [{ dist: 14 }, { hull: -8 }, { mental: 8 }, { moment: 폭풍의 파도를 타고 하룻밤에 이틀 치를 나아갔다 }]
+      fail:
+        text: 배가 한 바퀴 돌았다. 하늘과 바다가 자리를 바꿨다가 돌아왔다.
+        fx: [{ hull: -26 }, { hp: -12 }, { dist: -4 }]
+    - label: 짐을 버려 배를 가볍게 한다
+      need: { any: [{ res: { materials: 3 } }, { res: { gold: 10 } }] }
+      out:
+        cases:
+          - when: { res: { materials: 3 } }
+            text: 남은 자재를 전부 던졌다. 배가 훌쩍 떠올랐다.
+            fx: [{ res: { materials: -10 } }, { hull: -5 }]
+          - text: 금화 상자를 던졌다. 첨벙. 세상에서 가장 비싼 첨벙이었다.
+            fx: [{ res: { gold: -30 } }, { flag: treasureLeft }, { hull: -5 }]
+
+- id: V4
+  cat: V
+  scene: sea
+  title: 무풍
+  text: 바람이 죽었다. 바다가 유리처럼 평평하다. 돛은 빨래처럼 늘어져 있고, 해는 머리 꼭대기에서 내려올 생각이 없다.
+  tone: neutral
+  when: { voyage: true }
+  choices:
+    - label: 노를 젓는다
+      check: { base: 62, kind: physical, mods: [{ people: 3, add: 15 }] }
+      ok:
+        text: 물집이 터지도록 저었다. 하루가 지나자 물빛이 조금 옅어졌다.
+        fx: [{ dist: 6 }, { thirst: -10 }, { hp: -4 }]
+      fail:
+        text: 저을수록 제자리를 도는 것 같았다. 실제로 돌고 있었다.
+        fx: [{ thirst: -14 }, { mental: -5 }]
+    - label: 그늘을 만들고 아낀다
+      out:
+        text: 천으로 그늘을 만들고 가만히 누웠다. 아무것도 하지 않는 것도 항해다.
+        fx: [{ hp: 4 }, { dist: -2 }]
+    - label: 물속을 들여다본다
+      check: { base: 55, kind: luck }
+      ok:
+        text: 배 그늘에 물고기가 모여 있었다. 바다가 차린 밥상이다.
+        fx: [{ res: { food: 3 } }, { mental: 4 }]
+      fail:
+        text: 물속의 내 얼굴과 눈이 마주쳤다. 낯선 사람이었다.
+        fx: [{ mental: -5 }]
+
+- id: V5
+  cat: V
+  scene: sea
+  prop: shark
+  title: 배를 따라오는 지느러미
+  text: 새벽부터 지느러미 하나가 따라온다. 서두르지도 않는다. 시간이 자기 편이라는 걸 아는 속도다.
+  tone: bad
+  when: { voyage: true }
+  choices:
+    - label: 노로 코를 친다
+      check: { base: 48, kind: physical, mods: [{ hasAny: [axe, knife], add: 12 }, { people: 3, add: 8 }] }
+      ok:
+        text: 정통으로 맞혔다. 상어도 코가 아픈 모양이다. 방향을 틀어 사라졌다.
+        fx: [{ mental: 8 }, { dist: 2 }]
+      fail:
+        text: 노가 두 동강 났다. 상어는 반쪽을 씹어 보고 뱉었다.
+        fx: [{ hull: -12 }, { dist: -3 }, { mental: -5 }]
+    - label: 식량을 던져 준다 (식량 2)
+      need: { res: { food: 2 } }
+      cost: { food: 2 }
+      out:
+        text: 우리 저녁을 상어가 먹었다. 우리가 저녁이 되는 것보다는 낫다.
+        fx: [{ dist: 2 }]
+    - label: 가만히 지나가길 기다린다
+      check: { base: 55, kind: luck }
+      ok:
+        text: 반나절 뒤 지느러미가 사라졌다. 질린 모양이다. 질린 건 우리도 마찬가지다.
+        fx: [{ mental: -2 }]
+      fail:
+        text: 쿵. 밑에서 한 번. 쿵. 또 한 번. 판자가 벌어졌다.
+        fx: [{ hull: -16 }, { mental: -6 }]
+
+- id: V6
+  cat: V
+  scene: sea
+  title: 새는 물통
+  text: 발밑이 젖어 있다. 바닷물이 아니라 우리 물이다. 물통 하나에 금이 갔다.
+  tone: bad
+  when: { voyage: true, res: { water: 2 } }
+  choices:
+    - label: 청테이프로 막는다
+      need: { has: duct_tape }
+      use: duct_tape
+      out:
+        text: 청테이프는 바다 위에서도 모든 것을 고친다. 한 방울도 더 새지 않았다.
+        fx: [{ found: duct_tape }, { mental: 4 }]
+    - label: 손과 천으로 막으며 옮겨 담는다
+      check: { base: 55, kind: physical, mods: [{ hasAny: [pot, water_jug], add: 25 }] }
+      ok:
+        text: 거의 다 옮겨 담았다. 흘린 건 핥았다. 품위는 육지에 가서 찾기로 했다.
+        fx: [{ res: { water: -1 } }]
+      fail:
+        text: 손가락 사이로 며칠이 빠져나갔다.
+        fx: [{ res: { water: -4 } }, { mental: -5 }]
+    - label: 새기 전에 다 같이 마셔 버린다
+      out:
+        text: 새느니 마시자. 오랜만에 목이 찰 만큼 마셨다. 내일 일은 내일의 목이 알아서 한다.
+        fx: [{ res: { water: -3 } }, { thirst: 30 }, { allMental: 5 }]
+
+- id: V7
+  cat: V
+  scene: sea
+  title: 좁은 배 위의 말다툼
+  text: 사흘째 같은 얼굴, 같은 냄새, 같은 바다. 물 한 모금을 두고 언성이 높아졌다. 배가 기우뚱한다.
+  tone: bad
+  when: { voyage: true, people: 2 }
+  choices:
+    - label: 내 몫의 물을 내놓는다
+      out:
+        text: 내 잔을 가운데 놓았다. 아무도 손대지 않았다. 한참 뒤에 다 같이 한 모금씩 마셨다.
+        fx: [{ thirst: -12 }, { trust: 12 }, { leadership: 6 }]
+    - label: 일어나서 정리한다
+      check: { base: 45, kind: social }
+      ok:
+        text: '"육지에 가면 실컷 싸웁시다." 다들 맥이 풀려 웃었다. 약속이 하나 생겼다. 살아서 가야 할 이유가.'
+        fx: [{ trust: 6 }, { leadership: 5 }, { compMental: 6 }]
+      fail:
+        text: 일어나는 바람에 배가 크게 기울었다. 물통 하나가 굴러떨어졌다. 싸움은 멈췄다.
+        fx: [{ res: { water: -2 } }, { hull: -5 }, { trust: -5 }]
+    - label: 못 들은 척 노만 젓는다
+      out:
+        text: 노를 저었다. 말다툼은 저녁까지 이어졌고, 나는 조금 멀리 왔다.
+        fx: [{ dist: 4 }, { trust: -6 }, { compMental: -4 }]
+
+- id: V10
+  cat: V
+  scene: sea
+  prop: crate
+  title: 떠다니는 것
+  text: 물결 사이로 무언가 떠 있다. 상자 같기도 하고, 통나무 같기도 하고, 희망 같기도 하다.
+  tone: good
+  when: { voyage: true }
+  choices:
+    - label: 건져 올린다
+      check: { base: 60, kind: physical }
+      ok:
+        pick:
+          - w: 3
+            text: 상자 안에 통조림과 물병이 있었다. 누군가의 여행이 또 우리를 살린다.
+            fx: [{ res: { food: 3, water: 3 } }, { mental: 6 }]
+          - w: 2
+            text: 튼튼한 판자와 밧줄이 엉켜 있었다. 배를 덧댔다.
+            fx: [{ hull: 14 }]
+      fail:
+        text: 손끝에 닿았다가 멀어졌다. 희망이었던 것 같다.
+        fx: [{ mental: -4 }]
+    - label: 지나친다
+      out:
+        text: 방향을 바꾸지 않았다. 저건 상자가 아니라 시간이라고 생각하기로 했다.
+        fx: [{ dist: 2 }]
+
+- id: V11
+  cat: V
+  scene: sea
+  prop: ship
+  title: 멀리 지나가는 배
+  text: 수평선에 배가 있다. 진짜 배다. 우리를 못 보고 옆으로 지나가고 있다.
+  tone: good
+  when: { voyage: true }
+  choices:
+    - label: 조명탄을 쏜다
+      need: { has: flare }
+      use: flare
+      check: { base: 58, kind: luck, mods: [{ weather: [fog, storm], add: -25 }] }
+      ok:
+        text: 붉은 빛이 올랐다. 배가 속도를 줄였다. 뱃머리가, 천천히, 이쪽으로 돌았다.
+        fx: [{ found: flare }, { chain: V9S, delay: 0 }]
+      fail:
+        text: 배는 그대로 지나갔다. 조명탄이 꺼지고 나니 더 어두웠다.
+        fx: [{ mental: -8 }]
+    - label: 거울로 빛을 보낸다
+      need: { has: mirror, weather: [sunny, hot, cloudy] }
+      check: { base: 36, kind: luck, mods: [{ weather: [sunny, hot], add: 14 }] }
+      ok:
+        text: 반짝. 저쪽에서도 반짝. 누군가 쌍안경을 들었다.
+        fx: [{ chain: V9S, delay: 0 }]
+      fail:
+        text: 물결도 온통 반짝이는 바다에서 우리의 반짝임은 눈에 띄지 않았다.
+        fx: [{ mental: -6 }]
+    - label: 배가 온 방향으로 뱃머리를 돌린다
+      out:
+        text: 배가 온 곳에는 항구가 있다. 배를 부르는 대신 배의 길을 빌리기로 했다.
+        fx: [{ dist: 7 }]
+    - label: 다 같이 소리를 지른다
+      check: { base: 14, kind: luck, mods: [{ has: whistle, add: 14 }, { people: 4, add: 8 }] }
+      ok:
+        text: 믿을 수 없게도, 갑판에서 누가 고개를 돌렸다.
+        fx: [{ chain: V9S, delay: 0 }, { moment: 바다 한가운데서 고함으로 배를 세웠다 }]
+      fail:
+        text: 목이 쉬었다. 배는 소리보다 빨랐다.
+        fx: [{ mental: -5 }, { thirst: -4 }]
+
+- id: V12
+  cat: V
+  scene: sea
+  prop: pirate
+  title: 뒤쫓는 돛
+  text: 뒤쪽 수평선에 돛이 하나. 어제보다 크다. 해골이 보일 만큼 크다.
+  tone: bad
+  priority: true
+  when: { voyage: true, flag: seaChased }
+  choices:
+    - label: 돛을 있는 대로 펴고 달아난다
+      check: { base: 42, kind: physical, mods: [{ prep: voyage.sail, add: 20 }, { flag: pirateShip, add: 20 }, { people: 3, add: 8 }, { weather: [storm, fog], add: 12 }] }
+      ok:
+        text: 밧줄을 당기는 손에서 피가 났다. 해 질 녘, 뒤쪽 돛이 점이 되었다. 점이 사라졌다.
+        fx: [{ dist: 8 }, { unflag: seaChased }, { mental: 10 }]
+      fail:
+        text: 거리가 좁혀졌다. 화살이 선체에 박혔다. 밤이 겨우 우리를 숨겨 주었다.
+        fx: [{ hull: -20 }, { hp: -8 }, { unflag: seaChased }]
+    - label: 안개와 밤을 기다려 방향을 꺾는다
+      check: { base: 48, kind: normal, mods: [{ weather: [fog], add: 30 }, { prep: voyage.stars, add: 15 }] }
+      ok:
+        text: 불을 끄고 숨을 죽였다. 해적선이 바로 옆을 지나갔다. 노랫소리까지 들렸다. 음치였다.
+        fx: [{ unflag: seaChased }, { mental: 8 }, { dist: -2 }]
+      fail:
+        text: 물통 구르는 소리에 들켰다. 물자를 던져 주고서야 놓여났다.
+        fx: [{ res: { food: -4, water: -4 } }, { unflag: seaChased }, { mental: -6 }]
+    - label: 빈 통에 불을 붙여 띄운다
+      need: { hasAny: [lighter, matches, flare] }
+      out:
+        text: 불붙은 통이 물결을 타고 반대쪽으로 흘러갔다. 해적선이 그 불빛을 쫓아갔다. 미끼는 낚시의 기본이다.
+        fx: [{ unflag: seaChased }, { mental: 6 }]
+
+- id: V13
+  cat: V
+  scene: sea
+  title: 소나기
+  text: 마른하늘에서 굵은 비가 떨어진다. 물이다. 하늘에서 떨어지는 물이다.
+  tone: good
+  when: { voyage: true }
+  choices:
+    - label: 천과 통을 모두 펼친다
+      check: { base: 72, kind: normal, mods: [{ hasAny: [tarp, pot, water_jug], add: 18 }] }
+      ok:
+        text: 천에 고인 물을 통에 부었다. 입을 벌리고 하늘을 봤다. 하늘이 처음으로 친절했다.
+        fx: [{ res: { water: 5 } }, { thirst: 15 }, { mental: 6 }]
+      fail:
+        text: 펼치는 동안 비가 그쳤다. 손바닥에 고인 것만 마셨다.
+        fx: [{ thirst: 12 }]
+    - label: 비바람에 돛을 올린다
+      check: { base: 55, kind: physical, mods: [{ prep: voyage.sail, add: 15 }] }
+      ok:
+        text: 비를 몰고 온 바람이 배도 몰고 갔다. 흠뻑 젖은 채 한참을 달렸다.
+        fx: [{ dist: 9 }]
+      fail:
+        text: 돛줄이 끊어져 뺨을 때렸다.
+        fx: [{ hull: -8 }, { hp: -5 }]
+
+- id: V14
+  cat: V
+  scene: sea
+  prop: lantern
+  title: 배 안의 등불
+  text: 한밤중, 뱃머리에서 작은 불빛이 깜빡인다. 길게, 짧게, 길게. {actor}다. 우리가 달아나는 동안, 이 배는 계속 저들에게 길을 알려 주고 있었다.
+  tone: bad
+  priority: true
+  when: { voyage: true, spy: [hidden, known] }
+  actor: spy
+  choices:
+    - label: 등불을 빼앗아 바다에 던진다
+      check: { base: 58, kind: physical, mods: [{ people: 3, add: 12 }] }
+      ok:
+        text: 등불이 물에 빠지며 치익 소리를 냈다. {actor}는 그 자리에 주저앉았다. 남은 항해 내내 한마디도 하지 않았다.
+        fx: [{ spy: exposed }, { unflag: seaChased }, { leadership: 5 }]
+      fail:
+        text: 몸싸움 끝에 둘 다 물에 빠졌다. 올라온 건 나 하나였다. 손을 뻗었다. 정말로 뻗었다.
+        fx: [{ leave: actor, how: dead }, { hp: -10 }, { mental: -15 }]
+    - label: 옆에 앉아 왜냐고 묻는다
+      check: { base: 40, kind: social, mods: [{ actorTrustMin: 55, add: 20 }, { leadershipMin: 55, add: 12 }] }
+      ok:
+        text: '"무서웠어요. 처음부터 끝까지요." 등불을 끈 건 {actor} 자신이었다. 둘이 나란히 앉아 별을 봤다.'
+        fx: [{ spy: turned }, { unflag: seaChased }, { mental: 8 }, { trust: 6 }]
+      fail:
+        text: '{actor}는 대답 대신 불빛을 한 번 더 깜빡였다. 멀리서 불빛이 대답했다.'
+        fx: [{ spy: exposed }, { flag: seaChased }, { mental: -6 }]
+    - label: 빈 통에 태워 보낸다
+      need: { people: 3 }
+      out:
+        text: 물 한 통과 노 하나를 주었다. 아무도 말리지 않았다. 통이 어둠 속으로 흘러가는 동안, 아무도 눈을 돌리지도 않았다.
+        fx: [{ leave: actor, how: expelled }, { res: { water: -1 } }, { mental: -8 }, { unflag: seaChased }]
+
+- id: V15
+  cat: V
+  scene: sea
+  prop: whale
+  title: 고래의 등
+  text: 배 옆의 바다가 천천히 솟아올랐다. 섬인 줄 알았다. 숨을 쉬는 섬이다. 커다란 눈이 우리를 본다.
+  tone: good
+  when: { voyage: true }
+  weight: 0.7
+  choices:
+    - label: 손을 대 본다
+      out:
+        text: 차갑고 매끄러웠다. 고래가 낮게 울었고, 그 소리가 배를 지나 뼈까지 왔다. 무서운 게 전부 작아졌다.
+        fx: [{ allMental: 16 }, { moment: 바다 한가운데서 고래의 등에 손을 댔다 }]
+    - label: 고래가 가는 쪽으로 노를 젓는다
+      check: { base: 55, kind: luck }
+      ok:
+        text: 고래는 해류를 안다. 반나절 동안 뒤를 따라 부쩍 멀리 왔다.
+        fx: [{ dist: 10 }, { mental: 6 }]
+      fail:
+        text: 고래가 꼬리를 한 번 쳤다. 배가 낙엽처럼 떴다가 내려앉았다.
+        fx: [{ hull: -10 }, { mental: 4 }]
+
+- id: V16
+  cat: V
+  scene: sea
+  title: 마른 입술
+  text: 물이 없다. 혀가 나무토막 같다. 사방이 물인데, 마실 것이 없다.
+  tone: bad
+  priority: true
+  when: { voyage: true, resMax: { water: 0 } }
+  repeat: 2
+  choices:
+    - label: 천을 적셔 이슬을 짠다
+      check: { base: 58, kind: normal, mods: [{ has: tarp, add: 20 }, { weather: [fog, rain], add: 20 }] }
+      ok:
+        text: 새벽 이슬을 짜서 한 모금씩 나눴다. 한 모금이 하루를 벌었다.
+        fx: [{ thirst: 22 }, { mental: 3 }]
+      fail:
+        text: 천에서 짠맛이 났다. 이슬보다 소금이 많았다.
+        fx: [{ thirst: -4 }]
+    - label: 물고기를 짜서 마신다
+      check: { base: 52, kind: physical, mods: [{ hasAny: [knife, fishing_rod], add: 20 }] }
+      ok:
+        text: 물고기의 물을 마셨다. 맛은 적지 않겠다.
+        fx: [{ thirst: 20 }, { mental: -4 }]
+      fail:
+        text: 물고기는 우리보다 빨랐다.
+        fx: [{ hp: -3 }]
+    - label: 바닷물을 마신다
+      out:
+        text: 딱 한 모금만. 딱 한 모금이 세 모금이 됐다. 목은 더 탔다.
+        fx: [{ thirst: 8 }, { hp: -10 }, { mental: -8 }]
+
+- id: V8
+  cat: V
+  scene: sea
+  title: 배가 풀린다
+  text: 삐걱, 하는 소리가 이번에는 멈추지 않았다. 판자가 하나씩 제 갈 길로 흘러간다. 발밑에 바다가 보인다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 몸으로 붙들고 줄을 감는다
+      check: { base: 40, kind: physical, mods: [{ has: rope, add: 25 }, { people: 3, add: 15 }, { has: duct_tape, add: 15 }] }
+      ok:
+        text: 물속에서 매듭을 지었다. 숨이 다할 때까지, 다시 올라와서, 다시. 배라고 부를 만한 것이 남았다.
+        fx: [{ hull: 28 }, { hp: -8 }]
+      fail:
+        text: 손에 쥔 것은 판자 한 장이었다. 바다가 나머지를 가져갔다.
+        fx: [{ ending: raft_lost }]
+    - label: 가장 큰 조각으로 옮겨 탄다
+      check: { base: 50, kind: luck, mods: [{ people: 3, add: -10 }] }
+      ok:
+        text: 반쪽짜리 배에 매달렸다. 짐은 대부분 가라앉았다. 우리는 가라앉지 않았다.
+        fx: [{ hull: 18 }, { res: { water: -5, food: -5 } }, { lose: random }]
+      fail:
+        text: 옮겨 탄 조각이 먼저 가라앉았다.
+        fx: [{ ending: raft_lost }]
+
+# ── 항해의 끝 ──
+- id: V9S
+  cat: V
+  scene: sea
+  prop: ship
+  title: 내려온 구명정
+  text: 배가 멈췄다. 구명정이 내려온다. 노 젓는 사람이 외친다. "거기 몇 명이오?" 처음으로, 대답할 수 있는 질문이다.
+  tone: good
+  trigger: true
+  choices:
+    - label: 모두의 이름을 하나씩 외친다
+      need: { people: 2 }
+      out:
+        text: 이름을 하나씩 외쳤다. 목이 메어 마지막 이름에서 한 번 쉬었다. 빠진 이름은 없었다. 이 배에는.
+        fx: [{ allMental: 10 }, { ending: raft_home }]
+    - label: 손을 높이 든다
+      out:
+        text: 손을 들었다. 노 젓던 사람이 그 손을 잡았다. 마르고 따뜻한 손이었다.
+        fx: [{ ending: raft_home }]
+
+- id: V9
+  cat: V
+  scene: sea
+  prop: lights
+  title: 수평선의 불빛
+  text: 수평선에 불빛이 하나. 둘. 흔들리지 않는다. 별이 아니다. 저건 육지거나, 배거나, 마지막으로 보는 꿈이다. 남은 힘을 전부 쓸 때다.
+  tone: good
+  trigger: true
+  choices:
+    - label: 불빛을 향해 있는 힘껏 젓는다
+      check: { base: 50, kind: voyage, mods: [{ people: 3, add: 6 }, { hpMin: 60, add: 6 }] }
+      ok:
+        cases:
+          - when: { flag: pirateShip }
+            text: 해골 깃발을 내린 배가 항구로 들어섰다. 부두의 사람들이 얼어붙었다가, 갑판 위의 우리를 보고, 뛰어왔다.
+            fx: [{ ending: pirate_ship }]
+          - text: 불빛이 커졌다. 커지고, 커지고, 이윽고 사람의 그림자가 되었다. 어선이었다. 누군가 우리에게 줄을 던졌다.
+            fx: [{ ending: raft_home }]
+      fail:
+        cases:
+          - when: { hullMax: 12 }
+            text: 젓고 또 저었다. 불빛은 그대로인데 배가 낮아졌다. 물이 무릎까지 찼다.
+            fx: [{ ending: raft_lost }]
+          - text: 밤새 저어 닿은 곳은 육지였다. 불빛은 바위에 비친 달이었다. 발자국은 우리 것뿐이었다.
+            fx: [{ ending: raft_other_island }]
+      fumble:
+        text: 마지막 노가 부러졌다. 불빛이 하나, 둘, 꺼졌다. 처음부터 없었던 것처럼.
+        fx: [{ ending: raft_lost }]
+    - label: 마지막 조명탄을 쏜다
+      need: { has: flare }
+      use: flare
+      check: { base: 74, kind: voyage }
+      ok:
+        cases:
+          - when: { flag: pirateShip }
+            text: 조명탄이 밤을 갈랐다. 등대가 대답했다. 길게, 짧게, 길게. 이번에는 우리를 부르는 신호였다.
+            fx: [{ found: flare }, { ending: pirate_ship }]
+          - text: 붉은 빛 아래로 우리의 얼굴이 전부 드러났다. 저쪽에서 뱃고동이 울렸다. 길게, 아주 길게.
+            fx: [{ found: flare }, { ending: raft_home }]
+      fail:
+        text: 불빛이 사라졌다. 해가 뜨고 보니 낯선 섬의 앞바다였다. 이번 섬은 조금 더 크다.
+        fx: [{ ending: raft_other_island }]
+    - label: 해류를 믿고 노를 거둔다
+      check: { base: 44, kind: voyage, mods: [{ prep: voyage.stars, add: 14 }, { has: sea_map, add: 10 }] }
+      ok:
+        cases:
+          - when: { flag: pirateShip }
+            text: 바다가 배를 항구까지 밀어 주었다. 마지막 줄을 던지는 손이 떨리지 않았다.
+            fx: [{ ending: pirate_ship }]
+          - text: 새벽, 해류가 우리를 어선들의 한복판에 데려다 놓았다. 그물을 걷던 사람이 그물을 놓쳤다.
+            fx: [{ ending: raft_home }]
+      fail:
+        text: 해류는 정직했다. 정직하게 다른 섬으로 데려다주었다.
+        fx: [{ ending: raft_other_island }]

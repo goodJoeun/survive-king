@@ -7,7 +7,7 @@
 
 ```yaml
 - id: D1                     # 고유 id (연쇄에서 참조)
-  cat: D                     # A~I 기획안 분류, L 상륙, X 연쇄 전용
+  cat: D                     # A~I 기획안 분류, L 상륙, X 연쇄 전용, R 대단원, S 끄나풀·해적, V 항해
   title: 수평선의 연기
   text: 멀리 배 연기가 보인다. 금방 지나갈 것 같다.
   tone: good                 # good | bad | neutral (불운 보정에 쓰임)
@@ -20,7 +20,7 @@
       use: flare             # 고르는 순간 사용 횟수 1 소모 (조명탄은 10% 불발)
       check:                 # 확률 판정 → ok / fail (crit / fumble 은 선택)
         base: 70
-        kind: luck           # physical(몸) / social(설득) / luck(운) / normal
+        kind: luck           # physical(몸) / social(설득) / luck(운) / normal / vote(리더십·신뢰 투표) / voyage(항해의 끝)
         mods: [{ facility: signal_tower, add: 15 }]
       ok:
         text: 붉은 빛이 하늘을 갈랐다. 배가 멈칫했다!
@@ -39,10 +39,10 @@
 - `priority: true` — 조건이 맞으면 그날 반드시 등장 (폭풍, 첫 회의 등)
 - `time: morning` — 행동 전에 등장 (기본은 행동 뒤 저녁)
 - `trigger: true` — 무작위로 뽑히지 않고 연쇄로만 등장
-- `actor: any | prefer:thief | lazy` — 사건 주인공 동료. 문장에서 `{actor}` 로 이름을 쓴다. `{pet}` 은 반려동물 이름
+- `actor: any | prefer:thief | lazy | spy | innocent` — 사건 주인공 동료 (spy 해적의 끄나풀, innocent 끄나풀이 아닌 동료). 문장에서 `{actor}` 로 이름을 쓴다. `{pet}` 은 반려동물 이름
 - `fx` (사건 레벨) — 카드가 나타나는 순간 적용
 - `scene: camp | beach | palm | jungle | cave | peak | wreck` — 사건 카드 위 도트 무대의 배경. 안 적으면 `when` 의 `today` 중 오늘 실제로 한 행동의 구역 → 분류 기본값(B 탐험은 오늘 마지막으로 간 구역, C 바다·D 구조는 해변, 나머지는 캠프) 순으로 고른다. 연쇄 전용 사건처럼 장소가 문장에만 나오는 카드에 적어 주세요
-- `prop: boar` — 무대에 함께 그릴 소품. castaway(쓰러진 조난자), crewman(다친 승무원), hermit(먼저 온 노인), boar, monkey, snake, bats, turtle, crabs, shark, whale, ship, pirate, plane, meteor, bottle, crate, chest, mushroom, statue, footprints, sos, volleyball. 배·상어는 바다가 보이는 무대(캠프·해변·난파선)에서만, 비행기·유성은 하늘이 보이는 무대에서만 나온다
+- `prop: boar` — 무대에 함께 그릴 소품. castaway(쓰러진 조난자), crewman(다친 승무원), hermit(먼저 온 노인), boar, monkey, snake, bats, turtle, crabs, shark, whale, ship, pirate, plane, meteor, bottle, crate, chest, mushroom, statue, footprints, sos, volleyball, helicopter, lantern(등불), lights(수평선의 불빛). 배·상어는 바다가 보이는 무대(캠프·해변·난파선)에서만, 비행기·유성은 하늘이 보이는 무대에서만 나온다
 - 결과에 `pick: [{ w: 2, text, fx }, …]` — 가중치 무작위 결과, `cases: [{ when: 조건, text, fx }, …]` — 조건 분기
 - 대성공·대실패 결과를 따로 적지 않으면 대성공은 좋은 수치 ×1.5, 대실패는 나쁜 수치 ×1.5 + 체력 -5
 
@@ -66,6 +66,13 @@
 | `rule` / `noRule` / `rulesMin` / `rulesMax` | 공동체 규칙 |
 | `trait` / `actorTrait` | 동료 성향 (diligent, lazy, thief, liar) |
 | `drifted`, `stage`, `path`, `job` | 표류 시작, 거점 단계, 갈림길, 직업 |
+| `arc` / `noArc` / `arcLeft: { heli: 2 }` | 진행 중인 국면 / 국면의 남은 날이 이 값 이하 |
+| `prep: heli.fire` / `prepMin: { raid: 3 }` | 마친 준비 / 마친 준비 개수 |
+| `leadershipMin` / `leadershipMax` / `leader: me / other` | 리더십, 무리의 리더 |
+| `trustMin` / `actorTrustMin` | 동료들의 평균 신뢰 / 사건 주인공의 신뢰 |
+| `spy: hidden / known / exposed / turned / none`, `actorSpy` | 일행 속 끄나풀의 상태 (숨음 / 나만 앎 / 모두 앎 / 돌아섬 / 없음) |
+| `voyage`, `hullMax` | 항해 중인가, 남은 선체 최대 |
+| `flagMin: { spyAge: 9 }`, `flag: leftBehind` | 끄나풀이 합류한 지 며칠째인가, 두고 온 동료가 있는가 (계산되는 표시) |
 | `chance: 0.3` | 무작위 관문 |
 | `any: [조건, …]`, `not: 조건` | 또는 / 아님 |
 
@@ -88,7 +95,20 @@
 | 시간 | `{ actions: -1 }` (오늘 출발이 2시간 30분 늦어진다, 아침 사건용 / `+1`이면 해가 져도 2시간 더 움직인다) `{ skipActions: 1 }` (내일 아침 3시간을 잃는다) |
 | 날씨·엔딩 | `{ weatherNext: storm }` `{ ending: pirate }` (`rescue` 는 상황에 맞는 구조 엔딩으로 자동 선택) |
 | 도감 | `{ found: pot }` — 물건의 **숨은 용도**를 발견했다고 기록 (다음 판 배에서 힌트) |
+| 국면 | `{ arc: heli, days: 3 }` (연다) `{ arcDelay: heli, by: 2 }` (미룬다) `{ endArc: raid }` (닫는다) `{ prepare: ship.fire }` (준비 하나를 마친 것으로) `{ sabotage: true }` (준비 하나가 망가진다) |
+| 무리 | `{ leadership: 5 }` `{ actorTrust: -8 }` `{ leader: me / other / vote / lottery }` `{ expel: actor }` `{ leave: actor, how: dead / expelled / stayed / taken / held }` |
+| 끄나풀 | `{ suspect: actor, by: 1 }` (의심. 2가 되면 S5) `{ spy: exposed }` `{ spy: turned }` `{ spy: flee, days: 2 }` (달아나 해적을 부른다) |
+| 도망 | `{ flee: alone / trusted / all }` `{ rescueLeft: true }` `{ loseLeft: true }` |
+| 항해 | `{ voyage: start / chased }` `{ dist: 8 }` `{ hull: -10 }` |
+| 고비 | `{ revive: 22 }` `{ die: true }` |
 | 조건부 | `{ if: { has: pot }, fx: [ … ], else: [ … ] }` |
+
+## 국면 (`arcs.yaml`) — 결말을 쌓아 올리는 법
+
+- **결말(`ending`)을 바로 주지 않는다.** 구조·탈출·정착의 실마리는 `{ arc: …, days: n }` 로 국면을 열고, 엔딩은 국면의 `final` 사건(또는 그 뒤의 연쇄)에서만 준다. 테스트가 검사한다 (`tests/finale.test.ts`).
+- 준비(`prep`)는 4~6개. 장소를 흩어 놓아 며칠 안에 다 할 수는 없게 하고, `final` 사건의 판정 `mods` 에 `{ prep: 국면.준비, add: n }` 로 반드시 반영한다. 보상이 준비 자체에 있으면(`fx`) 판정에 없어도 된다.
+- 기다리는 동안의 사건(R2 돌아가면 제일 먼저, R4 섬에서의 마지막 밤)은 `arcLeft` 로 건다. 실패하면 바로 닫지 말고 `arcDelay` 로 한 번은 더 기회를 준다.
+- `epilogue` 한 줄은 에필로그 첫 장에 나온다.
 
 ## 체크리스트 (기획안 '다양성 기준')
 

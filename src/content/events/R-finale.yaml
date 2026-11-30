@@ -1,0 +1,740 @@
+# R. 대단원: 기다림, 전야, 결말의 날
+# 결말 사건은 국면(arcs.yaml)의 정해진 날에 온다. 준비한 것(prep)이 판정을 바꾼다.
+
+# ── 헬기 ──
+- id: R1
+  cat: R
+  prop: plane
+  scene: beach
+  title: 하늘에서 떨어진 통
+  text: 어제의 비행기가 낮게 돌아와 낙하산 달린 통 하나를 떨어뜨렸다. 쪽지가 들어 있다. '헬기를 보냅니다. 내릴 자리와 연기를 준비하고, 부디 살아 계십시오.'
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 통에 든 비상식량부터 나눠 먹는다
+      out:
+        text: 초콜릿과 물. 혀가 기억하는 맛이었다. 누가 먼저랄 것도 없이 하늘에 대고 손을 흔들었다.
+        fx: [{ res: { food: 4, water: 4 } }, { allMental: 6 }]
+    - label: 구급약을 챙긴다
+      out:
+        text: 구급약 봉지를 품에 넣었다. 헬기가 올 때까지 살아 있는 것도 준비다.
+        fx: [{ gain: first_aid }, { hp: 6 }]
+    - label: 신호 도구를 챙긴다
+      out:
+        text: 통 바닥에 조명탄이 있었다. 이번에는 아껴 쓸 곳이 정해져 있다.
+        fx: [{ gain: flare }, { mental: 5 }]
+
+- id: R2
+  cat: R
+  scene: camp
+  title: 돌아가면 제일 먼저
+  text: 기다림은 길다. 불 앞에 앉으니 저절로 그 이야기가 나온다. 돌아가면, 제일 먼저 뭘 할까.
+  tone: good
+  priority: true
+  when: { any: [{ arcLeft: { heli: 2 } }, { arcLeft: { ship: 2 } }, { arc: voyage, prepMin: { voyage: 3 } }], noFlag: wish }
+  choices:
+    - label: 짜장면 곱빼기를 시킨다
+      out:
+        text: 면을 비비는 시늉까지 했다. 다들 침을 삼켰다. 단무지 이야기가 나왔을 때는 누군가 조금 울었다.
+        fx: [{ flag: wish, value: 1 }, { allMental: 8 }]
+    - label: 전화를 건다. 오래 못 건 사람에게
+      out:
+        text: 번호를 외워 봤다. 아직 외우고 있었다. 가운데 네 자리에서 목이 멨다.
+        fx: [{ flag: wish, value: 2 }, { allMental: 8 }]
+    - label: 푹신한 침대에서 사흘을 잔다
+      out:
+        text: 모래 없는 이불. 벌레 없는 베개. 듣는 것만으로 다들 하품을 했다.
+        fx: [{ flag: wish, value: 3 }, { allMental: 8 }]
+    - label: 이 섬을 잊지 않도록 적어 둔다
+      out:
+        text: 돌아가면 잊을 것이다. 사람은 그렇게 생겼다. 그래서 오늘 저녁의 바람부터 적어 두었다.
+        fx: [{ flag: wish, value: 4 }, { mental: 10 }]
+
+- id: R7
+  cat: R
+  scene: camp
+  title: 떠나고 싶지 않은 사람
+  text: '{actor}가 모닥불을 뒤적이며 말했다. "저는… 안 갈까 봐요. 돌아가도 기다리는 사람이 없거든요."'
+  tone: neutral
+  when: { people: 2, any: [{ arcLeft: { heli: 2 } }, { arcLeft: { ship: 2 } }] }
+  weight: 6
+  actor: innocent
+  choices:
+    - label: 같이 가자고 설득한다
+      check: { base: 45, kind: social, mods: [{ actorTrustMin: 60, add: 20 }] }
+      ok:
+        text: '"우리가 기다릴게요." 그 말에 {actor}가 한참 불만 보다가 고개를 끄덕였다.'
+        fx: [{ actorTrust: 20 }, { leadership: 4 }, { mental: 5 }]
+      fail:
+        text: '{actor}는 웃으며 고개를 저었다. "여기서는 제가 쓸모가 있잖아요." 더 할 말이 없었다.'
+        fx: [{ flag: someoneStays }, { mental: -3 }]
+    - label: 그 마음을 존중한다
+      out:
+        text: 묻지 않고 장작을 하나 더 넣었다. {actor}가 작게 고맙다고 했다.
+        fx: [{ flag: someoneStays }, { actorTrust: 10 }]
+    - label: 나도 사실 그렇다고 털어놓는다
+      out:
+        text: 둘이서 한참을 파도만 봤다. 돌아갈 곳이 있다는 건, 돌아가 봐야 아는 일이라고 {actor}가 말했다.
+        fx: [{ mental: 8 }, { actorTrust: 12 }]
+
+- id: R4
+  cat: R
+  scene: camp
+  title: 섬에서의 마지막 밤
+  text: 내일이다. 파도 소리가 오늘따라 크게 들린다. 이 자리에 앉는 것도, 아마 마지막이다.
+  tone: good
+  priority: true
+  when: { any: [{ arcLeft: { heli: 1 } }, { arcLeft: { ship: 1 } }], noTimer: lastNight }
+  repeat: 2
+  choices:
+    - label: 캠프를 한 바퀴 돈다
+      out:
+        text: 처음 불을 피운 자리, 울었던 바위, 이름을 새긴 나무. 하나씩 손으로 짚었다. 손바닥이 먼저 작별을 알았다.
+        fx: [{ timer: lastNight, days: 3 }, { mental: 10 }, { flag: saidBye }]
+    - label: 남은 것으로 잔치를 연다 (식량 3)
+      need: { res: { food: 3 } }
+      cost: { food: 3 }
+      out:
+        text: 아끼던 것을 다 꺼냈다. 내일부터는 아낄 필요가 없으니까. 그 말이 이상하게 슬펐다.
+        fx: [{ timer: lastNight, days: 3 }, { allMental: 12 }, { trust: 6 }]
+    - label: 잠들지 않고 신호불을 지킨다
+      out:
+        text: 불을 보며 밤을 새웠다. 별이 하나씩 꺼지고, 수평선이 붉어졌다. 준비는 끝났다.
+        fx: [{ timer: lastNight, days: 3 }, { flag: vigil }, { hp: -3 }]
+
+- id: R3
+  cat: R
+  prop: helicopter
+  scene: beach
+  title: 헬기 소리
+  text: 두두두두. 처음에는 심장 소리인 줄 알았다. 수평선 위의 점이 커진다. 온다. 저쪽에서도 우리를 찾고 있다.
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 신호불을 붙이고 두 팔을 흔든다
+      check:
+        base: 24
+        kind: luck
+        mods:
+          - { prep: heli.fire, add: 20 }
+          - { prep: heli.pad, add: 18 }
+          - { any: [{ prep: heli.letters }, { flag: sos }], add: 14 }
+          - { prep: heli.wind, add: 8 }
+          - { flag: vigil, add: 6 }
+          - { facility: signal_tower, add: 10 }
+          - { weather: [fog, storm], add: -25 }
+          - { weather: [rain], add: -10 }
+      ok:
+        text: 연기가 기둥처럼 섰다. 헬기가 기수를 틀었다. 모래가 날리고, 셔츠가 날리고, 눈물이 옆으로 날렸다. 내려온다!
+        fx: [{ chain: R3B, delay: 0 }]
+      fail:
+        text: 헬기는 섬을 두 바퀴 돌고 멀어졌다. 확성기 소리가 바람에 찢겼다. "…시… 돌아오…"
+        fx: [{ chain: R3F, delay: 0 }, { mental: -10 }]
+    - label: 정상에서 맞춰 둔 빛을 쏜다
+      need: { prep: heli.mirror }
+      check:
+        base: 42
+        kind: luck
+        mods:
+          - { prep: heli.pad, add: 18 }
+          - { prep: heli.fire, add: 12 }
+          - { weather: [sunny, hot], add: 15 }
+          - { weather: [fog, storm], add: -30 }
+      ok:
+        text: 반짝. 연습한 그 자리에서 정확히 반짝. 조종사가 손을 흔드는 것까지 보였다. 내려온다!
+        fx: [{ chain: R3B, delay: 0 }, { moment: 정상에서 쏜 빛이 헬기 조종사의 눈에 닿았다 }]
+      fail:
+        text: 구름이 하필 그때 해를 가렸다. 헬기는 섬을 한 바퀴 돌고 멀어졌다.
+        fx: [{ chain: R3F, delay: 0 }, { mental: -10 }]
+    - label: 조명탄을 쏘아 올린다
+      need: { has: flare }
+      use: flare
+      check:
+        base: 55
+        kind: luck
+        mods:
+          - { prep: heli.pad, add: 18 }
+          - { prep: heli.fire, add: 10 }
+      ok:
+        text: 붉은 빛이 하늘을 갈랐다. 헬기가 공중에서 멈칫하더니 곧장 이쪽으로 왔다. 내려온다!
+        fx: [{ chain: R3B, delay: 0 }, { found: flare }]
+      fail:
+        text: 조명탄은 구름 속으로 사라졌다. 헬기도 구름 속으로 사라졌다.
+        fx: [{ chain: R3F, delay: 0 }, { mental: -10 }]
+
+- id: R3F
+  cat: R
+  scene: beach
+  title: 돌아간 헬기
+  text: 소리가 완전히 사라지고 파도 소리만 남았다. 모래 위에 우리가 낸 발자국이 어지럽다.
+  tone: bad
+  time: morning
+  trigger: true
+  choices:
+    - label: 다시 온다고 믿고 준비를 더 한다
+      out:
+        cases:
+          - when: { flagMin: { heliTry: 1 } }
+            text: 저녁까지 하늘만 봤다. 두 번 지나친 섬에 세 번은 오지 않는다. 수색은 끝난 모양이다. 모래를 털고 일어났다. 다른 길을 찾아야 한다.
+            fx: [{ endArc: heli }, { unflag: heliTry }, { mental: -8 }, { moment: 헬기가 두 번이나 우리를 지나쳤다 }]
+          - text: 확성기는 분명 '다시'라고 했다. 이틀이면 된다. 이번엔 놓치지 않는다.
+            fx: [{ inc: heliTry }, { arcDelay: heli, by: 2 }]
+
+- id: R3B
+  cat: R
+  prop: helicopter
+  scene: beach
+  title: 내려온 줄사다리
+  text: 헬기가 모래 위에 떠 있다. 구조대원이 줄사다리를 내리며 외친다. "한 명씩! 천천히!" 이 섬에서 고르는 마지막 선택이다.
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 사람들을 먼저 올려 보낸다
+      need: { people: 2 }
+      out:
+        text: 한 사람씩 등을 밀어 올렸다. 마지막으로 사다리를 잡고 섬을 돌아봤다. 빈 캠프에서 연기가 가늘게 올랐다.
+        fx: [{ leadership: 8 }, { trust: 10 }, { flag: lastOne }, { ending: rescue_heli }]
+    - label: 이름이 불린 순서대로 탄다
+      out:
+        text: 사다리는 흔들렸고 손은 떨렸다. 누군가 손목을 잡아 끌어 올렸다. 발밑에서 섬이 작아졌다. 생각보다 작았다.
+        fx: [{ ending: rescue_heli }]
+    - label: 반려동물을 품에 묶고 오른다
+      need: { pet: any }
+      out:
+        text: '{pet}를 셔츠 안에 넣고 단단히 묶었다. 사다리를 오르는 내내 가슴에서 심장 두 개가 뛰었다.'
+        fx: [{ flag: petFirst }, { ending: rescue_heli }]
+    - label: 손을 흔들어 보낸다
+      out:
+        text: 구조대원이 두 번 물었고 두 번 고개를 저었다. 헬기가 떠나자 섬이 다시 조용해졌다. 내가 고른 조용함이다.
+        fx: [{ flag: declinedRescue }, { endArc: heli }, { mental: 5 }]
+
+# ── 배 ──
+- id: R5
+  cat: R
+  prop: ship
+  scene: beach
+  title: 밀물에 들어오는 배
+  text: 새벽 밀물. 안개 사이로 배의 윤곽이 드러난다. 암초 밖에서 닻을 내리고, 작은 보트를 내리고 있다.
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 봉화를 올리고 물길을 알려 준다
+      check:
+        base: 42
+        kind: luck
+        mods:
+          - { prep: ship.fire, add: 18 }
+          - { prep: ship.buoy, add: 22 }
+          - { flag: shipSafe, add: 6 }
+          - { flag: vigil, add: 6 }
+          - { facility: signal_tower, add: 12 }
+          - { weather: [storm], add: -25 }
+          - { weather: [fog], add: -12 }
+      ok:
+        cases:
+          - when: { flag: shipPirate }
+            text: 보트가 물길을 따라 매끄럽게 들어왔다. 너무 매끄럽게. 뱃머리의 깃발이 펴졌다. 해골이다. 길을 알려 준 게 나다.
+            fx: [{ endArc: ship }, { unflag: shipPirate }, { flag: guide }, { chain: P1, delay: 0 }, { moment: 구조선인 줄 알고 해적선에 길을 알려 줬다 }]
+          - text: 보트가 물길을 따라 들어왔다. 노 젓는 사람의 얼굴이 보인다. 웃고 있다. 저건 진짜 웃음이다.
+            fx: [{ chain: D8, delay: 0 }]
+      fail:
+        cases:
+          - when: { flag: shipPirate }
+            text: 보트가 암초에 걸려 빙글 돌았다. 욕설이 들렸다. 뱃머리에 해골이 그려져 있다. 암초가 우리를 살렸다.
+            fx: [{ endArc: ship }, { unflag: shipPirate }, { arc: raid, days: 2 }, { mental: -5 }]
+          - text: 보트가 암초에 긁혀 되돌아갔다. 확성기가 외쳤다. "다음 밀물에 다시 오겠다!"
+            fx: [{ chain: R5F, delay: 0 }, { mental: -8 }]
+    - label: 헤엄쳐 나가 길을 안내한다
+      check:
+        base: 45
+        kind: physical
+        mods:
+          - { prep: ship.buoy, add: 15 }
+          - { timer: shark, add: -20 }
+          - { has: water_jug, add: 8 }
+      ok:
+        cases:
+          - when: { flag: shipPirate }
+            text: 뱃전에 매달려 올려다본 얼굴에 안대가 있었다. 그들이 친절하게 손을 내밀었다. 잡을 수밖에 없었다.
+            fx: [{ endArc: ship }, { unflag: shipPirate }, { chain: P3, delay: 0 }, { moment: 구조선인 줄 알고 헤엄쳐 간 배가 해적선이었다 }]
+          - text: 파도를 헤치고 뱃전을 붙잡았다. 선원이 팔을 잡아 올리며 물었다. "몇 명입니까?" 그 한마디에 다리가 풀렸다.
+            fx: [{ chain: D8, delay: 0 }, { leadership: 5 }]
+      fail:
+        text: 너울이 나를 해변으로 되돌려 놓았다. 바닷물을 한 통쯤 마셨다.
+        fx: [{ hp: -10 }, { chain: R5F, delay: 0 }]
+    - label: 바위 뒤에 숨어 깃발부터 본다
+      out:
+        cases:
+          - when: { flag: shipPirate }
+            text: 해골이다. 숨을 죽이고 뒷걸음질 쳤다. 해적들은 해변을 뒤지다 돌아갔다. 하지만 사람이 있다는 건 알아 버린 것 같다.
+            fx: [{ endArc: ship }, { unflag: shipPirate }, { arc: raid, days: 2 }]
+          - text: 빨간 십자가. 바위 뒤에서 뛰쳐나가며 넘어졌다. 넘어지면서도 웃었다.
+            fx: [{ chain: D8, delay: 0 }]
+
+- id: R5F
+  cat: R
+  prop: ship
+  scene: beach
+  title: 다음 밀물
+  text: 배는 암초 밖에서 하루를 더 기다려 주기로 했다. 하지만 물때는 무한하지 않다.
+  tone: neutral
+  time: morning
+  trigger: true
+  choices:
+    - label: 내일 밀물에 건다
+      out:
+        cases:
+          - when: { flagMin: { shipTry: 1 } }
+            text: 저녁 무렵 배가 뱃고동을 세 번 울리고 떠났다. 위치는 알렸으니 언젠가 다른 배가 올 것이다. 언젠가는.
+            fx: [{ endArc: ship }, { unflag: shipTry }, { mental: -10 }, { chain: R8B, delay: [4, 6] }]
+          - text: 부표를 더 띄우고 봉화를 더 쌓자. 하루가 남았다.
+            fx: [{ inc: shipTry }, { arcDelay: ship, by: 1 }]
+
+- id: R6
+  cat: R
+  prop: pirate
+  scene: peak
+  title: 해골 깃발
+  text: 구름이 걷히는 순간 깃발이 보였다. 해골. 우리가 손을 흔들던 그 배는 구조선이 아니다. 저들은 밀물을 기다리고 있다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 내려가 모두에게 알린다
+      out:
+        text: 구르듯 산을 내려왔다. 기다림이 준비로 바뀌는 데 한 문장이면 충분했다. "해적이다."
+        fx: [{ unflag: shipPirate }, { endArc: ship }, { arc: raid, days: 2 }, { leadership: 4 }]
+    - label: 가짜 봉화로 암초 쪽으로 꾄다 (땔감 3)
+      need: { res: { wood: 3 } }
+      cost: { wood: 3 }
+      check: { base: 45, kind: normal, mods: [{ prep: ship.fire, add: 20 }, { has: sea_map, add: 15 }] }
+      ok:
+        text: 엉뚱한 곳에 불을 피웠다. 해적선은 곧장 암초로 들어가 배 밑을 긁었다. 비명이 여기까지 들렸다. 한동안은 못 온다.
+        fx: [{ unflag: shipPirate }, { endArc: ship }, { mental: 12 }, { leadership: 6 }, { moment: 가짜 봉화로 해적선을 암초에 올렸다 }]
+      fail:
+        text: 해적들은 속지 않았다. 오히려 불빛으로 사람이 있다는 걸 확인했다.
+        fx: [{ unflag: shipPirate }, { endArc: ship }, { arc: raid, days: 2 }]
+
+- id: R8B
+  cat: R
+  prop: ship
+  scene: beach
+  title: 돌아온 뱃고동
+  text: 새벽, 귀에 익은 뱃고동이 세 번 울렸다. 그때 그 배다. 더 얕은 배를 빌려서 돌아왔다. 포기한 건 우리뿐이었다.
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 내일 밀물에 맞춰 봉화를 올린다
+      out:
+        text: 이번에는 놓치지 않는다. 남은 하루, 할 수 있는 건 전부 해 두자.
+        fx: [{ flag: shipSafe }, { arc: ship, days: 1 }, { allMental: 12 }]
+    - label: 지금 바로 헤엄쳐 나간다
+      check: { base: 52, kind: physical, mods: [{ timer: shark, add: -20 }] }
+      ok:
+        text: 뱃전에 손이 닿았다. 선원이 웃었다. "성격 급하시네." 섬에서 배운 게 그거라고 했다.
+        fx: [{ flag: shipSafe }, { chain: D8, delay: 0 }]
+      fail:
+        text: 너울에 밀려 돌아왔다. 배는 내일 밀물까지 기다려 주기로 했다.
+        fx: [{ flag: shipSafe }, { arc: ship, days: 1 }, { hp: -8 }]
+
+# ── 대태풍: 이 섬에서의 마지막 시험 ──
+- id: T1
+  cat: R
+  scene: peak
+  title: 새들이 떠난다
+  text: 저녁 하늘이 새로 까맣다. 섬의 모든 새가 한 방향으로 날아간다. 바다 저편 구름의 벽이 어제보다 높다. 우기의 끝에 오는 큰 놈이다.
+  tone: bad
+  priority: true
+  when: { dayMin: 33, noArc: storm, noFlag: stormDone }
+  choices:
+    - label: 지금부터 준비한다
+      out:
+        text: 일주일. 그 안에 떠나거나, 버틸 준비를 하거나. 일지 첫 장에 크게 적었다. '태풍.'
+        fx: [{ arc: storm, days: 7 }, { leadership: 3 }]
+    - label: 새들이 간 방향을 적어 둔다
+      out:
+        text: 새들은 육지를 안다. 방향을 나무에 새겨 두었다. 배를 띄운다면 저쪽이다.
+        fx: [{ arc: storm, days: 7 }, { flag: birdWay }, { mental: 3 }]
+
+- id: T2
+  cat: R
+  scene: beach
+  title: 물러난 바다
+  text: 바다가 이상하게 멀리 물러났다. 드러난 바닥에서 물고기가 퍼덕이고, 공기가 물처럼 무겁다.
+  tone: neutral
+  priority: true
+  when: { arcLeft: { storm: 4 }, noFlag: stormSign2 }
+  choices:
+    - label: 드러난 바닥에서 먹을 것을 줍는다
+      check: { base: 65, kind: physical }
+      ok:
+        text: 양동이가 모자랄 만큼 주웠다. 바다가 이자를 미리 내는 것 같아 찜찜하다.
+        fx: [{ flag: stormSign2 }, { res: { food: 5 } }]
+      fail:
+        text: 욕심을 내다 돌아오는 물에 휩쓸렸다. 무릎이 까졌다.
+        fx: [{ flag: stormSign2 }, { res: { food: 2 } }, { hp: -8 }]
+    - label: 배를 높은 곳으로 끌어 올린다
+      need: { arc: voyage }
+      out:
+        text: 통나무를 깔고 배를 언덕까지 끌어 올렸다. 배도 숨이 찬 것 같았다.
+        fx: [{ flag: stormSign2 }, { flag: boatSafe }, { hp: -5 }]
+    - label: 불안해하는 사람들을 다독인다
+      need: { people: 2 }
+      check: { base: 55, kind: social }
+      ok:
+        text: 괜찮다고 했다. 근거는 없었지만 목소리는 괜찮았다.
+        fx: [{ flag: stormSign2 }, { trust: 8 }, { leadership: 4 }, { allMental: 5 }]
+      fail:
+        text: 괜찮다고 했다. 목소리가 떨렸다.
+        fx: [{ flag: stormSign2 }, { compMental: -4 }]
+    - label: 가만히 바라본다
+      out:
+        text: 이렇게 조용한 바다는 처음 봤다. 예쁘다고 적으려다 지웠다.
+        fx: [{ flag: stormSign2 }, { mental: 3 }]
+
+- id: T3
+  cat: R
+  scene: camp
+  title: 태풍 전야
+  text: 하늘이 누렇다. 바람이 멎었다. 섬 전체가 숨을 참고 있다. 내일, 어디에서 맞을 것인가.
+  tone: neutral
+  priority: true
+  when: { arcLeft: { storm: 1 }, noFlag: stormAt }
+  choices:
+    - label: 지어 온 집에서 버틴다
+      need: { facilityAny: [shelter, hut] }
+      out:
+        text: 우리가 지은 집이다. 우리만큼은 버틸 것이다. 못 하나하나에 손을 얹어 봤다.
+        fx: [{ flag: stormAt, value: 1 }, { mental: 5 }]
+    - label: 동굴로 옮긴다
+      need: { zone: cave }
+      out:
+        text: 마지막 짐을 동굴로 옮겼다. 캠프를 돌아보며 '이따 보자'고 했다.
+        fx: [{ flag: stormAt, value: 2 }]
+    - label: 큰 나무에 몸을 묶는다
+      out:
+        text: 섬에서 가장 굵은 나무에 줄을 감았다. 나무에게 잘 부탁한다고 했다.
+        fx: [{ flag: stormAt, value: 3 }]
+
+- id: T4
+  cat: R
+  scene: camp
+  title: 대태풍 — 바람
+  text: 왔다. 바람이 아니라 벽이다. 야자나무가 활처럼 휘고, 모래가 바늘처럼 날린다. 귀가 먹먹하다.
+  tone: bad
+  trigger: true
+  fx: [{ flag: inStorm }, { weatherNext: storm }]
+  choices:
+    - label: 벽과 지붕을 온몸으로 붙든다
+      need: { flagMin: { stormAt: 1 }, not: { flagMin: { stormAt: 2 } } }
+      check:
+        base: 30
+        kind: physical
+        mods:
+          - { facility: hut, add: 15 }
+          - { prep: storm.roof, add: 25 }
+          - { prep: storm.hands, add: 8 }
+          - { has: rope, add: 6 }
+          - { flag: typhoonReady, add: 6 }
+      ok:
+        text: 지붕이 들썩일 때마다 온몸으로 매달렸다. 집이 울었고, 나도 울었고, 집은 버텼다.
+        fx: [{ chain: T5, delay: 0 }, { hp: -4 }]
+      fail:
+        text: 지붕이 통째로 뜯겨 하늘로 올라갔다. 비가 천장이 되었다.
+        fx: [{ breakFacility: hut }, { breakFacility: shelter }, { hp: -22 }, { chain: T5, delay: 0 }]
+    - label: 동굴 안쪽으로 파고든다
+      need: { flagMin: { stormAt: 2 }, not: { flagMin: { stormAt: 3 } } }
+      check:
+        base: 55
+        kind: normal
+        mods:
+          - { prep: storm.cave, add: 28 }
+          - { prep: storm.hands, add: 6 }
+          - { hasAny: [flashlight, lighter, matches], add: 6 }
+      ok:
+        text: 동굴이 커다란 악기처럼 울었다. 바람은 입구에서 이를 갈 뿐 들어오지 못했다.
+        fx: [{ chain: T5, delay: 0 }]
+      fail:
+        text: 천장에서 돌이 떨어졌다. 어둠 속에서 서로의 이름을 불렀다.
+        fx: [{ hp: -16 }, { mental: -8 }, { chain: T5, delay: 0 }]
+    - label: 줄을 쥐고 나무에 매달린다
+      need: { any: [{ flagMin: { stormAt: 3 } }, { noFlag: stormAt }] }
+      check:
+        base: 35
+        kind: physical
+        mods:
+          - { has: rope, add: 18 }
+          - { prep: storm.hands, add: 10 }
+          - { has: tarp, add: 8 }
+      ok:
+        text: 나무가 이리저리 채찍처럼 휘었다. 눈을 감고 나이테를 세는 상상을 했다. 나무는 나를 놓지 않았다.
+        fx: [{ chain: T5, delay: 0 }, { hp: -6 }]
+      fail:
+        text: 줄 하나가 끊어졌다. 공중에서 몸이 한 바퀴 돌았다.
+        fx: [{ hp: -24 }, { status: injury }, { chain: T5, delay: 0 }]
+
+    - label: 사람들을 안쪽으로 밀어 넣고 내가 바깥을 맡는다
+      need: { people: 2 }
+      check:
+        base: 38
+        kind: physical
+        mods:
+          - { prep: storm.hands, add: 20 }
+          - { prep: storm.roof, add: 10 }
+          - { prep: storm.cave, add: 10 }
+      ok:
+        text: 등으로 바람을 받았다. 한 사람씩 세며 안으로 밀었다. 마지막에 누군가 내 팔을 잡아끌었다. 세던 숫자에 나를 빼먹었다고 했다.
+        fx: [{ chain: T5, delay: 0 }, { leadership: 10 }, { trust: 14 }, { hp: -8 }, { moment: 대태풍 속에서 모두를 먼저 들여보냈다 }]
+      fail:
+        text: 날아온 판자에 맞았다. 쓰러지면서도 문은 닫았다. 바깥에서.
+        fx: [{ chain: T5, delay: 0 }, { trust: 12 }, { leadership: 6 }, { hp: -26 }, { status: injury }]
+    - label: 바닥에 납작 엎드려 지나가기를 빈다
+      check: { base: 40, kind: luck, mods: [{ prepMin: { storm: 3 }, add: 12 }, { has: charm, add: 10 }] }
+      ok:
+        text: 모래에 얼굴을 묻고 아는 이름을 전부 불렀다. 이름이 떨어질 무렵 바람이 한풀 꺾였다.
+        fx: [{ chain: T5, delay: 0 }, { hp: -4 }]
+      fail:
+        text: 바람이 나를 종잇장처럼 뒤집었다. 몇 바퀴를 굴렀는지 모른다.
+        fx: [{ chain: T5, delay: 0 }, { hp: -20 }]
+
+- id: T5
+  cat: R
+  scene: camp
+  title: 대태풍 — 물
+  text: 바람이 조금 잦아드는가 싶더니, 바다가 언덕을 넘어왔다. 캠프가 있던 자리로 검은 물이 밀려든다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 쌓아 둔 둑 뒤에서 버틴다
+      need: { prep: storm.ditch }
+      check: { base: 62, kind: physical, mods: [{ prep: storm.high, add: 15 }, { prep: storm.hands, add: 8 }] }
+      ok:
+        text: 물은 도랑을 타고 돌아 나갔다. 손의 물집이 터졌지만, 둑은 터지지 않았다.
+        fx: [{ chain: T6, delay: 0 }]
+      fail:
+        text: 둑 한쪽이 무너졌다. 물이 허리까지 찼다가 빠졌다. 많은 것이 같이 빠졌다.
+        fx: [{ hp: -14 }, { res: { food: -4, water: -4, wood: -4, materials: -4 } }, { chain: T6, delay: 0 }]
+    - label: 높은 곳으로 기어오른다
+      check:
+        base: 45
+        kind: physical
+        mods:
+          - { prep: storm.high, add: 18 }
+          - { prep: storm.cave, add: 12 }
+          - { prep: storm.hands, add: 10 }
+          - { pet: dog, add: 5 }
+      ok:
+        text: 진흙을 네 발로 기었다. 뒤를 돌아보니 방금 있던 자리가 바다였다.
+        fx: [{ chain: T6, delay: 0 }, { hp: -4 }]
+      fail:
+        text: 물살에 발이 걸려 한참을 떠내려갔다. 야자나무 하나가 나를 받아 주었다.
+        fx: [{ hp: -18 }, { lose: random }, { chain: T6, delay: 0 }]
+    - label: 떠내려가는 사람의 손을 잡는다
+      need: { people: 2 }
+      check: { base: 45, kind: physical, mods: [{ prep: storm.hands, add: 25 }, { trustMin: 60, add: 8 }] }
+      ok:
+        text: 손목을 잡았다. 놓지 않았다. 팔이 빠질 것 같았지만, 놓지 않았다.
+        fx: [{ trust: 15 }, { leadership: 12 }, { chain: T6, delay: 0 }, { moment: 태풍 속에서 동료의 손을 놓지 않았다 }]
+      fail:
+        text: 손끝이 스쳤다. 스치기만 했다. 이름을 불렀지만 바람이 대답했다.
+        fx: [{ leave: random, how: dead }, { mental: -18 }, { hp: -8 }, { chain: T6, delay: 0 }]
+
+- id: T6
+  cat: R
+  scene: beach
+  title: 태풍이 지나간 아침
+  text: 조용하다. 하늘이 씻은 듯 파랗다. 섬은 다른 섬이 됐고, 우리는 아직 여기 있다. 멀리서 엔진 소리가 들린다. 피해를 살피러 나온 순찰선이다.
+  tone: good
+  trigger: true
+  fx: [{ unflag: inStorm }, { flag: stormDone }, { endArc: raid }]
+  choices:
+    - label: 정상의 마지막 봉화에 불을 붙인다
+      need: { prep: storm.beacon }
+      check: { base: 78, kind: luck, mods: [{ any: [{ arc: heli }, { arc: ship }], add: 12 }, { facility: signal_tower, add: 10 }] }
+      ok:
+        text: 바위 틈의 장작은 젖지 않았다. 불길이 치솟자 순찰선이 길게 뱃고동을 울렸다. 이번에는 확실히 들었다.
+        fx: [{ ending: storm_dawn }]
+      fail:
+        text: 불은 붙었지만 순찰선은 섬 반대편을 돌고 있었다. 연기가 다 탈 때까지 손을 흔들었다.
+        fx: [{ chain: T7, delay: 0 }]
+    - label: 부서진 것들로 SOS를 쓴다
+      check: { base: 30, kind: luck, mods: [{ any: [{ arc: heli }, { arc: ship }], add: 25 }, { hasAny: [flare, mirror], add: 15 }, { flag: sos, add: 8 }] }
+      ok:
+        text: 집이었던 판자로 글씨를 썼다. 순찰선이 속도를 줄였다. 집이 마지막으로 우리를 도왔다.
+        fx: [{ ending: storm_dawn }]
+      fail:
+        text: 글씨를 다 쓰기도 전에 엔진 소리가 멀어졌다.
+        fx: [{ chain: T7, delay: 0 }]
+    - label: 순찰선을 보내고 다시 집을 짓는다
+      out:
+        text: 첫 기둥부터 다시 세웠다. 섬이 나를 시험했고, 나는 남았다. 그걸로 됐다.
+        fx: [{ endArc: storm }, { ending: still_here }]
+
+- id: T7
+  cat: R
+  scene: beach
+  title: 아직 여기
+  text: 순찰선이 점이 되어 사라졌다. 남은 것은 부서진 캠프와, 부서지지 않은 우리다.
+  tone: neutral
+  trigger: true
+  choices:
+    - label: 판자 하나를 주워 든다
+      out:
+        text: 판자를 세우고 모래를 다졌다. 배는 또 올 것이다. 그때까지, 우리는 아직 여기 있다.
+        fx: [{ endArc: storm }, { ending: still_here }]
+    - label: 떠밀려 온 잔해로 배를 엮는다
+      check: { base: 40, kind: physical, mods: [{ has: axe, add: 10 }, { has: rope, add: 10 }, { flag: birdWay, add: 15 }, { flag: boatSafe, add: 20 }] }
+      ok:
+        text: 태풍이 부순 것들로 배를 엮었다. 새들이 간 방향으로, 태풍이 지나간 바다로 나아갔다. 바다는 거짓말처럼 잔잔했다.
+        fx: [{ ending: raft_home }]
+      fail:
+        text: 엮은 배는 물에 닿자마자 풀렸다. 웃음이 났다. 다시 엮으면 된다. 시간은 많다.
+        fx: [{ endArc: storm }, { ending: still_here }]
+
+# ── 고비: 처음 쓰러진 순간은 끝이 아니다 ──
+- id: X10
+  cat: R
+  title: 고비
+  text: 눈앞이 하얗다. 소리가 멀어진다. 몸이 모래에 닿는 감촉만 또렷하다. 여기서 눈을 감으면, 아마 다시 뜨지 못한다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 이를 악물고 버틴다
+      check:
+        base: 42
+        kind: luck
+        mods:
+          - { mentalMin: 50, add: 15 }
+          - { pet: any, add: 12 }
+          - { has: diary, add: 6 }
+          - { has: charm, add: 6 }
+      ok:
+        text: 아직 할 말이 남았다. 아직 먹을 것이 남았다. 아직 화낼 일이 남았다. 손가락이 하나씩 다시 움직였다.
+        fx: [{ revive: 22 }, { mental: 8 }, { moment: 죽음의 문턱에서 돌아왔다 }]
+      fail:
+        text: 파도 소리가 점점 작아졌다. 이상하게 무섭지는 않았다.
+        fx: [{ die: true }]
+    - label: 동료의 손을 붙잡는다
+      need: { people: 2 }
+      check:
+        base: 48
+        kind: luck
+        mods:
+          - { trustMin: 45, add: 15 }
+          - { trustMin: 65, add: 18 }
+          - { leadershipMin: 60, add: 8 }
+      ok:
+        text: 누군가 밤새 이마를 닦고 물을 흘려 넣었다. 눈을 뜨니 그 사람이 옆에 앉은 채 잠들어 있었다.
+        fx: [{ revive: 28 }, { trust: 10 }, { mental: 12 }, { moment: 동료들이 밤새 나를 살려 냈다 }]
+      fail:
+        text: 잡은 손이 따뜻했다. 마지막으로 느낀 것이 그거라서 다행이다.
+        fx: [{ die: true }]
+    - label: 구급상자를 연다
+      need: { has: first_aid }
+      use: first_aid
+      check: { base: 85, kind: luck }
+      ok:
+        text: 떨리는 손으로 붕대를 감고 약을 삼켰다. 설명서를 읽을 정신은 없었다. 몸이 알아서 읽었다.
+        fx: [{ revive: 32 }, { cure: injury }, { found: first_aid }]
+      fail:
+        text: 뚜껑을 여는 데 힘을 다 썼다.
+        fx: [{ die: true }]
+    - label: 항생제를 삼킨다
+      need: { has: antibiotics }
+      use: antibiotics
+      check: { base: 85, kind: luck, mods: [{ status: infection, add: 10 }] }
+      ok:
+        text: 쓴 알약이 목을 긁고 내려갔다. 밤이 깊어지자 열이 빠져나가는 소리가 들리는 것 같았다.
+        fx: [{ revive: 30 }, { cure: infection }]
+      fail:
+        text: 약은 늦게 왔고 열은 빨리 왔다.
+        fx: [{ die: true }]
+    - label: 마지막 물과 식량을 입에 넣는다
+      need: { any: [{ res: { water: 1 } }, { res: { food: 1 } }, { res: { ramen: 1 } }] }
+      check: { base: 62, kind: luck, mods: [{ res: { water: 2 }, add: 8 }, { res: { ramen: 1 }, add: 8 }] }
+      ok:
+        text: 한 모금, 한 입. 씹고 삼키는 일이 이렇게 큰일인 줄 몰랐다. 몸이 조금씩 나에게 돌아왔다.
+        fx: [{ res: { water: -1, food: -1 } }, { revive: 22 }]
+      fail:
+        text: 삼킬 힘이 남아 있지 않았다.
+        fx: [{ die: true }]
+    - label: 눈을 감는다
+      out:
+        text: 파도가 발끝을 적셨다. 오늘은 여기까지 적는다.
+        fx: [{ die: true }]
+
+- id: X14
+  cat: R
+  scene: jungle
+  prop: footprints
+  title: 돌아갈 길이 없다
+  text: 같은 나무를 세 번째 만났다. 다리에 힘이 없고 해가 기운다. 온 길도 갈 길도 보이지 않는다. 정글이 입을 다물고 있다.
+  tone: bad
+  trigger: true
+  choices:
+    - label: 내 발자국을 되짚는다
+      check: { base: 45, kind: luck, mods: [{ pet: dog, add: 25 }, { flag: shortcut, add: 10 }, { weather: [rain, storm, fog], add: -15 }] }
+      ok:
+        text: 진흙에 남은 발자국을 하나씩 거꾸로 밟았다. 파도 소리가 들렸을 때는 무릎을 꿇었다.
+        fx: [{ hp: -2 }, { mental: 5 }]
+      fail:
+        text: 발자국이 끊겼다. 거기서부터는 아무도 걸은 적 없는 숲이었다.
+        fx: [{ ending: lost }]
+    - label: 호루라기를 분다
+      need: { has: whistle }
+      check: { base: 60, kind: luck, mods: [{ people: 2, add: 25 }, { pet: dog, add: 10 }] }
+      ok:
+        text: 삑, 삑, 삑. 한참 뒤 저쪽에서 대답이 왔다. 사람인지 새인지 모르지만 그쪽으로 걸었다. 캠프였다.
+        fx: [{ mental: 6 }, { found: whistle }]
+      fail:
+        text: 호루라기 소리를 정글이 다 먹어 버렸다.
+        fx: [{ ending: lost }]
+    - label: 높은 나무에 올라 별을 본다
+      check: { base: 40, kind: physical, mods: [{ has: rope, add: 15 }, { weather: [sunny, hot], add: 15 }, { zone: peak, add: 10 }] }
+      ok:
+        text: 나무 꼭대기에서 바다를 봤다. 달빛이 깔린 쪽으로 밤새 걸었다.
+        fx: [{ hp: -4 }, { skipActions: 1 }]
+      fail:
+        text: 가지가 부러졌다. 하늘이 멀어졌다.
+        fx: [{ ending: lost }]
+
+- id: X15
+  cat: R
+  prop: volleyball
+  scene: camp
+  title: 그만 쉬라는 목소리
+  text: 이틀째 아무것도 느껴지지 않는다. 배구공이, 혹은 배구공 비슷한 무엇이 말한다. "이제 그만 쉬어도 돼." 다정한 목소리다. 그게 무섭다.
+  tone: bad
+  time: morning
+  trigger: true
+  choices:
+    - label: 사람에게 털어놓는다
+      need: { people: 2 }
+      check: { base: 65, kind: social, mods: [{ trustMin: 50, add: 15 }] }
+      ok:
+        text: 말이 두서없이 쏟아졌다. 듣던 사람이 조용히 물을 건넸다. 목소리가 하나 줄었다.
+        fx: [{ mental: 30 }, { trust: 5 }]
+      fail:
+        text: 말이 나오지 않았다. 옆에 앉아 있어 주는 것만으로도 조금 나았다.
+        fx: [{ mental: 10 }]
+    - label: 일기장에 전부 쏟아 낸다
+      need: { has: diary }
+      out:
+        text: 열 장을 썼다. 열한 장째에 처음으로 '내일'이라는 단어를 썼다.
+        fx: [{ mental: 25 }]
+    - label: 파도에 대고 소리친다
+      check: { base: 50, kind: luck, mods: [{ pet: any, add: 20 }, { weather: [sunny], add: 10 }] }
+      ok:
+        text: 목이 쉬도록 소리를 질렀다. 바다는 화내지 않았다. 속이 조금 비었다.
+        fx: [{ mental: 18 }]
+      fail:
+        text: 소리를 질렀지만 내 목소리가 남의 것처럼 들렸다.
+        fx: [{ mental: 3 }]
+    - label: 그 말을 듣는다
+      out:
+        text: 고개를 끄덕였다. 배구공도 고개를 끄덕였다. 바다 쪽으로 걸어가 모래에 누웠다. 편했다.
+        fx: [{ ending: madness }]

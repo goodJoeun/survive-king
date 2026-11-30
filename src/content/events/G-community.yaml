@@ -35,15 +35,15 @@
     - label: 투표로 정한다
       out:
         text: 손을 들어 정하기로 했다. 첫 안건 '투표로 정할지'는 투표로 통과됐다.
-        fx: [{ rule: vote }, { trust: 8 }]
+        fx: [{ rule: vote }, { trust: 8 }, { leader: vote }]
     - label: 내가 리더가 된다
       out:
         text: 내가 리더다. 아무도 반대하지 않았다. 아직은.
-        fx: [{ rule: leader }, { mental: 6 }, { trust: -5 }]
+        fx: [{ rule: leader }, { mental: 6 }, { trust: -5 }, { leader: me }, { leadership: 6 }]
     - label: 제비뽑기로 정한다
       out:
         text: 앞으로 중요한 결정은 제비뽑기로 한다. 운명에 맡기는 민주주의.
-        fx: [{ rule: lottery }, { compMental: 5 }]
+        fx: [{ rule: lottery }, { compMental: 5 }, { leader: lottery }]
 
 - id: G3
   cat: G
@@ -81,15 +81,15 @@
     - label: '"컵라면 공화국"'
       out:
         text: 만장일치로 컵라면 공화국이 됐다. 국기는 컵라면 뚜껑이다.
-        fx: [{ flag: islandNamed }, { allMental: 12 }]
+        fx: [{ flag: islandNamed, value: 1 }, { allMental: 12 }]
     - label: '"희망섬"'
       out:
         text: 희망섬. 이름을 부를 때마다 조금씩 진짜 희망이 생긴다.
-        fx: [{ flag: islandNamed }, { allMental: 12 }]
+        fx: [{ flag: islandNamed, value: 2 }, { allMental: 12 }]
     - label: '"여기가어디섬"'
       out:
         text: 여기가어디섬. 지도에 올라간다면 가장 정직한 이름일 것이다.
-        fx: [{ flag: islandNamed }, { allMental: 12 }]
+        fx: [{ flag: islandNamed, value: 3 }, { allMental: 12 }]
 
 - id: G5
   cat: G
@@ -131,11 +131,11 @@
       need: { rule: exile }
       out:
         text: 규칙대로 {actor}를 추방했다. 정글로 걸어가는 뒷모습이 작았다.
-        fx: [{ leave: actor }, { trust: 5 }, { mental: -5 }]
+        fx: [{ leave: actor, how: expelled }, { trust: 5 }, { leadership: 4 }, { mental: -5 }]
     - label: 노동형
       out:
         text: '{actor}는 열흘간 자재를 모으기로 했다. 벌써 판자를 한 무더기 가져왔다.'
-        fx: [{ res: { materials: 4 } }, { trust: 5 }]
+        fx: [{ res: { materials: 4 } }, { trust: 5 }, { leadership: 3 }]
     - label: 용서
       out:
         text: 용서했다. {actor}가 울었다. 다음 날 식량이 또 줄었지만, 아마 우연일 것이다.
@@ -145,7 +145,7 @@
       check: { base: 50, kind: luck }
       ok:
         text: 투표 결과 추방. 민주주의는 냉정했다.
-        fx: [{ leave: actor }]
+        fx: [{ leave: actor, how: expelled }]
       fail:
         text: 투표 결과, 어째서인지 내가 추방될 뻔했다. 재검표로 겨우 살았다.
         fx: [{ mental: -8 }, { trust: -5 }]

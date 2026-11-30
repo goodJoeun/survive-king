@@ -12,20 +12,24 @@ export const WEATHERS: Weather[] = ['sunny', 'cloudy', 'rain', 'storm', 'hot', '
 export type ZoneId = 'beach' | 'palm' | 'jungle' | 'cave' | 'peak' | 'wreck';
 export const ZONE_IDS: ZoneId[] = ['beach', 'palm', 'jungle', 'cave', 'peak', 'wreck'];
 
-/** 사건 무대 배경: 캠프(해변 거점) 또는 구역 하나 */
-export type SceneId = 'camp' | ZoneId;
-export const SCENE_IDS: SceneId[] = ['camp', ...ZONE_IDS];
+/** 사건 무대 배경: 캠프(해변 거점), 구역 하나, 또는 항해 중인 바다 */
+export type SceneId = 'camp' | ZoneId | 'sea';
+export const SCENE_IDS: SceneId[] = ['camp', ...ZONE_IDS, 'sea'];
 
 /** 사건 무대에 세우는 소품 (src/island/islandArt.ts 의 PROPS) */
 export const PROP_IDS = [
   'castaway', 'crewman', 'hermit', 'boar', 'monkey', 'snake', 'bats', 'turtle', 'crabs', 'shark', 'whale',
   'ship', 'pirate', 'plane', 'meteor', 'bottle', 'crate', 'chest', 'mushroom', 'statue', 'footprints', 'sos',
-  'volleyball',
+  'volleyball', 'helicopter', 'lantern', 'lights',
 ] as const;
 export type PropId = (typeof PROP_IDS)[number];
 
 export type StatusId = 'injury' | 'heatstroke' | 'poisoning' | 'infection' | 'depression';
 export const STATUS_IDS: StatusId[] = ['injury', 'heatstroke', 'poisoning', 'infection', 'depression'];
+
+/** 해적의 끄나풀: 숨어 있다 / 나만 안다 / 모두 안다 / 이쪽으로 돌아섰다 */
+export type SpyState = 'hidden' | 'known' | 'exposed' | 'turned';
+export const SPY_STATES: SpyState[] = ['hidden', 'known', 'exposed', 'turned'];
 
 export type Trait = 'diligent' | 'lazy' | 'thief' | 'liar';
 export const TRAITS: Trait[] = ['diligent', 'lazy', 'thief', 'liar'];
@@ -144,6 +148,42 @@ export interface RecipeDef {
   wear?: number;
 }
 
+/** 국면(대단원): 결말로 가는 준비 기간 (src/content/arcs.yaml) */
+export type ArcId = 'heli' | 'ship' | 'raid' | 'voyage' | 'village' | 'home' | 'star' | 'storm';
+export const ARC_IDS: ArcId[] = ['heli', 'ship', 'raid', 'voyage', 'village', 'home', 'star', 'storm'];
+
+/** 국면 동안 할 수 있는 준비 하나 */
+export interface ArcPrep {
+  id: string;
+  label: string;
+  emoji: string;
+  place: 'camp' | ZoneId;
+  minutes: number;
+  effort: 0 | 1 | 2;
+  cost?: Partial<Record<ResId, number>>;
+  /** 만족하지 않으면 목록에 나오지 않는다 */
+  need?: Cond;
+  desc: string;
+  /** 마쳤을 때의 문장 */
+  text: string;
+  fx?: Effect[];
+}
+
+export interface ArcDef {
+  id: ArcId;
+  name: string;
+  emoji: string;
+  /** 띠에 보이는 한 줄: 지금 무엇을 앞두고 있는가 */
+  desc: string;
+  /** 정해진 날에 나오는 사건. 없으면 기한 없는 국면(출항 준비) */
+  final?: string;
+  /** good 기다리는 일 / bad 닥쳐오는 일 */
+  tone: 'good' | 'bad';
+  /** 에필로그에 남는 한 줄 */
+  epilogue: string;
+  prep: ArcPrep[];
+}
+
 export interface FacilityDef {
   id: FacilityId;
   name: string;
@@ -240,6 +280,30 @@ export interface Cond {
   stage?: number;
   path?: 'escape' | 'settle' | 'none';
   job?: JobId;
+  /** 진행 중인 국면 (배열이면 하나라도) */
+  arc?: ArcId | ArcId[];
+  noArc?: ArcId | ArcId[];
+  /** 국면의 남은 날이 이 값 이하 */
+  arcLeft?: Partial<Record<ArcId, number>>;
+  /** 마친 준비 '국면.준비' (배열이면 전부) */
+  prep?: string | string[];
+  /** 국면마다 마친 준비 개수 최소 */
+  prepMin?: Partial<Record<ArcId, number>>;
+  leadershipMin?: number;
+  leadershipMax?: number;
+  /** 동료들의 평균 신뢰 최소 (동료가 없으면 거짓) */
+  trustMin?: number;
+  /** 사건 주인공의 신뢰 최소 */
+  actorTrustMin?: number;
+  /** 지금 무리의 리더가 나인가 */
+  leader?: 'me' | 'other';
+  /** 일행 속 해적의 끄나풀이 이 상태인가. none 이면 끄나풀이 없다 */
+  spy?: SpyState | SpyState[] | 'none';
+  actorSpy?: boolean;
+  /** 항해 중인가 */
+  voyage?: boolean;
+  /** 뗏목의 남은 선체 최대 */
+  hullMax?: number;
   /** 무작위 관문 0~1 */
   chance?: number;
   /** 하위 조건 중 하나라도 */
@@ -247,7 +311,8 @@ export interface Cond {
   not?: Cond;
 }
 
-export type CheckKind = 'physical' | 'social' | 'luck' | 'normal';
+/** vote: 리더십과 신뢰로 갈리는 투표 / voyage: 남은 거리와 선체로 갈리는 항해의 끝 */
+export type CheckKind = 'physical' | 'social' | 'luck' | 'normal' | 'vote' | 'voyage';
 
 export interface Mod extends Cond {
   add: number;
@@ -289,7 +354,7 @@ export interface ChoiceDef {
   hint?: string;
 }
 
-export type EventCat = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'L' | 'X';
+export type EventCat = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'L' | 'X' | 'R' | 'S' | 'V';
 
 export interface EventDef {
   id: string;
@@ -307,7 +372,7 @@ export interface EventDef {
   priority?: boolean;
   /** morning: 행동 전에 등장 / evening(기본): 행동 뒤 */
   time?: 'morning' | 'evening';
-  /** 사건 주인공 동료: any | prefer:<trait> | <trait> */
+  /** 사건 주인공 동료: any | prefer:<trait> | <trait> | spy(끄나풀) | innocent(끄나풀이 아닌 동료) */
   actor?: string;
   /** 카드가 나타나는 순간 적용 */
   fx?: Effect[];

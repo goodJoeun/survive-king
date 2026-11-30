@@ -34,6 +34,7 @@ describe('거점을 빼앗김', () => {
 
   it('쫓겨난 뒤 다시 일어서기 전에 쓰러지면 거점을 빼앗김, 버텨 내면 평범한 죽음', () => {
     const s = run();
+    s.flags.lastStand = 1; // 고비(X10)는 이미 한 번 넘겼다
     applyEffects(makeCtx(s), [{ exile: 'pirates' }]);
     player(s).health = 0;
     player(s).hunger = 0;
@@ -41,6 +42,7 @@ describe('거점을 빼앗김', () => {
     expect(s.pendingEnding?.id).toBe('base_lost');
 
     const t = run();
+    t.flags.lastStand = 1;
     applyEffects(makeCtx(t), [{ exile: 'pirates' }]);
     t.day += BALANCE.exileDays + 1;
     player(t).health = 0;
@@ -51,14 +53,17 @@ describe('거점을 빼앗김', () => {
 });
 
 describe('정착 엔딩은 직접 고른다', () => {
-  it('마을 조건이 갖춰지면 구조선 앞 투표 사건이 열린다', () => {
+  it('마을 조건이 갖춰지면 선포를 준비하고, 구조선 앞 투표에서 결정한다', () => {
     const s = run();
+    const start = content.eventMap['X11'];
     const vote = content.eventMap['X8'];
-    expect(evalCond(makeCtx(s), vote.when)).toBe(false);
+    expect(evalCond(makeCtx(s), start.when)).toBe(false);
     s.facilities = ['garden', 'town_hall'];
     s.rules = ['ration', 'work', 'vote', 'leader', 'lottery'] as RunState['rules'];
     s.people.push({ ...player(s), id: 'a', isPlayer: false }, { ...player(s), id: 'b', isPlayer: false });
-    expect(evalCond(makeCtx(s), vote.when)).toBe(true);
+    expect(evalCond(makeCtx(s), start.when)).toBe(true);
+    expect(JSON.stringify(start.choices)).not.toContain('"ending"');
+    expect(content.arcMap.village.final).toBe('X8');
     const json = JSON.stringify(vote.choices);
     expect(json).toContain('"ending":"village"');
     expect(json).toContain('"ending":"rescue"');
@@ -71,7 +76,9 @@ describe('정착 엔딩은 직접 고른다', () => {
     expect(evalCond(makeCtx(s), morning.when)).toBe(false);
     s.day = 30;
     expect(evalCond(makeCtx(s), morning.when)).toBe(true);
-    expect(morning.choices.some((c) => !JSON.stringify(c).includes('ending'))).toBe(true);
+    expect(JSON.stringify(morning.choices)).not.toContain('"ending"');
+    expect(content.arcMap.home.final).toBe('X13');
+    expect(JSON.stringify(content.eventMap['X13'].choices)).toContain('"ending":"paradise"');
   });
 });
 

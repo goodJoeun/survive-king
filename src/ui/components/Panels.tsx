@@ -44,7 +44,7 @@ import { previewRoute } from './IslandMap';
 const actionSound: Record<ActionOption['kind'], Sfx> = {
   travel: 'step', explore: 'step', survey: 'search', task: 'gather', fish: 'water',
   build: 'build', signal: 'signal', rest: 'rest', rule: 'page', distill: 'water',
-  dig: 'gather', voyage: 'water', consume: 'pickup', night: 'embers', craft: 'build',
+  dig: 'gather', voyage: 'water', consume: 'pickup', night: 'embers', craft: 'build', prep: 'build', people: 'page',
 };
 
 type OnChange = (r: RunState) => void;
@@ -223,7 +223,9 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
       <div className="event-meta">
         <span className="chip">{CAT_NAME[v.cat] ?? v.cat}</span>
         <span className="muted small">
-          {run.phase === 'morning'
+          {run.phase === 'voyage'
+            ? `바다 위 · ${run.day - (run.voyage?.startDay ?? run.day)}일째`
+            : run.phase === 'morning'
             ? `아침 · ${fmtClock(DAWN + 15)}`
             : run.phase === 'field'
               ? `${fmtClock(run.clock)} · ${PLACE_NAMES[run.loc]}에서 · ⏱ 30분쯤`
@@ -233,6 +235,15 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
       <EventStage run={run} />
       <h3 className="event-title">{v.title}</h3>
       <p className="event-text">{v.text}</p>
+      {v.notes && !r && (
+        <ul className="notes">
+          {v.notes.map((n, i) => (
+            <li key={i}>
+              <PixelText text={n} />
+            </li>
+          ))}
+        </ul>
+      )}
       {!r && (
         <div className="choices">
           {v.choices.map((c, idx) => (
@@ -269,7 +280,9 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
           {r.notes && r.notes.length > 0 && (
             <ul className="notes">
               {r.notes.map((n, i) => (
-                <li key={i}>{n}</li>
+                <li key={i}>
+                  <PixelText text={n} />
+                </li>
               ))}
             </ul>
           )}
@@ -433,7 +446,7 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
     setConfirm(null);
     const { state, report: rep } = performAction(run, o.kind, o.arg);
     play(state === run ? 'denied' : actionSound[o.kind]);
-    const gained = Object.entries(rep.deltas).some(([k, v]) => v > 0 && !['hunger', 'thirst', 'health', 'mental'].includes(k));
+    const gained = Object.entries(rep.deltas).some(([k, v]) => v > 0 && !['hunger', 'thirst', 'health', 'mental', 'leadership'].includes(k));
     if (gained) play('pickup', 0.24);
     if (state.weather !== run.weather) play('weather', 0.36);
     onChange(state);
@@ -530,7 +543,9 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
           {report.notes.length > 0 && (
             <ul className="notes">
               {report.notes.map((n, i) => (
-                <li key={i}>{n}</li>
+                <li key={i}>
+                  <PixelText text={n} />
+                </li>
               ))}
             </ul>
           )}
@@ -553,7 +568,7 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
               const me = run.people[0];
               const alert = g.kind === 'body' && (me.thirst < 30 || me.hunger < 30) && g.options.some((o) => !o.disabled);
               return (
-                <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => setTab(g.kind)}>
+                <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === 'prep' ? 'tab-prep' : ''} ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => setTab(g.kind)}>
                   <ItemSymbol symbol={g.emoji} size={18} /> {g.label}
                   {alert && (
                     <span className="tab-alert" aria-label="목마르거나 배고프다">

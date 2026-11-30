@@ -5,6 +5,8 @@
 import { content } from '../content';
 import type { RunState } from './state';
 import { companions, hasItem } from './state';
+import { fullyPrepared } from './epilogue';
+import { leadershipOf } from './party';
 
 export interface TitleDef {
   id: string;
@@ -35,6 +37,12 @@ export const TITLES: TitleDef[] = [
     desc: '예비역으로 섬 벗어나기 (개인 목표)',
     test: (s, e) => s.job === 'reservist' && grade(e) !== 'dead' && (branch(e) === 'rescue' || branch(e) === 'escape' || e === 'memoir'),
   },
+  { id: 'prepared', name: '준비된 결말', desc: '국면의 준비를 하나도 빠짐없이 마치고 살아남기', test: (s, e) => grade(e) !== 'dead' && fullyPrepared(s) },
+  { id: 'lantern', name: '등불을 끈 사람', desc: '일행 속 해적의 끄나풀을 알아채기', test: (s) => s.seen.S5 !== undefined || s.seen.S7 !== undefined },
+  { id: 'repelled', name: '해적도 돌아간 섬', desc: '해적의 상륙을 막아 내기', test: (s) => s.moments.some((m) => m.text.includes('해적의 상륙을 막아') || m.text.includes('해적선을 손에')) },
+  { id: 'center', name: '섬의 구심점', desc: '동료와 함께, 리더십 75 이상으로 결말을 맞기', test: (s) => companions(s).length > 0 && leadershipOf(s) >= 75 },
+  { id: 'moonlight', name: '달밤의 도망자', desc: '캠프를 버리고 몰래 떠나기', test: (s) => !!s.flags.hideout },
+  { id: 'twice', name: '두 번 사는 사람', desc: '고비를 넘기고 살아서 결말을 맞기', test: (s, e) => !!s.flags.lastStand && grade(e) !== 'dead' },
   { id: 'one_day', name: '1일 천하', desc: '사흘 안에 죽기', test: (s, e) => grade(e) === 'dead' && s.day <= 3 },
   { id: 'speedrun', name: '스피드런', desc: '열흘 안에 구조·탈출', test: (s, e) => grade(e) !== 'dead' && s.day <= 10 && ['rescue', 'escape'].includes(branch(e) ?? '') },
   { id: 'ramen', name: '컵라면으로 버틴 자', desc: '컵라면을 5개 이상 먹기', test: (s) => s.stats.ramenEaten >= 5 },

@@ -7,15 +7,15 @@
   title: 무인도 방송
   text: 스마트폰에 신호가 한 칸 떴다! 태양광 충전기로 배터리도 넉넉하다.
   tone: good
-  when: { has: [smartphone, solar_charger], chance: 0.1 }
+  when: { has: [smartphone, solar_charger], chance: 0.1, noArc: star }
   repeat: 1
   choices:
     - label: 섬 생활 영상을 올린다
       out:
         cases:
           - when: { flagMin: { uploads: 2 } }
-            text: 세 번째 영상이 폭발했다. 댓글이 수만 개. 방송국 헬기가 섬 위를 돈다.
-            fx: [{ inc: uploads }, { ending: star }, { found: smartphone }]
+            text: 세 번째 영상이 폭발했다. 댓글이 수만 개. 맨 위 댓글은 방송국이다. "이틀 뒤 배로 찾아뵙겠습니다. 머리는 감지 마세요."
+            fx: [{ inc: uploads }, { arc: star, days: 2 }, { allMental: 10 }, { found: smartphone }]
           - text: '영상을 올렸다. 조회수가 오른다. 첫 댓글: "연출 아님?"'
             fx: [{ inc: uploads }, { mental: 10 }, { found: smartphone }]
     - label: 가족에게 위치를 보낸다
