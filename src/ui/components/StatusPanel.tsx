@@ -10,7 +10,7 @@ import { GAUGE_INFO, type Person, RES_INFO, type RunState, STATUS_INFO, TRAIT_IN
 /** 숫자 대신 몸이 느끼는 말 (높은 쪽부터: 70 / 40 / 20 / 그 아래) */
 const FEEL: Record<'hunger' | 'thirst' | 'health' | 'mental', [string, string, string, string]> = {
   hunger: ['든든함', '출출함', '배고픔', '굶주림'],
-  thirst: ['촉촉함', '목마름', '갈증', '탈수 직전'],
+  thirst: ['촉촉함', '목마름', '바싹 마름', '탈수 직전'],
   health: ['멀쩡함', '지침', '비틀거림', '위독'],
   mental: ['의욕', '그럭저럭', '울적함', '무너짐'],
 };
@@ -59,11 +59,16 @@ export default function StatusPanel({ run }: { run: RunState }) {
           <PersonGauges p={p} />
         </div>
         {p.statuses.length > 0 && (
-          <div className="chips">
+          <div className="status-list">
             {p.statuses.map((st) => (
-              <span key={st.id} className="chip chip-bad" title={STATUS_INFO[st.id].desc}>
-                <ItemIcon id={STATUS_ART[st.id]} size={16} /> {STATUS_INFO[st.id].name}
-              </span>
+              <div key={st.id} className="status-row">
+                <span className="chip chip-bad">
+                  <ItemIcon id={STATUS_ART[st.id]} size={16} /> {STATUS_INFO[st.id].name}
+                  <small> · {st.days + 1}일째</small>
+                </span>
+                <small className="status-desc">{STATUS_INFO[st.id].desc}</small>
+                <small className="status-cure">치료: {STATUS_INFO[st.id].cure}</small>
+              </div>
             ))}
           </div>
         )}
@@ -82,8 +87,8 @@ export default function StatusPanel({ run }: { run: RunState }) {
                 )}
               </span>
               <div className="mate-gauges">
-                <Gauge compact label="🍖" name="허기" value={m.hunger} />
-                <Gauge compact label="💧" name="갈증" value={m.thirst} />
+                <Gauge compact label="🍖" name="배부름" value={m.hunger} />
+                <Gauge compact label="💧" name="수분" value={m.thirst} />
                 <Gauge compact label="❤️" name="체력" value={m.health} />
                 <Gauge compact label="🧠" name="멘탈" value={m.mental} />
                 <Gauge compact label="🤝" name="신뢰" value={m.trust} />
@@ -99,7 +104,7 @@ export default function StatusPanel({ run }: { run: RunState }) {
               </span>
               {run.pet.alive && !run.pet.missing && (
                 <div className="mate-gauges">
-                  <Gauge compact label="🍖" name="허기" value={run.pet.hunger} />
+                  <Gauge compact label="🍖" name="배부름" value={run.pet.hunger} />
                   <Gauge compact label="❤️" name="체력" value={run.pet.health} />
                 </div>
               )}

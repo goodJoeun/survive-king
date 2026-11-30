@@ -4,10 +4,10 @@
  * 모든 공개 함수는 RunState를 받아 새 RunState를 돌려준다 (입력은 바꾸지 않는다).
  */
 import { content } from '../content';
-import type { Difficulty, EventDef, JobId, ResId, Weather } from '../content/types';
+import type { ChoiceDef, Cond, Difficulty, EventDef, JobId, Outcome, ResId, Weather } from '../content/types';
 import { WEATHERS, ZONE_IDS } from '../content/types';
 import { Rng } from '../core/rng';
-import { addLine, pickLine } from './journal';
+import { addLine, fixJosa, pickLine } from './journal';
 import {
   addStatus,
   applyEffects,
@@ -16,6 +16,7 @@ import {
   commit,
   computeChance,
   convertConsumable,
+  creditItem,
   type Ctx,
   cureStatus,
   eul,
@@ -43,6 +44,7 @@ import {
   STATUS_INFO,
   WEATHER_INFO,
   baseStage,
+  boardingBonus,
   clamp,
   companions,
   hasItem,
@@ -51,7 +53,7 @@ import {
 import { computeTitles } from './titles';
 import { wearCraftedTools } from './craft';
 import { passTime, returnToCamp } from './actions';
-import { DAY_START, SUNSET, WEATHER_SHIFTS, fmtClock } from './world';
+import { DAY_START, SUNSET, WEATHER_SHIFTS, fmtClock, fmtDuration } from './world';
 
 const clone = (s: RunState): RunState => structuredClone(s);
 
@@ -132,9 +134,12 @@ export function createRun(o: NewRunOptions): RunState {
     journal: [],
     page: { day: 1, weather: 'sunny', lines: [], deltas: {} },
     moments: [],
-    stats: { ramenEaten: 0, crits: 0, fumbles: 0, explored: 0, built: 0, fish: 0, checks: 0, companionsLost: 0 },
+    stats: { ramenEaten: 0, crits: 0, fumbles: 0, explored: 0, built: 0, fish: 0, checks: 0, companionsLost: 0, itemHelps: {} },
     discoveries: [],
     fedToday: false,
+    seenCount: {},
+    alerts: [],
+    usedToday: [],
   };
   const s = blank;
   const ctx = makeCtx(s);
@@ -186,6 +191,15 @@ export function createRun(o: NewRunOptions): RunState {
     s.pet.health = 60;
     markFound(ctx, 'chocolate');
   }
+  // 일찍 탄 보상: 구명보트 비상 보관함
+  if (!o.drifted) {
+    const b = boardingBonus(o.prepTimeLeft);
+    if (b.water + b.food > 0) {
+      s.res.water += b.water;
+      s.res.food += b.food;
+      addLine(s, `일찍 탄 덕에 구명보트 비상 보관함을 챙겼다 (물 ${b.water}, 식량 ${b.food}).`, 'bonus');
+    }
+  }
   const summary = Object.entries(s.res)
     .filter(([, v]) => v > 0)
     .map(([k, v]) => `${({ water: '물', food: '식량', ramen: '컵라면', rice: '쌀', wood: '땔감', materials: '자재', gold: '금화' } as Record<string, string>)[k]} ${v}`)
@@ -198,7 +212,7 @@ export function createRun(o: NewRunOptions): RunState {
 
 // ─────────────── 하루 시작 ───────────────
 
-function rollWeather(ctx: Ctx): Weather {
+function rollWeather(ctx: Ctx, yesterday: Weather): Weather {
   const s = ctx.s;
   if (s.day === 1) return ctx.rng.chance(0.6) ? 'sunny' : 'cloudy';
   const w: Record<Weather, number> = {
@@ -209,17 +223,26 @@ function rollWeather(ctx: Ctx): Weather {
     hot: 14,
     fog: 10,
   };
+  // 궂은 날씨는 잇달아 오지 않게: 어제와 같으면 확 줄이고, 최근 나흘에 두 번 왔으면 쉰다
+  const recent = s.journal.slice(-4).map((p) => p.weather);
+  for (const k of ['fog', 'hot', 'storm'] as const) {
+    if (yesterday === k) w[k] *= 0.2;
+    if (recent.filter((x) => x === k).length >= 2) w[k] = 0;
+  }
   return ctx.rng.weighted(Object.keys(w) as Weather[], (k) => w[k])!;
 }
 
 function startDay(s: RunState, first = false): void {
   const ctx = makeCtx(s);
   if (!first) s.day++;
-  s.weather = s.forcedWeather ?? rollWeather(ctx);
+  s.weather = s.forcedWeather ?? rollWeather(ctx, s.page.weather);
   s.forcedWeather = undefined;
   s.today = [];
   s.flags.labor = 0;
   delete s.flags.adviceMod;
+  s.alerts = [];
+  s.usedToday = [];
+  s.held = undefined;
   s.page = { day: s.day, weather: s.weather, lines: s.page.day === s.day ? s.page.lines : [], deltas: s.page.day === s.day ? s.page.deltas : {} };
   s.dayBad = false;
   s.dayGood = false;
@@ -237,14 +260,21 @@ function startDay(s: RunState, first = false): void {
   s.timeline = [];
   s.walkedToday = [];
   s.flags.workMin = 0;
-  // 밤사이 열매가 다시 열리고 파도가 새 표류물을 가져온다
-  for (const k of Object.keys(s.flags)) if (k.startsWith('hv_')) delete s.flags[k];
+  // 밤사이 열매가 다시 열리고 파도가 새 표류물을 가져온다. 많이 훑은 곳은 하룻밤에 다 차지 않는다
+  const regrow = BALANCE.harvestRegrow * (s.weather === 'rain' || s.weather === 'storm' ? 1.5 : 1);
+  for (const k of Object.keys(s.flags)) {
+    if (!k.startsWith('hv_')) continue;
+    const left = s.flags[k] - regrow;
+    if (left > 0.01) s.flags[k] = left;
+    else delete s.flags[k];
+  }
   s.flags.fieldEvents = 0;
   s.dayEnd = SUNSET;
   let start = DAY_START + s.skipNext * 180;
   if (s.job === 'office' && ctx.rng.chance(0.3)) {
     s.dayEnd += 90;
     addLine(s, '야근 체질 발동. 오늘은 해가 져도 한 시간 반은 더 버틸 수 있다.', 'bonus');
+    s.alerts.push('🧑‍💼 회사원 특성 「야근 체질」 발동! 오늘은 해가 져도 한 시간 반 더 움직인다');
   }
   if (s.skipNext > 0) addLine(s, `몸이 말을 듣지 않아 ${fmtClock(start)}이 되어서야 겨우 일어났다.`, 'alert');
   s.skipNext = 0;
@@ -273,7 +303,9 @@ function startDay(s: RunState, first = false): void {
     const advice = ctx.rng.pick(content.lines.expert_advice as string[]);
     const right = ctx.rng.chance(0.5);
     s.flags.adviceMod = right ? 8 : -8;
-    addLine(s, pickLine(ctx, right ? 'night.expert_right' : 'night.expert_wrong', { name: expert.name, advice }), 'bonus');
+    const line = pickLine(ctx, right ? 'night.expert_right' : 'night.expert_wrong', { name: expert.name, advice });
+    addLine(s, line, 'bonus');
+    s.alerts.push(`🤓 ${line} (오늘 판정 ${right ? '+8' : '-8'}%)`);
   }
 
   // 예정된 연쇄 사건
@@ -379,6 +411,9 @@ function setCurrent(ctx: Ctx, id: string): void {
   }
   s.current = { id, actorId: actorId || undefined };
   s.seen[id] = s.day;
+  s.seenCount ??= {};
+  s.seenCount[id] = (s.seenCount[id] ?? 0) + 1;
+  s.held = undefined;
   if (def.fx) {
     const actor = s.people.find((p) => p.id === actorId);
     const sub = { ...ctx, actor, notes: [] as string[], deltas: {} };
@@ -421,6 +456,60 @@ export interface ChoiceView {
   disabled?: string;
   hint?: string;
   usesItem?: string;
+  /** 물건·시설이 없어 잠긴 선택지: "🔒 항생제가 있다면…" (다음 판에 챙길 이유) */
+  locked?: string;
+  /** 고르면 확실히 드는 대가 (행동 소모 등) */
+  tags?: string[];
+}
+
+/** need 조건 중 '가진 것'(물건·시설·반려동물·자원) 때문에만 막혔으면 이유를, 다른 이유로 막혔으면 null */
+function lockReason(ctx: Ctx, need: Cond): { locked?: string; short?: string } | null {
+  const s = ctx.s;
+  const { has, hasAny, facility, facilityAny, pet, res, ...rest } = need;
+  if (Object.keys(rest).length && !evalCond(ctx, stripChance(rest))) return null;
+  const arr = <T,>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+  const missing: string[] = [];
+  const missingItems = arr(has).filter((id) => !hasItem(s, id));
+  if (missingItems.length) missing.push(missingItems.map((id) => content.itemMap[id]?.name ?? id).join('·'));
+  if (hasAny && !hasAny.some((id) => hasItem(s, id))) missing.push(hasAny.map((id) => content.itemMap[id]?.name ?? id).join('·'));
+  const missingFac = arr(facility).filter((f) => !s.facilities.includes(f));
+  if (missingFac.length) missing.push(missingFac.map((f) => content.facilityMap[f]?.name ?? f).join('·'));
+  if (facilityAny && !facilityAny.some((f) => s.facilities.includes(f))) {
+    missing.push(facilityAny.map((f) => content.facilityMap[f]?.name ?? f).join('·'));
+  }
+  if (pet) {
+    if (s.pet && s.pet.alive && !s.pet.missing && (pet === 'any' || s.pet.kind === pet)) {
+      /* 충족 */
+    } else if (s.pet && (pet === 'any' || s.pet.kind === pet)) return null; // 데려왔지만 지금 곁에 없다
+    else missing.push(pet === 'dog' ? '강아지' : pet === 'cat' ? '고양이' : '반려동물');
+  }
+  if (missing.length) {
+    const names = missing.join(' + ');
+    return { locked: fixJosa(`🔒 ${names}이(가) 있다면…`) };
+  }
+  for (const [k, v] of Object.entries(res ?? {})) {
+    if (s.res[k as ResId] < (v ?? 0)) return { short: `${RES_NAME[k as ResId]} ${v} 필요` };
+  }
+  return {};
+}
+
+/** 결과에 상관없이 확실히 드는 시간 대가 (오늘 몇 시간, 내일 아침 몇 시간) */
+function timeTags(ch: ChoiceDef): string[] {
+  const top = (o: Outcome | undefined, key: string): number | undefined => {
+    const e = o?.fx?.find((x) => key in x);
+    return e ? Number(e[key]) : undefined;
+  };
+  const sure = (key: string): number | undefined => {
+    if (ch.out) return top(ch.out, key);
+    const a = top(ch.ok, key);
+    return a !== undefined && a === top(ch.fail, key) ? a : undefined;
+  };
+  const tags: string[] = [];
+  const today = sure('actions');
+  if (today && today < 0) tags.push(`⏳ 오늘 ${fmtDuration(-today * 150)} 소모`);
+  const tomorrow = sure('skipActions');
+  if (tomorrow && tomorrow > 0) tags.push(`⏳ 내일 아침 ${fmtDuration(tomorrow * 180)} 잃음`);
+  return tags;
 }
 
 export interface EventView {
@@ -446,9 +535,23 @@ export function eventView(s: RunState): EventView | null {
   ctx.rng = new Rng(7); // 보기용: 실제 난수 상태를 건드리지 않는다
   const showNumbers = hasItem(s, 'encyclopedia');
   const choices: ChoiceView[] = [];
+  const locked: ChoiceView[] = [];
   def.choices.forEach((ch, index) => {
-    if (ch.need && !evalCond(ctx, stripChance(ch.need))) return;
     const v: ChoiceView = { index, label: fmt(ctx, ch.label) };
+    if (ch.need && !evalCond(ctx, stripChance(ch.need))) {
+      const why = lockReason(ctx, ch.need);
+      if (!why) return; // 물건과 상관없는 이유로 막힌 선택지는 숨긴다
+      if (why.locked) {
+        v.locked = why.locked;
+        v.disabled = '없음';
+        locked.push(v);
+        return;
+      }
+      if (why.short) v.disabled = why.short;
+    }
+    // 라벨에 이미 '(오늘 다섯 시간)'처럼 적혀 있으면 겹쳐 쓰지 않는다
+    const tags = /\((오늘|내일)/.test(v.label) ? [] : timeTags(ch);
+    if (tags.length) v.tags = tags;
     if (ch.cost) {
       v.cost = Object.entries(ch.cost).map(([k, n]) => `${RES_NAME[k as ResId]} ${n}`).join(', ');
       for (const [k, n] of Object.entries(ch.cost)) {
@@ -463,12 +566,16 @@ export function eventView(s: RunState): EventView | null {
     if (ch.hint && showNumbers) v.hint = ch.hint;
     choices.push(v);
   });
-  if (choices.length === 0) choices.push({ index: -1, label: '어쩔 수 없다' });
+  if (choices.every((c) => c.disabled)) choices.push({ index: -1, label: '어쩔 수 없다' });
+  // 잠긴 선택지는 맨 아래에
+  choices.push(...locked);
+  const texts = [def.text, ...(def.textAlt ?? [])];
+  const nth = Math.max(0, (s.seenCount?.[def.id] ?? 1) - 1);
   return {
     id: def.id,
     cat: def.cat,
     title: def.title,
-    text: fmt(ctx, def.text),
+    text: fmt(ctx, texts[nth % texts.length]),
     tone: def.tone,
     actorName: actor?.name,
     choices,
@@ -487,10 +594,16 @@ export function chooseOption(state: RunState, index: number): RunState {
   let text = '';
   let check: CheckResult | undefined;
   const ch = index >= 0 ? def.choices[index] : undefined;
+  // 잠긴 선택지·비용이 모자란 선택지는 고를 수 없다
+  if (ch?.need && !evalCond({ ...ctx, rng: new Rng(7) }, stripChance(ch.need))) return state;
+  if (ch && Object.entries(ch.cost ?? {}).some(([k, n]) => s.res[k as ResId] < (n ?? 0))) return state;
   if (!ch) {
     text = '어쩔 수 없었다.';
   } else {
     for (const [k, n] of Object.entries(ch.cost ?? {})) changeRes(ctx, k as ResId, -(n ?? 0));
+    // 이 선택지를 열어 준 물건은 활약으로 센다
+    const needs = [...(Array.isArray(ch.need?.has) ? ch.need.has : ch.need?.has ? [ch.need.has] : []), ...(ch.need?.hasAny ?? [])];
+    for (const id of needs) if (hasItem(s, id)) creditItem(ctx, id);
     let misfire = false;
     if (ch.use) {
       useItemCharge(ctx, ch.use);
@@ -501,7 +614,8 @@ export function chooseOption(state: RunState, index: number): RunState {
       }
     }
     if (ch.check) {
-      const { chance } = computeChance(ctx, ch.check);
+      const { chance, items } = computeChance(ctx, ch.check);
+      for (const id of items) creditItem(ctx, id);
       check = misfire ? { chance, roll: 99, result: 'fail' } : rollCheck(ctx, chance, `${def.title}: ${ch.label}`);
       const r = check.result;
       if (r === 'crit') {
@@ -541,6 +655,7 @@ export function chooseOption(state: RunState, index: number): RunState {
 export function continueEvent(state: RunState): RunState {
   const s = clone(state);
   const ctx = makeCtx(s);
+  s.held = undefined;
   if (s.pendingEnding) {
     // 결말이 정해졌으면 남은 사건은 건너뛰고 밤으로
     s.morningQueue = [];
@@ -573,37 +688,84 @@ export function foodSupply(s: RunState): number {
   return s.res.food + s.res.ramen + (s.facilities.includes('campfire') ? s.res.rice : 0);
 }
 
+/** 한 사람이 한 끼에 회복하는 양 */
+export function foodRestore(s: RunState): number {
+  let restore: number = BALANCE.foodRestore;
+  if (s.job === 'chef') restore += 10;
+  if (companions(s).some((m) => m.template === 'cook')) restore += 10;
+  return restore;
+}
+
+export const MAX_PORTIONS = 3;
+
+/** 오늘 낮에 움직이고 밤을 지나며 줄어들 양 (어림). 하루 열 시간 보통 일을 한다고 친다 */
+export function expectedDrain(s: RunState, kind: 'food' | 'water'): number {
+  if (kind === 'food') return BALANCE.hungerDrain + Math.round(BALANCE.hungerPerHour[1] * 10);
+  const day = BALANCE.thirstPerHour[1] * 10 * (s.weather === 'hot' ? BALANCE.thirstHotMul : s.weather === 'rain' ? 0.7 : 1);
+  return BALANCE.thirstDrain + (s.weather === 'hot' ? BALANCE.thirstDrainHot : 0) - (s.weather === 'rain' ? 3 : 0) + Math.round(day);
+}
+
+/**
+ * 기본 배분: 넘쳐서 버리는 양이 거의 없을 만큼 먹이고, 오늘 밤 위험해질 것 같으면 조금 넘쳐도 먹인다.
+ * 예) 배부름 11에 식량 5 → 2몫 (81). 수분 61 → 0몫 (낮에 목마르면 「몸 챙기기」에서 마시면 된다)
+ */
+function portionsFor(gauge: number, restore: number, drain: number, available: number): number {
+  let n = 0;
+  while (n < MAX_PORTIONS && n < available) {
+    const now = gauge + n * restore;
+    const waste = Math.max(0, now + restore - 100);
+    if (waste <= 2) n++; // 거의 안 넘친다
+    else if (now - drain < 25) n++; // 넘치더라도 오늘 밤 위험하면 먹는다
+    else break;
+  }
+  return n;
+}
+
 export function defaultAllocation(s: RunState): Allocation {
   const alloc: Allocation = { food: {}, water: {} };
   let food = foodSupply(s);
   let water = s.res.water;
-  for (const m of s.people) {
-    // 배부르면 아낀다
-    const wantFood = m.hunger < 75;
-    const wantWater = m.thirst < 70;
-    alloc.food[m.id] = wantFood && food > 0;
-    if (alloc.food[m.id]) food--;
-    alloc.water[m.id] = wantWater && water > 0;
-    if (alloc.water[m.id]) water--;
+  const fr = foodRestore(s);
+  // 가장 굶주린 사람부터
+  const order = [...s.people].sort((a, b) => a.hunger + a.thirst - (b.hunger + b.thirst));
+  for (const m of order) {
+    const f = portionsFor(m.hunger, fr, expectedDrain(s, 'food'), food);
+    alloc.food[m.id] = f;
+    food -= f;
+    const w = portionsFor(m.thirst, BALANCE.waterRestore, expectedDrain(s, 'water'), water);
+    alloc.water[m.id] = w;
+    water -= w;
   }
   if (s.pet && petPresent(s)) {
-    alloc.food.pet = s.pet.hunger < 60 && food > 0;
+    alloc.food.pet = s.pet.hunger < 60 && food > 0 ? 1 : 0;
   }
   return alloc;
+}
+
+/** 옛 세이브(true/false)도 몫 수로 읽는다 */
+export function portions(v: number | boolean | undefined): number {
+  return typeof v === 'boolean' ? (v ? 1 : 0) : (v ?? 0);
 }
 
 function consumeFood(ctx: Ctx, eater: Person): 'food' | 'rice' | 'ramen' | null {
   const s = ctx.s;
   let kind: 'food' | 'rice' | 'ramen' | null = null;
-  if (s.res.food > 0) kind = 'food';
-  else if (s.res.rice > 0 && s.facilities.includes('campfire')) kind = 'rice';
+  const canCook = s.res.rice > 0 && s.facilities.includes('campfire');
+  // 날것이 넘쳐 썩기 직전이면 날것부터, 아니면 모닥불에 지은 밥이 먼저 (든든하다). 컵라면은 마지막
+  if (s.res.food > 6) kind = 'food';
+  else if (canCook) kind = 'rice';
+  else if (s.res.food > 0) kind = 'food';
   else if (s.res.ramen > 0) kind = 'ramen';
   if (!kind) return null;
   changeRes(ctx, kind, -1);
-  let restore: number = BALANCE.foodRestore;
-  if (s.job === 'chef') restore += 10;
-  if (companions(s).some((m) => m.template === 'cook')) restore += 10;
-  changeGauge(ctx, eater, 'hunger', restore);
+  changeGauge(ctx, eater, 'hunger', foodRestore(s) + (kind === 'rice' ? 10 : 0));
+  if (kind === 'rice') changeGauge(ctx, eater, 'mental', 2);
+  if (kind !== 'food') {
+    // 컵라면·쌀은 챙겨 온 물건이 끼니가 된 것 — 끼니마다 활약으로 센다
+    const st = s.stats;
+    st.itemHelps ??= {};
+    st.itemHelps[kind] = (st.itemHelps[kind] ?? 0) + 1;
+  }
   if (kind === 'ramen') {
     changeGauge(ctx, eater, 'mental', 3);
     if (eater.isPlayer) s.stats.ramenEaten++;
@@ -625,7 +787,7 @@ export function applyAllocation(state: RunState, alloc: Allocation): RunState {
   let fed = 0;
   let wanted = 0;
   for (const m of s.people) {
-    if (alloc.food[m.id]) {
+    for (let i = 0; i < Math.min(MAX_PORTIONS, portions(alloc.food[m.id])); i++) {
       wanted++;
       const k = consumeFood(ctx, m);
       if (k) {
@@ -633,7 +795,7 @@ export function applyAllocation(state: RunState, alloc: Allocation): RunState {
         eaten.add(k);
       }
     }
-    if (alloc.water[m.id]) {
+    for (let i = 0; i < Math.min(MAX_PORTIONS, portions(alloc.water[m.id])); i++) {
       wanted++;
       if (s.res.water > 0) {
         changeRes(ctx, 'water', -1);
@@ -642,20 +804,22 @@ export function applyAllocation(state: RunState, alloc: Allocation): RunState {
       }
     }
   }
-  if (alloc.food.pet && s.pet && petPresent(s)) {
+  if (portions(alloc.food.pet) > 0 && s.pet && petPresent(s)) {
     const before = { ...s.res };
     if (s.res.food > 0) changeRes(ctx, 'food', -1);
     else if (s.res.ramen > 0) changeRes(ctx, 'ramen', -1);
     if (before.food !== s.res.food || before.ramen !== s.res.ramen) s.pet.hunger = clamp(s.pet.hunger + 50);
   }
   const p = player(s);
-  const playerAte = !!alloc.food[p.id];
-  if (playerAte && companions(s).some((m) => !alloc.food[m.id] && m.hunger < 75)) {
+  const playerAte = portions(alloc.food[p.id]) > 0;
+  if (playerAte && companions(s).some((m) => portions(alloc.food[m.id]) === 0 && m.hunger < 75)) {
     s.flags.unfair = (s.flags.unfair ?? 0) + 1;
-    for (const m of companions(s)) if (!alloc.food[m.id]) m.trust = clamp(m.trust - 4);
+    for (const m of companions(s)) if (portions(alloc.food[m.id]) === 0) m.trust = clamp(m.trust - 4);
   }
   s.fedToday = fed > 0;
   let line = pickLine(ctx, fed === 0 ? 'ration.none' : fed < wanted ? 'ration.partial' : 'ration.full');
+  if (s.res.water === 0 && s.people.some((m) => m.thirst < 40)) line += ' 그런데 물이 한 방울도 없다. 오늘은 물부터 구해야 한다.';
+  else if (s.res.food + s.res.ramen === 0 && s.people.some((m) => m.hunger < 40)) line += ' 먹을 것이 바닥났다.';
   if (eaten.has('ramen')) line += ' ' + pickLine(ctx, 'ration.ramen');
   if (eaten.has('rice')) line += ' ' + pickLine(ctx, 'ration.rice');
   if (s.flags.cookSad) {
@@ -831,6 +995,12 @@ function runNight(ctx: Ctx): void {
   const alone = companions(s).length === 0;
   // 주인공은 낮 동안 움직인 만큼 이미 줄었다. 동료는 하루치 보통 일을 한 것으로 친다
   const dayHours = Math.max(0, (Math.min(s.clock, SUNSET) - DAY_START) / 60);
+  /** 오늘 밤 물건이 해 준 일 (일지에 한 줄로) */
+  const perks: string[] = [];
+  const perk = (id: string, text: string) => {
+    creditItem(ctx, id);
+    perks.push(`${content.itemMap[id]?.emoji ?? ''} ${text}`);
+  };
   for (const m of s.people) {
     let hungerDrain: number = BALANCE.hungerDrain;
     let thirstDrain: number = BALANCE.thirstDrain + (s.weather === 'hot' ? BALANCE.thirstDrainHot : 0);
@@ -850,8 +1020,17 @@ function runNight(ctx: Ctx): void {
       if (st.id === 'injury') {
         changeGauge(ctx, m, 'health', -3);
         if (st.days >= 4 && rng.chance(0.3)) cureStatus(ctx, m, 'injury');
-      } else if (st.id === 'infection') changeGauge(ctx, m, 'health', -8);
-      else if (st.id === 'poisoning') {
+      } else if (st.id === 'infection') {
+        changeGauge(ctx, m, 'health', -8);
+        // 사흘째부터는 몸이 스스로 이겨 낼 수도 있다 (쉼터·위생 규칙이 있으면 조금 더)
+        let heal: number = BALANCE.infectionHeal;
+        if (s.facilities.includes('hut') || s.facilities.includes('shelter')) heal += 0.05;
+        if (s.rules.includes('hygiene')) heal += 0.05;
+        if (st.days >= 3 && rng.chance(heal)) {
+          cureStatus(ctx, m, 'infection');
+          if (m.isPlayer) addLine(s, '밤새 식은땀을 흘리고 나니 열이 내렸다. 몸이 감염을 이겨 냈다.', 'bonus');
+        }
+      } else if (st.id === 'poisoning') {
         changeGauge(ctx, m, 'health', -6);
         if (st.days >= 2) cureStatus(ctx, m, 'poisoning');
       } else if (st.id === 'heatstroke') {
@@ -865,8 +1044,14 @@ function runNight(ctx: Ctx): void {
     // 회복
     if (m.hunger > 40 && m.thirst > 40) changeGauge(ctx, m, 'health', BALANCE.naturalHeal);
     if (s.facilities.includes('hut')) changeGauge(ctx, m, 'health', BALANCE.hutHeal);
-    else if (s.facilities.includes('shelter')) changeGauge(ctx, m, 'health', BALANCE.shelterHeal);
-    if (m.isPlayer && hasItem(s, 'sleeping_bag')) changeGauge(ctx, m, 'health', BALANCE.sleepingBagHeal);
+    else if (s.facilities.includes('shelter')) {
+      changeGauge(ctx, m, 'health', BALANCE.shelterHeal);
+      if (m.isPlayer && hasItem(s, 'tent')) perk('tent', `텐트 쉼터 체력 +${BALANCE.shelterHeal}`);
+    }
+    if (m.isPlayer && hasItem(s, 'sleeping_bag')) {
+      changeGauge(ctx, m, 'health', BALANCE.sleepingBagHeal);
+      perk('sleeping_bag', `침낭 체력 +${BALANCE.sleepingBagHeal}`);
+    }
     if (s.flags.hotspring) {
       changeGauge(ctx, m, 'health', 3);
       changeGauge(ctx, m, 'mental', 3);
@@ -877,10 +1062,18 @@ function runNight(ctx: Ctx): void {
     let mental: number = alone ? BALANCE.lonelyMental : BALANCE.groupMental;
     if (m.isPlayer) {
       if (petPresent(s)) mental += s.pet!.kind === 'cat' ? 6 : 4;
-      if (hasItem(s, 'volleyball')) mental += alone ? 3 : 1;
-      if (hasItem(s, 'diary')) mental += 2;
+      if (hasItem(s, 'volleyball')) {
+        mental += alone ? 3 : 1;
+        perk('volleyball', `배구공 멘탈 +${alone ? 3 : 1}`);
+      }
+      if (hasItem(s, 'diary')) {
+        mental += 2;
+        perk('diary', '일기장 멘탈 +2');
+      }
       if (hasItem(s, 'charm')) mental += 1;
       if (s.rules.includes('leader')) mental += 2;
+      if (!alone && hasItem(s, 'cards')) perk('cards', '카드 놀이 모두 멘탈 +2');
+      if (hasItem(s, 'guitar')) perk('guitar', `기타 ${alone ? '' : '동료 멘탈 +3, '}내 멘탈 +1`);
     }
     if (!alone && hasItem(s, 'cards')) mental += 2;
     if (hasItem(s, 'guitar')) mental += m.isPlayer ? 1 : 3;
@@ -949,9 +1142,18 @@ function runNight(ctx: Ctx): void {
       night('night.rats', {}, 'alert');
     }
   }
-  if (s.weather === 'hot' && s.res.food > 6 && !hasItem(s, 'salt') && !s.facilities.includes('smoker') && !s.facilities.includes('storehouse')) {
-    changeRes(ctx, 'food', -1);
-    night('night.spoil', {}, 'alert');
+  // 날것은 쌓아 두면 썩는다 (소금·훈제대·공동 창고가 있으면 괜찮다). 쌀·컵라면은 썩지 않는다
+  const preserved = hasItem(s, 'salt') || s.facilities.includes('smoker') || s.facilities.includes('storehouse');
+  const spoilFrom: number = s.weather === 'hot' ? BALANCE.spoilFromHot : BALANCE.spoilFrom;
+  if (s.res.food > spoilFrom) {
+    if (preserved) {
+      const by = hasItem(s, 'salt') ? 'salt' : undefined;
+      if (by) perk(by, '소금에 절여 식량이 상하지 않았다');
+    } else {
+      const n = Math.max(1, Math.floor((s.res.food - spoilFrom) / 4));
+      changeRes(ctx, 'food', -n);
+      night('night.spoil', {}, 'alert');
+    }
   }
   if ((s.weather === 'rain' || s.weather === 'storm') && s.res.rice > 0 && !s.facilities.includes('shelter') && !s.facilities.includes('hut')) {
     changeRes(ctx, 'rice', -2);
@@ -982,14 +1184,25 @@ function runNight(ctx: Ctx): void {
   }
   if (s.flags.waterskin) changeRes(ctx, 'water', 1);
   if (s.weather === 'sunny' && hasItem(s, 'solar_charger')) {
-    const caps: Record<string, number> = { smartphone: 4, flashlight: 8, radio: 3 };
+    const charged: string[] = [];
     for (const it of s.items) {
-      if (caps[it.id] !== undefined && it.charges !== undefined && it.charges < caps[it.id]) it.charges++;
+      const cap = CHARGE_CAPS[it.id];
+      if (cap !== undefined && it.charges !== undefined && it.charges < cap) {
+        it.charges++;
+        charged.push(content.itemMap[it.id].name);
+      }
     }
+    if (charged.length) perk('solar_charger', `햇볕에 ${charged.join('·')} 1칸 충전`);
   }
+  // 거름망이 된 방수포·냄비: 빗물받이 보탬
+  if ((s.weather === 'rain' || s.weather === 'storm') && s.facilities.includes('rain_catcher')) {
+    if (hasItem(s, 'pot')) perk('pot', '냄비로 빗물 +1');
+    if (hasItem(s, 'water_jug')) perk('water_jug', '물통에 빗물 두 배');
+  }
+  if (perks.length) addLine(s, `물건 덕분에: ${perks.join(' · ')}`, 'bonus');
 
   // 모래 위 SOS
-  if (s.flags.sos && !s.pendingEnding && rng.chance(BALANCE.sosDailyChance)) {
+  if (s.flags.sos && !s.pendingEnding && s.day >= BALANCE.sosMinDay && rng.chance(BALANCE.sosDailyChance)) {
     s.pendingEnding = { id: 'rescue_heli' };
     night('night.heli_sos', {}, 'bonus');
   }
@@ -1067,57 +1280,145 @@ export function nextDay(state: RunState): RunState {
   return s;
 }
 
-// ─────────────── 물건 직접 사용 (행동 소모 없음) ───────────────
+// ─────────────── 물건 직접 사용 (시간 소모 없음) ───────────────
+
+/** 태양광 충전기로 채울 수 있는 기기와 최대 칸 */
+const CHARGE_CAPS: Record<string, number> = { smartphone: 4, flashlight: 8, radio: 3 };
 
 export interface UsableItem {
+  /** 사용 키 (물건 하나에 쓰임이 둘일 수 있다: duct_tape:wound) */
+  key: string;
   id: string;
   label: string;
+  /** 쓰면 어떻게 되는지 */
+  effect: string;
+  /** 지금 못 쓰는 이유 */
   reason?: string;
 }
 
+/** 가방에서 시간을 쓰지 않고 바로 쓸 수 있는 물건 */
 export function usableItems(s: RunState): UsableItem[] {
   const p = player(s);
   const out: UsableItem[] = [];
   const has = (st: string) => p.statuses.some((x) => x.id === st);
-  if (hasItem(s, 'first_aid')) out.push({ id: 'first_aid', label: '구급상자로 부상 치료', reason: has('injury') ? undefined : '부상이 없다' });
-  if (hasItem(s, 'antibiotics')) out.push({ id: 'antibiotics', label: '항생제로 감염 치료', reason: has('infection') ? undefined : '감염이 없다' });
+  const usedToday = (key: string) => (s.usedToday ?? []).includes(key);
+  const busy = s.phase === 'ended' ? '이미 끝났다' : undefined;
+  const add = (u: UsableItem) => out.push({ ...u, reason: busy ?? u.reason });
+  if (hasItem(s, 'first_aid')) {
+    add({ key: 'first_aid', id: 'first_aid', label: '부상 치료', effect: '부상이 낫고 체력 +5', reason: has('injury') ? undefined : '부상이 없다' });
+  }
+  if (hasItem(s, 'antibiotics')) {
+    add({ key: 'antibiotics', id: 'antibiotics', label: '감염 치료', effect: '감염이 낫는다 (가끔 복통)', reason: has('infection') ? undefined : '감염이 없다' });
+  }
+  if (hasItem(s, 'salt')) {
+    add({ key: 'salt', id: 'salt', label: '상처 소독', effect: '부상이 낫는다 · 아프다 (멘탈 -10)', reason: has('injury') ? undefined : '부상이 없다' });
+  }
   if (hasItem(s, 'duct_tape')) {
-    const broken = s.facilities.length === 0;
-    out.push({ id: 'duct_tape', label: '청테이프로 수리 (체력 +5, 멘탈 +3)', reason: broken ? '고칠 것이 없다' : undefined });
+    add({ key: 'duct_tape:wound', id: 'duct_tape', label: '상처 봉합', effect: '부상이 낫는다 (멘탈 -6)', reason: has('injury') ? undefined : '부상이 없다' });
+    add({
+      key: 'duct_tape:fix',
+      id: 'duct_tape',
+      label: '거점 보수',
+      effect: '체력 +5, 멘탈 +3',
+      reason: s.facilities.length === 0 ? '고칠 시설이 없다' : usedToday('duct_tape:fix') ? '오늘은 이미 했다' : undefined,
+    });
+  }
+  if (hasItem(s, 'purifier')) {
+    add({ key: 'purifier', id: 'purifier', label: '웅덩이 물 정화', effect: '물 +1 (하루 한 번, 알약 1)', reason: usedToday('purifier') ? '오늘은 이미 했다' : undefined });
+  }
+  if (hasItem(s, 'smartphone')) {
+    add({ key: 'smartphone', id: 'smartphone', label: '사진 보기', effect: '멘탈 +8 (하루 한 번, 배터리 1)', reason: usedToday('smartphone') ? '오늘은 이미 봤다' : undefined });
+  }
+  if (hasItem(s, 'solar_charger')) {
+    const devices = s.items.filter((it) => CHARGE_CAPS[it.id] !== undefined && it.charges !== undefined && it.charges < CHARGE_CAPS[it.id]);
+    add({
+      key: 'solar_charger',
+      id: 'solar_charger',
+      label: '기기 충전',
+      effect: '손전등·무전기·스마트폰 배터리 +1씩 (맑은 날 하루 한 번)',
+      reason:
+        s.weather !== 'sunny' ? '맑은 날에만' : usedToday('solar_charger') ? '오늘은 이미 했다' : devices.length === 0 ? '충전할 기기가 없다 (또는 가득 찼다)' : undefined,
+    });
   }
   return out;
 }
 
-export function useItemNow(state: RunState, id: string): { state: RunState; text: string } {
+export function useItemNow(state: RunState, key: string): { state: RunState; text: string } {
+  const u = usableItems(state).find((x) => x.key === key);
+  if (!u || u.reason) return { state, text: u?.reason ?? '지금은 쓸 일이 없다.' };
   const s = clone(state);
   const ctx = makeCtx(s);
   const p = player(s);
   let text = '';
-  if (id === 'first_aid' && p.statuses.some((x) => x.id === 'injury')) {
-    useItemCharge(ctx, 'first_aid');
-    cureStatus(ctx, p, 'injury');
-    changeGauge(ctx, p, 'health', 5);
-    text = '붕대를 감았다. 섬에서 받은 첫 진료다.';
-  } else if (id === 'antibiotics' && p.statuses.some((x) => x.id === 'infection')) {
-    useItemCharge(ctx, 'antibiotics');
-    cureStatus(ctx, p, 'infection');
-    if (ctx.rng.chance(0.2)) {
-      changeGauge(ctx, p, 'health', -3);
-      text = '항생제를 삼켰다. 열은 내렸고, 배가 아프다. 부작용이다.';
-    } else text = '항생제를 삼켰다. 열이 내렸다.';
-  } else if (id === 'duct_tape' && s.facilities.length) {
-    useItemCharge(ctx, 'duct_tape');
-    changeGauge(ctx, p, 'health', 5);
-    changeGauge(ctx, p, 'mental', 3);
-    if (ctx.rng.chance(0.15)) {
-      const it = s.items.find((x) => x.id === 'duct_tape');
-      if (it && it.charges !== undefined) it.charges++;
-      text = '청테이프가 기적처럼 잘 붙었다. 한 번 더 쓸 수 있겠다.';
-    } else text = '거점 곳곳을 청테이프로 보강했다. 마음이 놓인다.';
-  } else return { state, text: '지금은 쓸 일이 없다.' };
+  switch (key) {
+    case 'first_aid':
+      useItemCharge(ctx, 'first_aid');
+      cureStatus(ctx, p, 'injury');
+      changeGauge(ctx, p, 'health', 5);
+      text = '붕대를 감았다. 섬에서 받은 첫 진료다.';
+      break;
+    case 'antibiotics':
+      useItemCharge(ctx, 'antibiotics');
+      cureStatus(ctx, p, 'infection');
+      if (ctx.rng.chance(0.2)) {
+        changeGauge(ctx, p, 'health', -3);
+        text = '항생제를 삼켰다. 열은 내렸고, 배가 아프다. 부작용이다.';
+      } else text = '항생제를 삼켰다. 열이 내렸다.';
+      break;
+    case 'salt':
+      creditItem(ctx, 'salt');
+      cureStatus(ctx, p, 'injury');
+      changeGauge(ctx, p, 'mental', -10);
+      text = '상처에 소금을 문질렀다. 섬 전체에 내 비명이 울렸다. 그래도 붓기는 가라앉았다.';
+      markFound(ctx, 'salt');
+      break;
+    case 'duct_tape:wound':
+      useItemCharge(ctx, 'duct_tape');
+      cureStatus(ctx, p, 'injury');
+      changeGauge(ctx, p, 'mental', -6);
+      text = '청테이프로 상처를 꽉 붙였다. 청테이프는 모든 것을 고친다. 사람도.';
+      markFound(ctx, 'duct_tape');
+      break;
+    case 'duct_tape:fix':
+      useItemCharge(ctx, 'duct_tape');
+      changeGauge(ctx, p, 'health', 5);
+      changeGauge(ctx, p, 'mental', 3);
+      if (ctx.rng.chance(0.15)) {
+        const it = s.items.find((x) => x.id === 'duct_tape');
+        if (it && it.charges !== undefined) it.charges++;
+        text = '청테이프가 기적처럼 잘 붙었다. 한 번 더 쓸 수 있겠다.';
+      } else text = '거점 곳곳을 청테이프로 보강했다. 마음이 놓인다.';
+      break;
+    case 'purifier':
+      useItemCharge(ctx, 'purifier');
+      changeRes(ctx, 'water', 1);
+      text = '바위 웅덩이 물에 알약을 넣었다. 알약 맛이 났다. 안전한 맛이다.';
+      break;
+    case 'smartphone':
+      useItemCharge(ctx, 'smartphone');
+      changeGauge(ctx, p, 'mental', 8);
+      text = '사진첩을 넘겼다. 대부분 음식 사진이었다. 그래도 기분은 나아졌다.';
+      break;
+    case 'solar_charger': {
+      creditItem(ctx, 'solar_charger');
+      const names: string[] = [];
+      for (const it of s.items) {
+        const cap = CHARGE_CAPS[it.id];
+        if (cap !== undefined && it.charges !== undefined && it.charges < cap) {
+          it.charges++;
+          names.push(content.itemMap[it.id].name);
+        }
+      }
+      text = `충전기를 햇볕에 펼쳤다. ${names.join('·')} 배터리가 한 칸씩 찼다.`;
+      break;
+    }
+    default:
+      return { state, text: '지금은 쓸 일이 없다.' };
+  }
+  s.usedToday = [...(s.usedToday ?? []), key];
   addLine(s, text + (ctx.notes.length ? ' ' + ctx.notes.join(' ') : ''), 'action');
   commit(ctx);
-  return { state: s, text };
+  return { state: s, text: [text, ...ctx.notes].join(' ') };
 }
 
 // ─────────────── 보조 ───────────────

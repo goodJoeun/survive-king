@@ -59,8 +59,30 @@ export const BALANCE = {
   cursedFumbleFrom: 90,
   /** 텃밭 수확까지 */
   gardenDays: 14,
-  /** 모래 위 SOS: 매일 발견 확률 */
-  sosDailyChance: 0.03,
+  /** 모래 위 SOS: 이 날부터 매일 발견 확률 */
+  sosDailyChance: 0.02,
+  sosMinDay: 12,
+  /** 구역 채집 고갈: 일거리 한 번에 +1, 밤마다 이만큼 회복 (비 오면 1.5배). 쌓인 만큼 수확이 준다 */
+  harvestRegrow: 1.5,
+  harvestMax: 4,
+  /** 고갈 단계별 수확 배율 (0, 1, 2, 3, 4단계. 사이 값은 이어서 계산) */
+  harvestLeft: [1, 0.8, 0.55, 0.35, 0.2],
+  /** 야자숲 코코넛 [최소, 최대] 식량·물, 로프 없이 나무에서 미끄러질 확률 */
+  palmFood: [0, 1],
+  palmWater: [0, 2],
+  palmSlip: 0.08,
+  /** 날것이 썩기 시작하는 양 (보통, 더운 날) */
+  spoilFrom: 10,
+  spoilFromHot: 6,
+  /** 판정 보호: 이 날까지는 대실패가 없다 */
+  graceDays: 5,
+  /** 대실패 뒤 이 날 수 동안은 대실패가 다시 나지 않는다 */
+  fumbleCooldown: 3,
+  /** 연속 실패 보정: 실패할 때마다 다음 판정 +5%, 최대 +15% */
+  failStreakBonus: 5,
+  failStreakMax: 15,
+  /** 감염이 저절로 낫는 확률 (3일째부터 매일 밤) */
+  infectionHeal: 0.15,
   /** 거점을 빼앗긴 뒤 이 기간 안에 쓰러지면 '거점을 빼앗김' 엔딩 */
   exileDays: 7,
   /** 보물섬의 주인: 이만큼 금화를 지니고 섬을 떠나야 한다 */
@@ -126,6 +148,9 @@ export interface ZoneState {
   rich: number;
   visits: number;
 }
+
+/** 사건이 들고 있는 대상 (원숭이가 낚아챈 물건 등) */
+export type Held = { kind: 'item'; id: string } | { kind: 'res'; res: ResId; n: number };
 
 export interface ScheduledChain {
   id: string;
@@ -194,9 +219,9 @@ export interface LastReport {
 }
 
 export interface Allocation {
-  /** person id 또는 'pet' → 식량·물 배급 여부 */
-  food: Record<string, boolean>;
-  water: Record<string, boolean>;
+  /** person id 또는 'pet' → 오늘 먹고 마실 몫 (0~3). 옛 세이브는 true/false */
+  food: Record<string, number>;
+  water: Record<string, number>;
 }
 
 export interface RunStats {
@@ -210,6 +235,8 @@ export interface RunStats {
   companionsLost: number;
   /** 섬에서 걸어 다닌 시간(분) */
   walkedMin?: number;
+  /** 물건별로 도움이 된 횟수 (엔딩의 '가방 속 물건 활약') */
+  itemHelps?: Record<string, number>;
 }
 
 export interface RunState {
@@ -288,6 +315,14 @@ export interface RunState {
   /** 오늘 배급 결과 */
   fedToday: boolean;
   lastAllocation?: Allocation;
+  /** 사건별로 본 횟수 (문장 변주용) */
+  seenCount?: Record<string, number>;
+  /** 지금 사건이 들고 있는 대상 (원숭이가 낚아챈 물건 등) */
+  held?: Held;
+  /** 오늘 발동한 특성·조언 (행동 화면 위에 보인다) */
+  alerts?: string[];
+  /** 오늘 이미 쓴 물건 (하루 한 번 쓰는 물건) */
+  usedToday?: string[];
 }
 
 export const ZONE_NAMES: Record<ZoneId, string> = {
@@ -326,12 +361,27 @@ export const WEATHER_INFO: Record<Weather, { name: string; emoji: string }> = {
   fog: { name: '안개', emoji: '🌫️' },
 };
 
-export const STATUS_INFO: Record<StatusId, { name: string; emoji: string; desc: string }> = {
-  injury: { name: '부상', emoji: '🩹', desc: '매일 체력 -3, 몸 쓰는 판정 -10%. 이틀 방치하면 감염 위험. 캠프에서 씻고 동여매면 덧나지 않는다' },
-  heatstroke: { name: '일사병', emoji: '🥵', desc: '그날은 힘든 일을 못 하고, 다음 날 낮 12시 반까지 누워 있어야 한다' },
-  poisoning: { name: '식중독', emoji: '🤢', desc: '이틀간 체력 감소, 아침마다 두 시간 늦게 일어난다' },
-  infection: { name: '감염', emoji: '🦠', desc: '매일 체력 -8. 항생제로 치료하거나, 캠프에서 푹 쉬면 가라앉기도 한다' },
-  depression: { name: '우울', emoji: '🌧️', desc: '매일 멘탈 -4. 멘탈이 50을 넘으면 회복' },
+export const STATUS_INFO: Record<StatusId, { name: string; emoji: string; desc: string; cure: string }> = {
+  injury: {
+    name: '부상',
+    emoji: '🩹',
+    desc: '매일 체력 -3, 몸 쓰는 판정 -10%, 걷기가 느려진다. 이틀 방치하면 감염 위험',
+    cure: '캠프에서 씻고 동여매기(30%, 덧나지 않는다) · 구급상자·소금·청테이프(가방에서 사용) · 약초와 섬유로 구급상자 만들기 · 나흘 지나면 저절로 낫기도',
+  },
+  heatstroke: {
+    name: '일사병',
+    emoji: '🥵',
+    desc: '그날은 힘든 일을 못 하고, 다음 날 낮 12시 반까지 누워 있어야 한다',
+    cure: '캠프에서 푹 쉬거나 하루 지나면 낫는다',
+  },
+  poisoning: { name: '식중독', emoji: '🤢', desc: '이틀간 체력 감소, 아침마다 두 시간 늦게 일어난다', cure: '이틀이면 낫는다 · 푹 쉬면 하루 빨라진다' },
+  infection: {
+    name: '감염',
+    emoji: '🦠',
+    desc: '매일 체력 -8',
+    cure: '항생제(가방에서 사용) · 캠프에서 푹 쉬기(30%) · 사흘 지나면 밤마다 15% 저절로 (쉼터 +5%)',
+  },
+  depression: { name: '우울', emoji: '🌧️', desc: '매일 멘탈 -4', cure: '멘탈이 50을 넘으면 낫는다 (휴식·별 보기·동료·반려동물)' },
 };
 
 export const TRAIT_INFO: Record<Trait, { name: string; emoji: string }> = {
@@ -351,12 +401,23 @@ export const RES_INFO: Record<ResId, { name: string; emoji: string }> = {
   gold: { name: '금화', emoji: '🪙' },
 };
 
+/** 게이지는 모두 '높을수록 좋다'. 이름도 그 방향으로 (배부름 100 = 배부르다) */
 export const GAUGE_INFO = {
-  hunger: { name: '허기', emoji: '🍖' },
-  thirst: { name: '갈증', emoji: '💧' },
+  hunger: { name: '배부름', emoji: '🍖' },
+  thirst: { name: '수분', emoji: '💧' },
   health: { name: '체력', emoji: '❤️' },
   mental: { name: '멘탈', emoji: '🧠' },
 } as const;
+
+/** 준비 단계: 남은 이 초마다 구명보트 비상 보관함에서 하나씩 더 챙긴다 */
+export const BOARD_BONUS_STEP = 6;
+export const BOARD_BONUS_MAX = 6;
+
+/** 일찍 탈수록 비상 보관함을 더 챙긴다 (물 → 식량 → 물 … 순서) */
+export function boardingBonus(timeLeft: number): { water: number; food: number } {
+  const n = Math.max(0, Math.min(BOARD_BONUS_MAX, Math.floor(timeLeft / BOARD_BONUS_STEP)));
+  return { water: Math.ceil(n / 2), food: Math.floor(n / 2) };
+}
 
 export function player(s: RunState): Person {
   return s.people[0];

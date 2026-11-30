@@ -1,5 +1,10 @@
 # D. 구조·신호 (8장)
 # 신호탑이 있으면 D 사건이 자주 나오고 판정이 쉬워진다 (엔진에서 가중치 ×3).
+#
+# 구조는 '수색 단서(rescueLead)'가 쌓여야 온다. 배·비행기에 신호를 보내는 데 성공해도
+# 아래 READY 조건이 아니면 구조 대신 단서가 하나 쌓인다 (배가 섬을 기록하고 지나간다).
+#   READY = 단서 2개 이상 / 신호탑 / 21일째 이후 (3단계 갈림길)
+# 이렇게 해서 40일 설계의 3단계(21일~)를 대부분의 판이 보게 하고, 신호탑을 지으면 앞당길 수 있게 한다.
 
 - id: D1
   cat: D
@@ -7,7 +12,7 @@
   title: 수평선의 연기
   text: 멀리 배 연기가 보인다. 금방 지나갈 것 같다.
   tone: good
-  when: { dayMin: 10, weather: [sunny, cloudy] }
+  when: { dayMin: 12, weather: [sunny, cloudy] }
   repeat: 5
   weight: 2
   choices:
@@ -66,8 +71,12 @@
           - { facility: signal_tower, add: 20 }
           - { flag: sos, add: 5 }
       ok:
-        text: 하얀 선체에 빨간 십자가. 구조선이다!
-        fx: [{ chain: D8, delay: 0 }]
+        cases:
+          - when: { any: [{ flagMin: { rescueLead: 2 } }, { facility: signal_tower }, { dayMin: 21 }] }
+            text: 하얀 선체에 빨간 십자가. 구조선이다! 이번엔 섬을 똑바로 향해 온다.
+            fx: [{ chain: D8, delay: 0 }]
+          - text: 하얀 선체에 빨간 십자가. 구조선이다! …그런데 섬을 한 바퀴 돌더니 그대로 지나갔다. 갑판의 누군가가 망원경으로 이쪽을 보고 뭔가 적었다. 적어도 이 섬이 기록에 남았다.
+            fx: [{ inc: rescueLead }, { mental: -4 }, { moment: 구조선이 섬을 기록하고 지나갔다 }]
       fail:
         text: 깃발이 보였다. 해골이다.
         fx: [{ chain: D3, delay: 0 }]
@@ -147,7 +156,7 @@
   title: 정찰기 소리
   text: 하늘 높이 작은 비행기가 지나간다. 엔진 소리가 점점 멀어진다.
   tone: good
-  when: { dayMin: 6, weather: [sunny] }
+  when: { dayMin: 10, weather: [sunny] }
   repeat: 5
   choices:
     - label: 조명탄을 쏜다
@@ -159,9 +168,13 @@
         mods:
           - { flag: sos, add: 20 }
           - { facility: signal_tower, add: 10 }
-      ok:
-        text: 비행기가 날개를 흔들었다! 몇 시간 뒤, 헬기 소리가 들려왔다.
-        fx: [{ ending: rescue_heli }]
+      ok: &plane_seen
+        cases:
+          - when: { any: [{ flagMin: { rescueLead: 2 } }, { facility: signal_tower }, { dayMin: 21 }] }
+            text: 비행기가 날개를 흔들었다! 몇 시간 뒤, 헬기 소리가 들려왔다.
+            fx: [{ ending: rescue_heli }]
+          - text: 비행기가 날개를 흔들었다! …그리고 그대로 날아갔다. 그래도 누군가 이 섬에 사람이 있다는 걸 봤다. 수색 지도에 점 하나가 찍혔을 것이다.
+            fx: [{ inc: rescueLead }, { mental: 4 }, { moment: 정찰기가 날개를 흔들어 주었다 }]
       fail:
         text: 조명탄은 예쁘게 터졌다. 비행기는 예쁘게 사라졌다.
         fx: [{ mental: -8 }, { moment: 조명탄이 하늘에서 혼자 빛났다 }]
@@ -173,17 +186,13 @@
         mods:
           - { flag: sos, add: 20 }
           - { facility: signal_tower, add: 10 }
-      ok:
-        text: 반짝, 반짝. 비행기가 선회했다! 헬기가 온다.
-        fx: [{ ending: rescue_heli }]
+      ok: *plane_seen
       fail:
         text: 열심히 반짝였지만 비행기는 갈 길을 갔다.
         fx: [{ mental: -6 }, { if: { chance: 0.05 }, fx: [{ chain: I2, delay: 0 }] }]
     - label: 손을 흔든다
       check: { base: 5, kind: luck, mods: [{ flag: sos, add: 15 }] }
-      ok:
-        text: 이게 되네. 비행기가 선회했다.
-        fx: [{ ending: rescue_heli }]
+      ok: *plane_seen
       fail:
         text: 비행기는 점이 되어 사라졌다. 팔만 아프다.
         fx: [{ mental: -6 }]
@@ -193,7 +202,7 @@
   title: 무전 잡음
   text: 치직… 치지직… 잡음 사이로 사람 목소리 같은 것이 섞여 있다.
   tone: good
-  when: { has: radio, dayMin: 3 }
+  when: { has: radio, dayMin: 5 }
   repeat: 3
   choices:
     - label: 주파수를 맞춘다 (배터리 1)
@@ -231,8 +240,12 @@
         kind: normal
         mods: [{ has: sea_map, add: 40 }]
       ok:
-        text: 정확한 좌표를 불렀다. "사흘 안에 도착한다." 무전기를 끌어안고 잤다.
-        fx: [{ flag: radioRescue }, { chain: D8, delay: [3, 6] }, { mental: 15 }, { if: { has: sea_map }, fx: [{ found: sea_map }] }]
+        cases:
+          - when: { any: [{ flagMin: { rescueLead: 1 } }, { facility: signal_tower }, { dayMin: 21 }] }
+            text: 정확한 좌표를 불렀다. "그 섬이라면 기록이 있다. 사흘 안에 도착한다." 무전기를 끌어안고 잤다.
+            fx: [{ flag: radioRescue }, { chain: D8, delay: [3, 6] }, { mental: 15 }, { if: { has: sea_map }, fx: [{ found: sea_map }] }]
+          - text: 정확한 좌표를 불렀다. "좌표 확인. 수색 구역에 넣겠다. 신호를 계속 보내라." 교신이 끊겼다. 언제 온다는 말은 없었다.
+            fx: [{ inc: rescueLead, by: 2 }, { mental: 8 }, { if: { has: sea_map }, fx: [{ found: sea_map }] }]
       fail:
         text: 옆 섬 좌표를 불렀다. 구조대는 옆 섬을 아주 꼼꼼히 수색했다.
         fx: [{ mental: -12 }, { moment: 구조대에게 옆 섬 좌표를 불렀다 }]

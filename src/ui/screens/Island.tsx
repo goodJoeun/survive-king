@@ -139,7 +139,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         <main className="phase">
           {run.phase === 'allocate' && <AllocationPanel key={`a${run.day}`} run={run} onChange={onChange} />}
           {(run.phase === 'morning' || run.phase === 'evening' || run.phase === 'field') && <EventCard run={run} onChange={onChange} />}
-          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} knownRecipes={meta.recipesFound ?? []} />}
+          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} knownRecipes={meta.recipesFound ?? []} onOpenBag={() => setModal('bag')} />}
           {run.phase === 'journal' && <JournalView run={run} onChange={onChange} />}
         </main>
       </div>
@@ -200,32 +200,21 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
   const [msg, setMsg] = useState('');
   const known = new Set([...meta.hiddenFound, ...run.discoveries]);
   const usable = usableItems(run);
+  const canAct = run.phase !== 'ended' && run.phase !== 'journal';
+  const helps = run.stats.itemHelps ?? {};
+  const use = (key: string) => {
+    const r = useItemNow(run, key);
+    play(r.state === run ? 'denied' : 'pickup');
+    setMsg(r.text);
+    onChange(r.state);
+  };
   return (
     <div>
       <h3><ItemIcon id="ui-bag" /> 가방과 캠프 창고</h3>
-      <p className="muted small">가방 속 다섯 가지는 시작점이지 전부가 아니다. 섬에서 주운 물건도 여기 쌓인다.</p>
-      {usable.length > 0 && (
-        <div className="usable">
-          {usable.map((u) => (
-            <button
-              key={u.id}
-              className="btn btn-small"
-              disabled={!!u.reason}
-              onClick={() => {
-                const r = useItemNow(run, u.id);
-                play('pickup');
-                setMsg(r.text);
-                onChange(r.state);
-              }}
-            >
-              <ItemIcon id={u.id} />
-              {u.label}
-              {u.reason && <span className="muted"> ({u.reason})</span>}
-            </button>
-          ))}
-          {msg && <p className="small">{msg}</p>}
-        </div>
-      )}
+      <p className="muted small">
+        가방 속 다섯 가지는 시작점이지 전부가 아니다. 섬에서 주운 물건도 여기 쌓인다. <b>사용</b> 버튼은 시간을 쓰지 않는다.
+      </p>
+      {msg && <p className="small use-msg" role="status">{msg}</p>}
       <div className="bag-list">
         {run.items.length === 0 && <p className="muted">아무것도 없다.</p>}
         {run.items.map((it) => {
@@ -241,6 +230,7 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
                 {it.fromBag && <span className="chip chip-small">챙겨 온 것</span>}
                 {it.crafted && <span className="chip chip-small">손수 만든 것</span>}
                 {it.charges !== undefined && <span className="chip chip-small">{it.charges === 0 ? '다 씀' : `남은 ${it.charges}회`}</span>}
+                {(helps[it.id] ?? 0) > 0 && <span className="chip chip-small chip-help">활약 {helps[it.id]}번</span>}
                 <div className="small">{d.use}</div>
                 {it.crafted && craftNote(it.id) && <div className="small muted">🔧 {craftNote(it.id)}</div>}
                 {useAt && (
@@ -250,6 +240,18 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
                   </div>
                 )}
                 <div className={`small ${known.has(it.id) ? 'hint' : 'muted'}`}><PixelText text={known.has(it.id) ? `💡 ${d.hidden}` : '💡 숨은 용도: ???'} /></div>
+                {canAct && usable.some((u) => u.id === it.id) && (
+                  <div className="item-uses">
+                    {usable
+                      .filter((u) => u.id === it.id)
+                      .map((u) => (
+                        <button key={u.key} className="btn btn-small btn-use" disabled={!!u.reason} onClick={() => use(u.key)}>
+                          사용: {u.label}
+                          <small> — {u.reason ?? u.effect}</small>
+                        </button>
+                      ))}
+                  </div>
+                )}
               </div>
             </div>
           );

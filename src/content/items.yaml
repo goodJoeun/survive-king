@@ -31,7 +31,7 @@
   tag: food
   heavy: true
   rooms: [storage]
-  use: 12일치 식량. 모닥불이 있어야 먹는다
+  use: 12일치 식량. 모닥불이 있으면 밥을 지어 먼저 먹는다 (더 든든하다, 멘탈 +2). 썩지 않는다
   hidden: 정착 후 술 담그기 (축제 멘탈 회복)
   luck: 비에 젖으면 일부 손실
 
@@ -58,7 +58,7 @@
   emoji: "🧂"
   tag: food
   rooms: [kitchen]
-  use: 생선·고기 보존 (썩지 않는다)
+  use: 식량 보존 (쌓아 둔 식량이 썩지 않는다)
   hidden: 상처 소독 (아프다, 멘탈 감소)
   luck: 습기에 굳어 절반만 쓸 확률
 
@@ -77,7 +77,7 @@
   emoji: "🧪"
   tag: water
   rooms: [infirmary]
-  use: 오염된 물 정화 (20회)
+  use: 오염된 물 정화 (20회) — 가방에서 하루 한 번 웅덩이 물 +1
   hidden: 가장 가벼운 물 대책 — 샘물을 안전하게
   luck: 샘물 오염 여부는 마셔봐야 안다
   charges: [20, 20]
@@ -127,7 +127,7 @@
   emoji: "🔪"
   tag: tool
   rooms: [my_cabin, kitchen]
-  use: 채집·손질 (수확 증가)
+  use: 채집·손질 (야자숲 물 +1, 사건 선택지)
   hidden: 지팡이·물주머니 등 대부분 제작의 재료
   luck: 날이 무뎌져 수확이 줄 확률
 
@@ -165,7 +165,7 @@
   emoji: "🪢"
   tag: tool
   rooms: [storage, lifeboat]
-  use: 절벽·동굴 탐험 성공률 증가
+  use: 절벽·산 탐험 성공률 증가, 야자나무를 안전하게 탄다
   hidden: 뗏목, 폭풍에 짐 묶기
   luck: 오래 쓸수록 끊어질 확률 증가
 
@@ -370,7 +370,7 @@
   emoji: "📱"
   tag: misc
   rooms: [my_cabin]
-  use: 손전등, 사진 (멘탈 회복)
+  use: 사진 보기 — 가방에서 하루 한 번 멘탈 +8 (배터리 1)
   hidden: 태양광 충전기와 함께면 '무인도 방송' 연쇄
   luck: 신호가 잡힐 확률 매일 10%
   charges: [2, 4]
@@ -380,7 +380,7 @@
   emoji: "🔋"
   tag: misc
   rooms: [next_cabin]
-  use: 스마트폰·손전등·무전기 충전 (맑은 날)
+  use: 스마트폰·손전등·무전기 충전 (맑은 날 밤 저절로, 가방에서 하루 한 번 더)
   hidden: 뗏목 위 동력원
   luck: 맑은 날에만 작동
 

@@ -3,7 +3,7 @@
  * 모든 함수는 ctx.s(RunState 사본)를 직접 고친다 — 엔진이 매 단계마다 사본을 만들어 넘긴다.
  */
 import { content } from '../content';
-import type { CheckDef, CheckKind, Cond, Effect, Outcome, ResId, StatusId, Weather, ZoneId } from '../content/types';
+import type { CheckDef, CheckKind, Cond, Effect, MatId, Outcome, ResId, StatusId, Weather, ZoneId } from '../content/types';
 import { RES_IDS, ZONE_IDS } from '../content/types';
 import { fixJosa } from './journal';
 import { Rng } from '../core/rng';
@@ -38,6 +38,8 @@ export interface Ctx {
   good?: boolean;
   /** 지금 처리 중인 큐 (연쇄 delay 0 삽입 위치) */
   queue?: 'morning' | 'evening';
+  /** 이번 처리에서 이미 활약으로 센 물건 */
+  credited?: Set<string>;
 }
 
 export function makeCtx(s: RunState, extra: Partial<Ctx> = {}): Ctx {
@@ -235,6 +237,7 @@ export function gainItem(ctx: Ctx, what: string): void {
 /** 식량·물 물건은 상륙/획득 시 자원으로 바뀐다. 바뀌었으면 true */
 export function convertConsumable(ctx: Ctx, id: string): boolean {
   const s = ctx.s;
+  if (['ramen', 'canned', 'rice', 'chocolate', 'bottled_water'].includes(id)) creditItem(ctx, id);
   switch (id) {
     case 'ramen':
       changeRes(ctx, 'ramen', 7);
@@ -270,7 +273,9 @@ export function loseItem(ctx: Ctx, what: string): void {
     if (s.items.length === 0) {
       // 잃을 물건이 없으면 자원을 잃는다
       const k = ctx.rng.pick<ResId>(['food', 'water', 'materials', 'wood']);
+      const before = s.res[k];
       changeRes(ctx, k, -2);
+      if (before > s.res[k]) ctx.notes.push(fixJosa(`${RES_INFO[k].emoji} ${RES_INFO[k].name} ${before - s.res[k]}을(를) 잃었다.`));
       return;
     }
     target = ctx.rng.pick(s.items);
@@ -280,8 +285,22 @@ export function loseItem(ctx: Ctx, what: string): void {
   ctx.notes.push(`${eul(itemName(target.id))} 잃었다.`);
 }
 
+/** 물건이 도움이 된 순간을 센다 (엔딩의 '가방 속 물건 활약'). note가 있으면 결과에 한 줄 보탠다 */
+export function creditItem(ctx: Ctx, id: string, note?: string): void {
+  if (!content.itemMap[id]) return;
+  if (note) ctx.notes.push(note);
+  // 한 번의 행동·선택에서는 한 번만 센다
+  ctx.credited ??= new Set();
+  if (ctx.credited.has(id)) return;
+  ctx.credited.add(id);
+  const st = ctx.s.stats;
+  st.itemHelps ??= {};
+  st.itemHelps[id] = (st.itemHelps[id] ?? 0) + 1;
+}
+
 export function useItemCharge(ctx: Ctx, id: string, n = 1): void {
   const it = getItem(ctx.s, id);
+  if (it) creditItem(ctx, id);
   if (!it || it.charges === undefined) return;
   it.charges = Math.max(0, it.charges - n);
   if (it.charges === 0) {
@@ -343,10 +362,49 @@ function removeCompanion(ctx: Ctx, who: Person | undefined, reason: string): voi
 
 // ─────────────── 효과 적용 ───────────────
 
+export function heldName(s: RunState): string {
+  const h = s.held;
+  if (!h) return '뭔가';
+  if (h.kind === 'item') return itemName(h.id);
+  return `${RES_INFO[h.res].emoji} ${RES_INFO[h.res].name} ${h.n}`;
+}
+
 export function fmt(ctx: Ctx, text: string): string {
   return fixJosa(
-    text.replace(/\{actor\}/g, ctx.actor?.name ?? '누군가').replace(/\{pet\}/g, ctx.s.pet?.name ?? '녀석'),
+    text
+      .replace(/\{actor\}/g, ctx.actor?.name ?? '누군가')
+      .replace(/\{pet\}/g, ctx.s.pet?.name ?? '녀석')
+      .replace(/\{stolen\}/g, heldName(ctx.s)),
   );
+}
+
+/** 원숭이 등이 낚아챌 대상을 정한다. 실제로 잃는 건 { lose: stolen } 효과에서 */
+function pickStolen(ctx: Ctx): void {
+  const s = ctx.s;
+  // 원숭이가 좋아하는 물건 (냄비·핸드백·반짝이는 것) 우선
+  const favored = ['pot', 'handbag', 'mirror', 'smartphone', 'charm', 'whistle'];
+  const items = s.items.filter((it) => it.charges === undefined || it.charges > 0);
+  if (items.length && ctx.rng.chance(0.65)) {
+    const it = ctx.rng.weighted(items, (x) => (favored.includes(x.id) ? 3 : 1))!;
+    s.held = { kind: 'item', id: it.id };
+    return;
+  }
+  const res = (['ramen', 'food', 'water'] as ResId[]).filter((k) => s.res[k] > 0);
+  if (res.length) {
+    const k = res[0];
+    s.held = { kind: 'res', res: k, n: Math.min(s.res[k], k === 'ramen' ? 2 : 2) };
+    return;
+  }
+  s.held = { kind: 'res', res: 'materials', n: Math.max(1, Math.min(2, s.res.materials)) };
+}
+
+function loseHeld(ctx: Ctx): void {
+  const s = ctx.s;
+  const h = s.held;
+  if (!h) return;
+  if (h.kind === 'item') loseItem(ctx, h.id);
+  else changeRes(ctx, h.res, -h.n);
+  // s.held 는 사건 카드를 닫을 때(continueEvent) 지운다 — 결과 화면에서도 무엇을 잃었는지 보이게
 }
 
 function scheduleChain(ctx: Ctx, id: string, delayRaw: unknown): void {
@@ -391,7 +449,18 @@ export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
     } else if ('status' in e) addStatus(ctx, p, e.status as StatusId);
     else if ('cure' in e) cureStatus(ctx, p, e.cure as StatusId);
     else if ('gain' in e) gainItem(ctx, e.gain as string);
-    else if ('lose' in e) loseItem(ctx, e.lose as string);
+    else if ('mat' in e) {
+      const id = e.mat as MatId;
+      const n = (e.count as number | undefined) ?? 1;
+      (s.mats ??= {})[id] = (s.mats[id] ?? 0) + n;
+      addDelta(ctx, `mat_${id}`, n);
+    } else if ('steal' in e) pickStolen(ctx);
+    else if ('recover' in e) {
+      if (s.held) ctx.notes.push(fixJosa(`${heldName(s)}을(를) 되찾았다.`));
+    } else if ('lose' in e) {
+      if (e.lose === 'stolen') loseHeld(ctx);
+      else loseItem(ctx, e.lose as string);
+    }
     else if ('use' in e) useItemCharge(ctx, e.use as string);
     else if ('chain' in e) scheduleChain(ctx, e.chain as string, e.delay);
     else if ('flag' in e) s.flags[e.flag as string] = (e.value as number | undefined) ?? 1;
@@ -511,6 +580,7 @@ function exile(ctx: Ctx, by: 'pirates' | 'rebellion'): void {
 }
 
 export function markFound(ctx: Ctx, itemId: string): void {
+  if (hasItem(ctx.s, itemId)) creditItem(ctx, itemId);
   if (!ctx.s.discoveries.includes(itemId)) {
     ctx.s.discoveries.push(itemId);
     const def = content.itemMap[itemId];
@@ -537,6 +607,8 @@ export function finalEndingId(s: RunState, id: string): string {
 export interface ChanceBreakdown {
   chance: number;
   parts: { why: string; add: number }[];
+  /** 판정을 거든 가진 물건 (활약 기록용) */
+  items: string[];
 }
 
 export function computeChance(ctx: Ctx, check: CheckDef): ChanceBreakdown {
@@ -544,6 +616,7 @@ export function computeChance(ctx: Ctx, check: CheckDef): ChanceBreakdown {
   const p = player(s);
   const kind: CheckKind = check.kind ?? 'normal';
   const parts: { why: string; add: number }[] = [];
+  const items: string[] = [];
   let chance = check.base;
   for (const m of check.mods ?? []) {
     const { add, ...cond } = m;
@@ -551,10 +624,17 @@ export function computeChance(ctx: Ctx, check: CheckDef): ChanceBreakdown {
     if (evalCond({ ...ctx, rng: new Rng(0) }, cond)) {
       chance += add;
       parts.push({ why: describeMod(cond), add });
+      if (add > 0) for (const id of [...arr(cond.has), ...(cond.hasAny ?? [])]) if (hasItem(s, id)) items.push(id);
     }
   }
   if (kind === 'social' && s.rules.includes('lottery')) {
-    return { chance: 50, parts: [{ why: '제비뽑기 규칙', add: 0 }] };
+    return { chance: 50, parts: [{ why: '제비뽑기 규칙', add: 0 }], items };
+  }
+  // 연속 실패 보정: 운이 계속 나쁘면 다음 판정이 조금씩 쉬워진다
+  const streak = Math.min(BALANCE.failStreakMax, (s.flags.failStreak ?? 0) * BALANCE.failStreakBonus);
+  if (streak > 0) {
+    chance += streak;
+    parts.push({ why: '연속 실패 보정', add: streak });
   }
   if (kind !== 'luck') {
     if (p.health <= 30) {
@@ -590,10 +670,12 @@ export function computeChance(ctx: Ctx, check: CheckDef): ChanceBreakdown {
     chance -= 10;
     parts.push({ why: '불운', add: -10 });
   }
-  return { chance: clamp(chance, BALANCE.checkMin, BALANCE.checkMax), parts };
+  return { chance: clamp(chance, BALANCE.checkMin, BALANCE.checkMax), parts, items };
 }
 
 function describeMod(c: Cond): string {
+  if (c.dayMin !== undefined) return `${c.dayMin}일째 이후`;
+  if (c.flagMin) return Object.keys(c.flagMin).map((f) => FLAG_NAMES[f] ?? f).join('+');
   if (c.has) return arr(c.has).map((id) => content.itemMap[id]?.name ?? id).join('+');
   if (c.hasAny) return c.hasAny.map((id) => content.itemMap[id]?.name ?? id).join('/');
   if (c.facility) return arr(c.facility).map((f) => content.facilityMap[f]?.name ?? f).join('+');
@@ -615,6 +697,7 @@ const FLAG_NAMES: Record<string, string> = {
   typhoonReady: '태풍 대비',
   shark: '상어 출몰',
   shortcut: '지름길',
+  rescueLead: '수색 단서',
 };
 
 export function verbalChance(chance: number): string {
@@ -640,6 +723,14 @@ export function rollCheck(ctx: Ctx, chance: number, label: string): CheckResult 
     ctx.notes.push('🧿 부적 덕분인지 대실패는 면했다.');
     markFound(ctx, 'charm');
   }
+  // 판정 단위 보호: 섬에 온 첫 며칠, 그리고 대실패 직후 며칠은 대실패가 그냥 실패로 끝난다
+  if (result === 'fumble') {
+    const lastFumble = s.flags.lastFumbleDay;
+    const cooling = lastFumble !== undefined && s.day - lastFumble < BALANCE.fumbleCooldown;
+    if (s.day <= BALANCE.graceDays || cooling) result = 'fail';
+    else s.flags.lastFumbleDay = s.day;
+  }
+  s.flags.failStreak = result === 'ok' || result === 'crit' ? 0 : (s.flags.failStreak ?? 0) + 1;
   s.stats.checks++;
   if (result === 'crit') {
     s.stats.crits++;

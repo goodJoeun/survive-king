@@ -156,7 +156,7 @@
     - label: 규칙대로 처리한다
       need: { rulesMin: 1 }
       out:
-        text: 모두를 불러 모았다. 범인은 {actor}였다. 재판이 열린다.
+        text: 모두를 불러 모았다. 범인은 바로 {actor}! 재판이 열린다.
         fx: [{ res: { food: 3 } }, { reveal: actor }, { flag: trialActor }, { chain: G6, delay: 0 }]
 
 - id: F7
@@ -239,7 +239,7 @@
 - id: F9
   cat: F
   title: 생존자의 비밀
-  text: '{actor}가 밤마다 몰래 어딘가로 간다. 오늘 밤도 슬그머니 일어났다.'
+  text: '{actor}이(가) 밤마다 몰래 어딘가로 간다. 오늘 밤도 슬그머니 일어났다.'
   tone: neutral
   when: { people: 2, dayMin: 8 }
   actor: any
@@ -248,9 +248,9 @@
       out:
         cases:
           - when: { actorTrait: liar }
-            text: '{actor}는 해변에서 손전등으로 바다에 신호를 보내고 있었다. 해적의 끄나풀이었다!'
+            text: '{actor}은(는) 해변에서 손전등으로 바다에 신호를 보내고 있었다. 해적의 끄나풀이었다!'
             fx: [{ reveal: actor }, { chain: D3, delay: 1 }, { trust: -10 }]
-          - text: '{actor}는 바위 틈에 숨겨 둔 무전기로 가족 이름을 부르고 있었다. 사실 무전기를 숨기고 있었다.'
+          - text: '{actor}은(는) 바위 틈에 숨겨 둔 무전기로 가족 이름을 부르고 있었다. 사실 무전기를 숨기고 있었다.'
             fx: [{ reveal: actor }, { gain: radio }, { chain: D5, delay: 0 }]
     - label: 모른 척한다
       out:
@@ -259,7 +259,7 @@
 - id: F10
   cat: F
   title: 떠나겠다는 동료
-  text: '{actor}가 직접 엮은 통나무 뗏목을 끌고 왔다. "저는 갑니다. 같이 가실래요?"'
+  text: '{actor}이(가) 직접 엮은 통나무 뗏목을 끌고 왔다. "저는 갑니다. 같이 가실래요?"'
   tone: neutral
   when: { people: 2, dayMin: 20 }
   actor: any
@@ -274,14 +274,14 @@
       out:
         pick:
           - w: 4
-            text: '{actor}는 고맙다며 떠났다. 무사히 도착하길.'
+            text: '{actor}은(는) 고맙다며 떠났다. 무사히 도착하길.'
             fx: [{ leave: actor }]
           - w: 1
-            text: '{actor}는 떠나면서 약속했다. "꼭 사람을 데려올게요." 닷새 뒤, 정말로 배가 왔다.'
+            text: '{actor}은(는) 떠나면서 약속했다. "꼭 사람을 데려올게요." 닷새 뒤, 정말로 배가 왔다.'
             fx: [{ leave: actor }, { chain: D8, delay: 5 }]
     - label: 막는다
       out:
-        text: 뗏목을 붙잡았다. {actor}는 그날부터 나와 눈을 마주치지 않는다.
+        text: 뗏목을 붙잡았다. {actor}은(는) 그날부터 나와 눈을 마주치지 않는다.
         fx: [{ trust: -12 }]
     - label: 따라간다
       check:

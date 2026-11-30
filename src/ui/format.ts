@@ -1,8 +1,8 @@
 import { content } from '../content';
 
 export const DELTA_LABEL: Record<string, string> = {
-  hunger: '🍖허기',
-  thirst: '💧갈증',
+  hunger: '🍖배부름',
+  thirst: '💧수분',
   health: '❤️체력',
   mental: '🧠멘탈',
   water: '💧물',

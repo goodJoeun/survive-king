@@ -113,7 +113,7 @@
   hint: 식량을 챙기지 않으면
 
 - id: dehydrate
-  name: 갈증
+  name: 탈수
   branch: fail
   grade: dead
   text: 바다 한가운데서 목이 말라 죽는다는 건 꽤 시적인 일이다. 당사자에겐 별로였다.

@@ -1,19 +1,24 @@
 /**
  * 준비 단계 시뮬레이션: 60초, 가방 5칸. 옆에서 본 배 단면을 좌우로 걷고 사다리로 오르내린다.
- * 물에 잠기는 곳은 없다 — 모든 방이 끝까지 열려 있고, 제한 시간 안에 맨 위 갑판의 구명보트에 타면 된다.
+ * 배는 아래층부터 물에 잠긴다 — C데크, 그다음 B데크. 물이 차오르는 층은 걷기가 느려지고,
+ * 완전히 잠기면 그 층의 물건은 꺼낼 수 없다. 제한 시간 안에 맨 위 갑판의 구명보트에 타면 되고,
+ * 일찍 탈수록 구명보트 비상 보관함을 더 챙긴다.
  * 렌더러(Phaser)와 HUD(React)는 이 객체를 읽기만 하고, 입력은 메서드로 넘긴다.
  */
 import { content } from '../content';
 import type { Difficulty } from '../content/types';
 import { Rng } from '../core/rng';
+import { boardingBonus } from '../survival/state';
 import {
   CONTAINERS,
+  DECK_NAMES,
   type Furniture,
   H,
   type Room,
   type ShipLayout,
   T,
   W,
+  WALK_ROWS,
   bfsAll,
   findPath,
   generateShip,
@@ -23,11 +28,42 @@ import {
 
 export const PREP_SECONDS = 60;
 export const BAG_SIZE = 5;
-const BASE_STEP = 0.13; // 한 칸 걷는 초
-const CLIMB_SLOW = 0.4; // 사다리는 +40%
+/** 한 칸 걷는 초 */
+export const BASE_STEP = 0.16;
+/** 사다리 한 칸은 걷기의 두 배 (+100%) */
+export const CLIMB_SLOW = 1.0;
 const HEAVY_SLOW = 0.3; // 무거운 물건 하나당 +30%
+/** 물이 무릎까지 차면 걷기가 이만큼 더 느려진다 (완전히 잠기면 최대) */
+const WADE_SLOW = 1.5;
 /** 남은 시간이 이만큼일 때 경보 */
 const ALARMS = [10, 5];
+
+/** 층별 침수 일정 (경과 초): start에 물이 차오르기 시작해 full에 완전히 잠긴다 */
+export interface FloodStage {
+  deck: number;
+  start: number;
+  full: number;
+}
+export const FLOODS: Record<Difficulty, FloodStage[]> = {
+  easy: [
+    { deck: 3, start: 25, full: 35 },
+    { deck: 2, start: 42, full: 52 },
+  ],
+  normal: [
+    { deck: 3, start: 20, full: 30 },
+    { deck: 2, start: 37, full: 47 },
+  ],
+  hard: [
+    { deck: 3, start: 15, full: 25 },
+    { deck: 2, start: 32, full: 42 },
+  ],
+};
+
+/** 칸의 y로 층 번호 (사다리 칸은 아래층에 속한다) */
+export function deckOfY(y: number): number {
+  for (let d = 0; d < WALK_ROWS.length; d++) if (y <= WALK_ROWS[d]) return d;
+  return WALK_ROWS.length - 1;
+}
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -51,19 +87,31 @@ export interface ContextAction {
 
 type Target = { type: 'furniture'; fid: number } | { type: 'item'; uid: number } | null;
 
-const ANNOUNCE: { at: number; text: string }[] = [
+const BASE_ANNOUNCE: { at: number; text: string }[] = [
   { at: 0, text: '“승객 여러분, 침착하게… 아니, 그냥 뛰세요.”' },
-  { at: 10, text: '“구명보트는 맨 위 갑판에 있습니다. 사다리를 이용해 주세요.”' },
-  { at: 25, text: '“귀중품은 포기… 하실 분은 포기하세요.”' },
-  { at: 40, text: '“구명보트가 곧 출발합니다. 반려동물도 승객입니다.”' },
+  { at: 8, text: '“구명보트는 맨 위 갑판에 있습니다. 일찍 오시는 분께 비상 보관함을 드립니다.”' },
+  { at: 28, text: '“귀중품은 포기… 하실 분은 포기하세요.”' },
   { at: 50, text: '“10초! 선장은 이미 탔습니다.”' },
   { at: 55, text: '“5초! 4! 3!…”' },
 ];
+
+function buildAnnounce(floods: FloodStage[]): { at: number; text: string }[] {
+  const out = [...BASE_ANNOUNCE];
+  for (const f of floods) {
+    out.push({ at: f.start, text: `“${DECK_NAMES[f.deck]}에 물이 들어옵니다! ${f.full - f.start}초 안에 위층으로!”` });
+    out.push({ at: f.full, text: `“${DECK_NAMES[f.deck]} 폐쇄. 아래층은 포기하세요.”` });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
 
 export class PrepSim {
   readonly layout: ShipLayout;
   readonly difficulty: Difficulty;
   readonly knownHidden: Set<string>;
+  readonly floods: FloodStage[];
+  private readonly announces: { at: number; text: string }[];
+  /** 완전히 잠긴 층 (알림을 한 번만 띄우려고) */
+  private sunk = new Set<number>();
   private rng: Rng;
   /** 사다리 머리·발 칸 (물건을 내려놓지 않는다) */
   private ladderEnds = new Set<number>();
@@ -102,7 +150,7 @@ export class PrepSim {
   result: PrepResult | null = null;
   searchedCount = 0;
   /** 이벤트 훅 (사운드 등) */
-  onEvent?: (e: 'pickup' | 'search' | 'warn' | 'board' | 'timeout' | 'denied' | 'drop' | 'deck' | 'rung') => void;
+  onEvent?: (e: 'pickup' | 'search' | 'warn' | 'board' | 'timeout' | 'denied' | 'drop' | 'deck' | 'rung' | 'flood') => void;
 
   private version = 0;
   private listeners = new Set<() => void>();
@@ -111,6 +159,8 @@ export class PrepSim {
   constructor(seed: string, difficulty: Difficulty, knownHidden: Iterable<string> = []) {
     this.difficulty = difficulty;
     this.layout = generateShip(seed, difficulty);
+    this.floods = FLOODS[difficulty];
+    this.announces = buildAnnounce(this.floods);
     this.rng = new Rng(`${seed}:prep`);
     this.knownHidden = new Set(knownHidden);
     for (const l of this.layout.ladders) {
@@ -145,6 +195,45 @@ export class PrepSim {
 
   get heavyCount(): number {
     return this.bag.filter((id) => content.itemMap[id]?.heavy).length;
+  }
+
+  // ─────────── 침수 ───────────
+  /** 층의 물 높이 0~1 (1 = 완전히 잠김) */
+  waterLevel(deck: number): number {
+    if (this.phase === 'peek') return 0;
+    const f = this.floods.find((x) => x.deck === deck);
+    if (!f || this.elapsed <= f.start) return 0;
+    return Math.min(1, (this.elapsed - f.start) / (f.full - f.start));
+  }
+
+  isFlooded(deck: number): boolean {
+    return this.waterLevel(deck) >= 1;
+  }
+
+  /** 아직 잠기지 않은 다음 침수 (HUD 표시용) */
+  nextFlood(): { deck: number; name: string; secs: number; rising: boolean } | null {
+    if (this.phase !== 'run') return null;
+    for (const f of this.floods) {
+      if (this.elapsed >= f.full) continue;
+      return { deck: f.deck, name: DECK_NAMES[f.deck], secs: f.full - this.elapsed, rising: this.elapsed > f.start };
+    }
+    return null;
+  }
+
+  /** 지금 서 있는 층 */
+  get deck(): number {
+    return deckOfY(this.py);
+  }
+
+  /** 잠긴 층으로 내려가려는가 (잠긴 층 안에 있으면 막지 않는다 — 빠져나와야 하니까) */
+  private intoFlood(y: number): boolean {
+    const d = deckOfY(y);
+    return this.isFlooded(d) && this.deck !== d;
+  }
+
+  /** 아침 결과용: 일찍 탈수록 구명보트 비상 보관함에서 더 챙긴다 */
+  boardingBonus(): { water: number; food: number } {
+    return boardingBonus(this.timeLeft);
   }
 
   private tileAt(x: number, y: number): T {
@@ -217,12 +306,13 @@ export class PrepSim {
     this.elapsed += dt;
     for (const a of ALARMS) if (before > a && this.timeLeft <= a) this.onEvent?.('warn');
     // 선내 방송
-    for (let i = ANNOUNCE.length - 1; i >= 0; i--) {
-      if (this.elapsed >= ANNOUNCE[i].at) {
+    for (let i = this.announces.length - 1; i >= 0; i--) {
+      if (this.elapsed >= this.announces[i].at) {
         if (i !== this.announceIdx) this.setAnnounce(i);
         break;
       }
     }
+    this.updateFlood(before);
     if (this.toast && this.elapsed > this.toast.until) {
       this.toast = null;
       this.bump();
@@ -239,8 +329,37 @@ export class PrepSim {
 
   private setAnnounce(i: number) {
     this.announceIdx = i;
-    this.announce = ANNOUNCE[i].text;
+    this.announce = this.announces[i].text;
     this.bump();
+  }
+
+  private updateFlood(timeLeftBefore: number) {
+    const elapsedBefore = PREP_SECONDS - timeLeftBefore;
+    for (const f of this.floods) {
+      if (elapsedBefore < f.start && this.elapsed >= f.start) {
+        this.onEvent?.('flood');
+        if (this.deck >= f.deck) this.say(`🌊 ${DECK_NAMES[f.deck]}에 물이 차오른다! 위층으로!`, 2.4);
+      }
+      if (!this.sunk.has(f.deck) && this.elapsed >= f.full) {
+        this.sunk.add(f.deck);
+        this.onEvent?.('flood');
+        // 잠긴 층에서 하던 일은 끝난다
+        if (this.searching) {
+          const sf = this.layout.furniture.find((x) => x.fid === this.searching!.fid);
+          if (sf && deckOfY(sf.y) === f.deck) this.searching = null;
+        }
+        const of = this.openFurniture();
+        if (of && deckOfY(of.y) === f.deck) this.openFid = null;
+        if (this.pendingSwap?.from.type === 'furniture') {
+          const sf = this.layout.furniture.find((x) => x.fid === (this.pendingSwap!.from as { fid: number }).fid);
+          if (sf && deckOfY(sf.y) === f.deck) this.pendingSwap = null;
+        } else if (this.pendingSwap?.from.type === 'floor') {
+          const it = this.layout.floorItems.find((x) => x.uid === (this.pendingSwap!.from as { uid: number }).uid);
+          if (it && deckOfY(it.y) === f.deck) this.pendingSwap = null;
+        }
+        this.say(`🌊 ${DECK_NAMES[f.deck]}가 물에 잠겼다. 그 층 물건은 이제 꺼낼 수 없다.`, 2.6);
+      }
+    }
   }
 
   private say(text: string, secs = 2.2) {
@@ -333,6 +452,14 @@ export class PrepSim {
       return;
     }
     if (!next) return;
+    if (this.intoFlood(next.y)) {
+      this.path = [];
+      this.pendingTarget = null;
+      this.heldDir = null;
+      this.say(`${DECK_NAMES[deckOfY(next.y)]}는 물에 잠겼다. 내려갈 수 없다.`, 1.4);
+      this.onEvent?.('denied');
+      return;
+    }
     const vertical = next.y !== this.py;
     if (next.x > this.px) this.facing = this.side = 'right';
     else if (next.x < this.px) this.facing = this.side = 'left';
@@ -342,7 +469,9 @@ export class PrepSim {
     this.fromY = this.py;
     this.px = next.x;
     this.py = next.y;
-    this.stepDur = BASE_STEP * (1 + HEAVY_SLOW * this.heavyCount) * (vertical ? 1 + CLIMB_SLOW : 1);
+    // 물속에서는 느리다 (사다리를 오를 때는 물 밖으로 나오는 중이라 덜 느리다)
+    const wade = this.waterLevel(deckOfY(next.y)) * WADE_SLOW * (vertical ? 0.3 : 1);
+    this.stepDur = BASE_STEP * (1 + HEAVY_SLOW * this.heavyCount) * (vertical ? 1 + CLIMB_SLOW : 1) * (1 + wade);
     this.stepT = 0;
   }
 
@@ -385,6 +514,17 @@ export class PrepSim {
     }
     const here = { x: this.px, y: this.py };
     const f = this.furnitureHit(x, y);
+    const tapDeck = f ? deckOfY(f.y) : deckOfY(this.roomByKey(this.layout.roomOf[idx(x, y)])?.y1 ?? y);
+    if (this.isFlooded(tapDeck) && f && f.kind !== 'boat') {
+      this.say(`${DECK_NAMES[tapDeck]}는 물에 잠겼다. 꺼낼 수 없다.`, 1.2);
+      this.bump();
+      return;
+    }
+    if (this.intoFlood(this.roomByKey(this.layout.roomOf[idx(x, y)])?.y1 ?? y)) {
+      this.say(`${DECK_NAMES[tapDeck]}는 물에 잠겼다. 내려갈 수 없다.`, 1.2);
+      this.bump();
+      return;
+    }
     if (f) {
       if (this.isAdjacent(f) && this.stepT >= 1) {
         this.path = [];
@@ -441,6 +581,11 @@ export class PrepSim {
   /** 사다리 끝까지 오르거나 내려간다 */
   private climb(dir: 'up' | 'down') {
     const dy = dir === 'up' ? -1 : 1;
+    if (dir === 'down' && this.intoFlood(this.py + 1)) {
+      this.say(`${DECK_NAMES[deckOfY(this.py + 1)]}는 물에 잠겼다. 내려갈 수 없다.`, 1.4);
+      this.onEvent?.('denied');
+      return;
+    }
     const path: { x: number; y: number }[] = [];
     let y = this.py;
     for (;;) {
@@ -458,9 +603,11 @@ export class PrepSim {
   // ─────────── 상호작용 ───────────
   contextAction(): ContextAction {
     if (this.phase !== 'run') return { kind: 'none', label: '' };
+    const sunk = this.isFlooded(this.deck);
     const it = this.itemAt(this.px, this.py);
-    if (it && this.stepT >= 1) return { kind: 'pickup', label: `줍기: ${this.itemLabel(it.id)}` };
+    if (it && this.stepT >= 1 && !sunk) return { kind: 'pickup', label: `줍기: ${this.itemLabel(it.id)}` };
     const f = this.adjacentFurniture();
+    if (f && sunk && f.kind !== 'boat') return { kind: 'empty', label: '물에 잠겼다. 사다리로 올라가자!' };
     if (f) {
       if (f.kind === 'boat') return { kind: 'board', label: '구명보트 타기' };
       if (!f.searched) return { kind: 'search', label: `뒤지기: ${CONTAINERS[f.kind].name}` };
@@ -485,13 +632,14 @@ export class PrepSim {
       return;
     }
     if (this.pendingSwap || this.confirmBoard) return;
+    const sunk = this.isFlooded(this.deck);
     const it = this.itemAt(this.px, this.py);
-    if (it) {
+    if (it && !sunk) {
       this.pickupFloor(it.uid);
       return;
     }
     const f = this.adjacentFurniture();
-    if (f) {
+    if (f && !(sunk && f.kind !== 'boat')) {
       this.useFurniture(f);
       return;
     }
@@ -503,6 +651,10 @@ export class PrepSim {
     if (f.kind === 'boat') {
       this.confirmBoard = true;
       this.bump();
+      return;
+    }
+    if (this.isFlooded(deckOfY(f.y))) {
+      this.say('물에 잠겨 꺼낼 수 없다.', 1.2);
       return;
     }
     if (!f.searched) {
@@ -555,6 +707,10 @@ export class PrepSim {
   private pickupFloor(uid: number) {
     const it = this.layout.floorItems.find((f) => f.uid === uid);
     if (!it) return;
+    if (this.isFlooded(deckOfY(it.y))) {
+      this.say('물에 잠겨 꺼낼 수 없다.', 1.2);
+      return;
+    }
     if (it.id === 'cat' && this.catFlees(null, it.uid)) return;
     this.tryAdd(it.id, { type: 'floor', uid });
   }
@@ -646,6 +802,14 @@ export class PrepSim {
     if (!this.confirmBoard) return;
     this.onEvent?.('board');
     this.finish(true, [...this.bag], []);
+  }
+
+  /** 열린 메뉴(가구·교체·탑승 확인)를 닫는다. 화면을 탭하거나 좌우로 움직이면 메뉴를 닫고 바로 움직이게 */
+  dismissMenus() {
+    this.openFid = null;
+    this.pendingSwap = null;
+    this.confirmBoard = false;
+    this.bump();
   }
 
   cancelBoard() {

@@ -5,6 +5,9 @@
   cat: A
   title: 폭풍우
   text: 하늘이 검게 변하더니 바람이 섬을 통째로 흔든다. 야자나무가 절을 한다. 나도 따라 엎드렸다.
+  textAlt:
+    - 또 폭풍이다. 이번 바람은 휘파람까지 분다. 모래가 옆으로 내린다.
+    - 천둥이 섬 한가운데에 떨어진 것 같다. 파도가 캠프 코앞까지 올라왔다.
   tone: bad
   when: { weather: [storm] }
   priority: true
@@ -60,11 +63,15 @@
   cat: A
   title: 무더위
   text: 아침부터 모래가 프라이팬처럼 달궈졌다. 그늘마저 땀을 흘린다.
+  textAlt:
+    - 해가 뜨자마자 공기가 끓는다. 바다마저 미지근해 보인다.
+    - 또 찜통이다. 야자잎 그늘이 손바닥만 하게 줄어들었다.
   tone: bad
   time: morning
   when: { weather: [hot] }
   priority: true
-  repeat: 1
+  # 무더운 날마다 카드가 나오면 지루하다. 사흘에 한 번만 카드로, 나머지 날은 날씨 효과만
+  repeat: 3
   choices:
     - label: 그대로 일한다
       check: { base: 60, kind: physical, mods: [{ res: { water: 3 }, add: 10 }] }
@@ -77,7 +84,7 @@
     - label: 그늘에서 쉰다
       out:
         text: 오늘은 야자나무 그늘이 내 사무실이다. 업무는 낮잠.
-        fx: [{ actions: -1 }, { hp: 4 }, { mental: 2 }]
+        fx: [{ actions: -1 }, { hp: 8 }, { mental: 4 }]
     - label: 선크림을 바른다
       need: { has: sunscreen }
       use: sunscreen
@@ -124,6 +131,9 @@
   cat: A
   title: 단비
   text: 후드득. 비다! 입을 벌리고 하늘을 봤다. 생각보다 조준이 어렵다.
+  textAlt:
+    - 빗소리에 잠을 깼다. 오늘은 하늘이 물을 공짜로 나눠 주는 날이다.
+    - 굵은 빗방울이 야자잎을 두드린다. 그릇이란 그릇은 다 꺼낼 때다.
   tone: good
   when: { weather: [rain] }
   weight: 3
@@ -147,13 +157,17 @@
   cat: A
   title: 짙은 안개
   text: 아침에 눈을 뜨니 세상이 우유에 잠겼다. 손을 뻗으면 손이 사라진다.
+  textAlt:
+    - 안개가 또 섬을 삼켰다. 파도 소리만 들리고 바다는 보이지 않는다.
+    - 하얀 벽이 캠프를 둘러쌌다. 세 걸음 앞의 야자나무가 유령처럼 흔들린다.
   tone: neutral
   time: morning
   when: { weather: [fog] }
   priority: true
-  repeat: 1
+  # 안개 낀 날마다 같은 카드가 나오지 않게 사흘에 한 번만
+  repeat: 3
   choices:
-    - label: 탐험을 강행한다
+    - label: 안개 속을 더듬어 주변을 뒤진다
       check:
         base: 45
         kind: physical
@@ -167,10 +181,13 @@
       fail:
         text: 같은 야자나무를 세 번 지나쳤다. 반나절을 잃었다.
         fx: [{ actions: -1 }, { hp: -6 }]
-    - label: 오늘은 쉰다
+    - label: 안개가 걷힐 때까지 쉰다
       out:
-        text: 안개 낀 날엔 쉬는 것도 전략이다. 라고 생각하며 잤다.
-        fx: [{ actions: -1 }, { hp: 8 }, { mental: 3 }]
+        text: 안개 낀 날엔 쉬는 것도 전략이다. 라고 생각하며 잤다. 오후에야 안개가 걷혔다.
+        fx: [{ actions: -1 }, { hp: 12 }, { mental: 6 }]
+    - label: 무시하고 하루를 시작한다
+      out:
+        text: 안개쯤이야. 오늘 탐험은 길을 잃기 쉽고 신호는 아무도 못 본다. 그래도 할 일은 있다.
 
 - id: A6
   cat: A
@@ -212,7 +229,7 @@
   when: { dayMin: 2, chance: 0.5 }
   repeat: 8
   choices:
-    - label: 걸어서 다녀온다 (행동 1회)
+    - label: 걸어서 다녀온다
       check: { base: 70, kind: physical, mods: [{ has: sea_map, add: 10 }] }
       ok:
         text: 난파선에서 쓸 만한 것을 건져 왔다. 밀물이 발뒤꿈치를 쫓아왔다.

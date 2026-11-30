@@ -109,7 +109,8 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
 
           <div className="howto">
             <b>조작</b> ←→/AD 또는 화면 탭으로 이동 · ↑↓/WS로 사다리 오르내리기 · Space/E 또는 Ⓐ 버튼으로 뒤지기·줍기 · 60초 안에 맨 위 갑판의
-            <ItemIcon id="ui-lifebuoy" size={16} />구명보트에 타면 된다. 잠기는 방은 없으니 어느 방이든 들어갈 수 있다.
+            <ItemIcon id="ui-lifebuoy" size={16} />구명보트에 타면 된다. 배는 아래층부터 물에 잠기니 아래층은 먼저 들르자. 일찍 탈수록 비상 보관함(물·식량)을 더
+            챙긴다.
           </div>
 
           <button

@@ -16,7 +16,7 @@
   repeat: 5                  # 반복형: 5일 뒤 다시 나올 수 있음. 없으면 한 판에 한 번
   choices:
     - label: 조명탄을 쏜다
-      need: { has: flare }   # 조건이 안 맞으면 선택지가 아예 숨는다 (숨은 선택지)
+      need: { has: flare }   # 조건. 물건·시설이 없으면 🔒 로 잠겨 보이고, 다른 조건이면 숨는다
       use: flare             # 고르는 순간 사용 횟수 1 소모 (조명탄은 10% 불발)
       check:                 # 확률 판정 → ok / fail (crit / fumble 은 선택)
         base: 70
@@ -36,10 +36,12 @@
 
 그 밖의 키:
 
-- `priority: true` — 조건이 맞으면 그날 반드시 등장 (폭풍, 첫 회의 등)
+- `textAlt: [문장, …]` — 반복형 사건의 다른 문장. 두 번째로 볼 때부터 차례로 쓴다 (같은 문장이 되풀이되지 않게)
+- `priority: true` — 조건이 맞으면 그날 반드시 등장 (폭풍, 첫 회의 등). 날씨 카드처럼 자주 조건이 맞는 사건은 `repeat: 3` 처럼 간격을 두자
 - `time: morning` — 행동 전에 등장 (기본은 행동 뒤 저녁)
 - `trigger: true` — 무작위로 뽑히지 않고 연쇄로만 등장
-- `actor: any | prefer:thief | lazy` — 사건 주인공 동료. 문장에서 `{actor}` 로 이름을 쓴다. `{pet}` 은 반려동물 이름
+- `actor: any | prefer:thief | lazy` — 사건 주인공 동료. 문장에서 `{actor}` 로 이름을 쓴다. `{pet}` 은 반려동물 이름. 이름 뒤 조사는 `{actor}이(가)`, `{actor}은(는)` 처럼 적으면 받침에 맞춰 바뀐다
+- `fx: [{ steal: random }]` (사건 레벨) — 원숭이처럼 무언가를 낚아채는 사건. 대상(물건 또는 자원)이 정해지고 문장의 `{stolen}` 자리에 이름이 들어간다. 되찾으면 `{ recover: 1 }`, 잃으면 `{ lose: stolen }`
 - `fx` (사건 레벨) — 카드가 나타나는 순간 적용
 - `scene: camp | beach | palm | jungle | cave | peak | wreck` — 사건 카드 위 도트 무대의 배경. 안 적으면 `when` 의 `today` 중 오늘 실제로 한 행동의 구역 → 분류 기본값(B 탐험은 오늘 마지막으로 간 구역, C 바다·D 구조는 해변, 나머지는 캠프) 순으로 고른다. 연쇄 전용 사건처럼 장소가 문장에만 나오는 카드에 적어 주세요
 - `prop: boar` — 무대에 함께 그릴 소품. castaway(쓰러진 조난자), crewman(다친 승무원), hermit(먼저 온 노인), boar, monkey, snake, bats, turtle, crabs, shark, whale, ship, pirate, plane, meteor, bottle, crate, chest, mushroom, statue, footprints, sos, volleyball. 배·상어는 바다가 보이는 무대(캠프·해변·난파선)에서만, 비행기·유성은 하늘이 보이는 무대에서만 나온다
@@ -77,7 +79,8 @@
 | 주인공 게이지 | `{ hp: -5 }` `{ mental: 10 }` `{ hunger: 10 }` `{ thirst: 10 }` |
 | 모두 / 동료 | `{ allHp: 5 }` `{ allMental: 10 }` `{ compMental: -5 }` `{ trust: -8 }` |
 | 상태이상 | `{ status: injury }` `{ cure: injury }` |
-| 물건 | `{ gain: rope }` `{ gain: random }` `{ gain: wreck }` `{ gain: lost }` `{ lose: random }` `{ use: flare }` |
+| 물건 | `{ gain: rope }` `{ gain: random }` `{ gain: wreck }` `{ gain: lost }` `{ lose: random }` `{ use: flare }` · 낚아채기 `{ steal: random }` `{ recover: 1 }` `{ lose: stolen }` |
+| 섬 재료 | `{ mat: herb, count: 2 }` (fiber, vine, stone, shell, scrap, herb) |
 | 연쇄 | `{ chain: D2, delay: 0 }` (0 = 오늘 바로, `[3, 6]` = 3~6일 뒤 무작위) |
 | 표시 | `{ flag: oldMap }` `{ flag: boat, value: 2 }` `{ inc: monkeyDeal }` `{ unflag: sos }` `{ timer: shark, days: 3 }` |
 | 동료 | `{ join: generic }` (generic, crew, cook, expert, hermit), `{ join: generic, count: 2 }`, `{ leave: actor }`, `{ reveal: actor }` |
@@ -89,6 +92,17 @@
 | 날씨·엔딩 | `{ weatherNext: storm }` `{ ending: pirate }` (`rescue` 는 상황에 맞는 구조 엔딩으로 자동 선택) |
 | 도감 | `{ found: pot }` — 물건의 **숨은 용도**를 발견했다고 기록 (다음 판 배에서 힌트) |
 | 조건부 | `{ if: { has: pot }, fx: [ … ], else: [ … ] }` |
+
+## 선택지가 화면에 보이는 방식
+
+- `need` 가 **물건·시설·반려동물** 때문에만 안 맞으면 선택지가 지워지지 않고 `🔒 항생제가 있다면…` 처럼 잠긴 채 맨 아래에 보인다. 다음 판에 무엇을 챙길지 알려 주는 장치다.
+- `need` 의 `res`(자원)가 모자라거나 `cost` 를 낼 수 없으면 선택지는 보이되 눌리지 않는다 (`식량 1 필요`).
+- 그 밖의 조건(사람 수, 표시, 규칙, 날짜 …)이 안 맞으면 예전처럼 숨는다.
+- 결과와 상관없이 확실히 드는 시간 대가(`out` 의 `actions: -1`, 또는 `ok`·`fail` 양쪽에 같은 `actions`/`skipActions`)는 `⏳ 오늘 2시간 30분 소모`, `⏳ 내일 아침 6시간 잃음` 태그로 자동 표시된다. 라벨에 이미 '(오늘 …)'·'(내일 …)'이라고 적었으면 태그는 생략된다.
+
+## 구조 사건과 수색 단서
+
+`D-rescue.yaml` 의 구조 사건은 성공해도 바로 끝나지 않는다. 21일째 전에는 `rescueLead`(수색 단서)가 2개 이상이거나 신호탑이 있어야 구조선·헬기가 오고, 아니면 단서가 하나 쌓인다. 새 구조 사건을 만들 때도 `cases: [{ when: { any: [{ flagMin: { rescueLead: 2 } }, { facility: signal_tower }, { dayMin: 21 }] }, … }, { fx: [{ inc: rescueLead }] }]` 모양을 따라 주세요.
 
 ## 체크리스트 (기획안 '다양성 기준')
 

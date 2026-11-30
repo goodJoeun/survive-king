@@ -12,7 +12,7 @@
   choices:
     - label: 추궁한다
       out:
-        text: 범인은 {actor}였다. 국물까지 다 마셨다고 자백했다. 신뢰도 같이 마셨다.
+        text: 범인은 바로 {actor}! 국물까지 다 마셨다고 자백했다. 신뢰도 같이 마셨다.
         fx: [{ reveal: actor }, { trust: -8 }]
     - label: 모른 척한다
       out:
@@ -48,7 +48,7 @@
 - id: G3
   cat: G
   title: 일 안 하는 사람
-  text: '{actor}는 오늘도 해먹에 누워 있다. "저는 머리로 일하는 스타일이라."'
+  text: '{actor}은(는) 오늘도 해먹에 누워 있다. "저는 머리로 일하는 스타일이라."'
   tone: bad
   when: { dayMin: 5 }
   actor: lazy
@@ -57,14 +57,14 @@
       need: { noRule: work }
       check: { base: 60, kind: social }
       ok:
-        text: 규칙이 생기자 {actor}가 마지못해 일어났다. 머리로 일하는 스타일이 손으로도 일한다.
+        text: 규칙이 생기자 {actor}이(가) 마지못해 일어났다. 머리로 일하는 스타일이 손으로도 일한다.
         fx: [{ rule: work }, { reveal: actor }]
       fail:
-        text: 규칙은 생겼지만 반발이 거셌다. {actor}는 하루 종일 투덜댔다.
+        text: 규칙은 생겼지만 반발이 거셌다. {actor}은(는) 하루 종일 투덜댔다.
         fx: [{ rule: work }, { reveal: actor }, { trust: -10 }]
     - label: 대신 일한다
       out:
-        text: '{actor} 몫까지 일했다. 허리가 끊어질 것 같다. {actor}는 잘 잤다.'
+        text: '{actor} 몫까지 일했다. 허리가 끊어질 것 같다. {actor}은(는) 잘 잤다.'
         fx: [{ hp: -8 }, { reveal: actor }]
     - label: 내버려둔다
       out:
@@ -130,15 +130,15 @@
     - label: 추방
       need: { rule: exile }
       out:
-        text: 규칙대로 {actor}를 추방했다. 정글로 걸어가는 뒷모습이 작았다.
+        text: 규칙대로 {actor}을(를) 추방했다. 정글로 걸어가는 뒷모습이 작았다.
         fx: [{ leave: actor }, { trust: 5 }, { mental: -5 }]
     - label: 노동형
       out:
-        text: '{actor}는 열흘간 자재를 모으기로 했다. 벌써 판자를 한 무더기 가져왔다.'
+        text: '{actor}은(는) 열흘간 자재를 모으기로 했다. 벌써 판자를 한 무더기 가져왔다.'
         fx: [{ res: { materials: 4 } }, { trust: 5 }]
     - label: 용서
       out:
-        text: 용서했다. {actor}가 울었다. 다음 날 식량이 또 줄었지만, 아마 우연일 것이다.
+        text: 용서했다. {actor}이(가) 울었다. 다음 날 식량이 또 줄었지만, 아마 우연일 것이다.
         fx: [{ mental: 5 }, { res: { food: -1 } }]
     - label: 즉석 투표에 맡긴다
       need: { rulesMax: 0 }

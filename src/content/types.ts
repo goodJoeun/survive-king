@@ -296,6 +296,8 @@ export interface EventDef {
   cat: EventCat;
   title: string;
   text: string;
+  /** 반복형 사건의 다른 문장들. 두 번째로 볼 때부터 차례로 쓴다 */
+  textAlt?: string[];
   tone?: 'good' | 'bad' | 'neutral';
   when?: Cond;
   weight?: number;

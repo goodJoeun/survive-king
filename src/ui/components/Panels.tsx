@@ -24,18 +24,23 @@ import {
   WEATHER_HINT,
 } from '../../survival/world';
 import {
+  MAX_PORTIONS,
   applyAllocation,
   chooseOption,
   continueEvent,
   defaultAllocation,
   endActions,
   eventView,
+  expectedDrain,
+  foodRestore,
   foodSupply,
   nextDay,
+  portions,
   setCompanionJob,
+  usableItems,
 } from '../../survival/engine';
 import { petPresent } from '../../survival/rules';
-import { type Allocation, type CompanionJob, JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
+import { type Allocation, BALANCE, type CompanionJob, JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
 import { CAT_NAME, deltaList } from '../format';
 import EventStage from './EventStage';
 import Workbench from './Workbench';
@@ -66,21 +71,77 @@ function Deltas({ d }: { d?: Record<string, number> }) {
 
 // ─────────────── 배분 ───────────────
 
+/** 오늘 발동한 특성·조언 */
+function Alerts({ run }: { run: RunState }) {
+  if (!run.alerts?.length) return null;
+  return (
+    <div className="alerts" role="status">
+      {run.alerts.map((a, i) => (
+        <p key={i}>
+          <PixelText text={a} />
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** 몫 고르기: 지금 값 → 먹은 뒤 값, 넘쳐서 버리는 양까지 미리 보여 준다 */
+function Stepper({
+  art,
+  label,
+  value,
+  gauge,
+  restore,
+  max,
+  canAdd,
+  onStep,
+}: {
+  art: string;
+  label: string;
+  value: number;
+  gauge: number;
+  restore: number;
+  max: number;
+  canAdd: boolean;
+  onStep: (d: number) => void;
+}) {
+  const after = gauge + value * restore;
+  const waste = Math.max(0, Math.round(after - 100));
+  return (
+    <div className={`alloc-cell ${value > 0 ? 'on' : ''}`}>
+      <span className="alloc-gauge" aria-label={`${label} ${Math.round(gauge)}`}>
+        <ItemIcon id={art} size={16} /> {Math.round(gauge)}
+        {value > 0 && <b> → {Math.min(100, Math.round(after))}</b>}
+      </span>
+      <span className="stepper">
+        <button aria-label={`${label} 한 몫 빼기`} disabled={value <= 0} onClick={() => onStep(-1)}>
+          −
+        </button>
+        <b>{value}</b>
+        <button aria-label={`${label} 한 몫 더`} disabled={value >= max || !canAdd} onClick={() => onStep(1)}>
+          +
+        </button>
+      </span>
+      {waste > 0 && <small className="alloc-waste">{waste} 넘쳐서 버림</small>}
+    </div>
+  );
+}
+
 export function AllocationPanel({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const [alloc, setAlloc] = useState<Allocation>(() => defaultAllocation(run));
   useEnterKey(() => onChange(applyAllocation(run, alloc)));
   const supplyFood = foodSupply(run);
-  const usedFood = Object.values(alloc.food).filter(Boolean).length;
-  const usedWater = Object.entries(alloc.water).filter(([, v]) => v).length;
-  const toggle = (kind: 'food' | 'water', id: string) => {
+  const sum = (r: Record<string, number>) => Object.values(r).reduce((a, v) => a + portions(v), 0);
+  const usedFood = sum(alloc.food);
+  const usedWater = sum(alloc.water);
+  const fr = foodRestore(run);
+  const step = (kind: 'food' | 'water', id: string, d: number) => {
     setAlloc((a) => {
-      const next = { food: { ...a.food }, water: { ...a.water } };
-      const on = !next[kind][id];
-      const used = Object.values(next[kind]).filter(Boolean).length;
+      const next = portions(a[kind][id]) + d;
+      if (next < 0 || next > (id === 'pet' ? 1 : MAX_PORTIONS)) return a;
       const cap = kind === 'food' ? supplyFood : run.res.water;
-      if (on && used >= cap) return a;
-      next[kind][id] = on;
-      return next;
+      if (d > 0 && sum(a[kind]) >= cap) return a;
+      return { ...a, [kind]: { ...a[kind], [id]: next } };
     });
     play('click');
   };
@@ -97,7 +158,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
         <div className="landing">
           <b><ItemIcon id="ui-island" size={18} /> 상륙</b>
           {landing.map((l, i) => (
-            <p key={i} className={l.kind === 'alert' ? 'bad' : ''}>
+            <p key={i} className={l.kind === 'alert' ? 'bad' : l.kind === 'bonus' ? 'good' : ''}>
               {l.text}
             </p>
           ))}
@@ -122,24 +183,44 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
           )}
         </div>
       </div>
+      <Alerts run={run} />
       <h3 className="panel-title">물·식량 배분</h3>
       <p className="muted small">
         식량 {supplyFood - usedFood}/{supplyFood} 남음 · 물 {run.res.water - usedWater}/{run.res.water} 남음
         {run.res.rice > 0 && !run.facilities.includes('campfire') && ' · 쌀은 모닥불이 있어야 먹을 수 있다'}
       </p>
       <div className="alloc-rows">
+        <div className="alloc-row alloc-head" aria-hidden>
+          <span />
+          <span>배부름 (한 몫 +{fr})</span>
+          <span>수분 (한 몫 +{BALANCE.waterRestore})</span>
+        </div>
         {rows.map((r) => (
           <div key={r.id} className="alloc-row">
             <span className="alloc-name">{r.person ? <PersonIcon person={r.person} job={run.job} day={run.day} /> : <ItemIcon id={run.pet?.kind ?? 'dog'} />}<span>{r.label}</span></span>
-            <button className={`alloc-toggle ${alloc.food[r.id] ? 'on' : ''}`} aria-label={`${r.label} 식량 배분`} aria-pressed={!!alloc.food[r.id]} onClick={() => toggle('food', r.id)}>
-              <ItemIcon id="resource_food" size={20} /> <small>{Math.round(r.hunger)}</small>
-            </button>
+            <Stepper
+              art="resource_food"
+              label={`${r.label} 배부름`}
+              value={portions(alloc.food[r.id])}
+              gauge={r.hunger}
+              restore={r.pet ? 50 : fr}
+              max={r.pet ? 1 : MAX_PORTIONS}
+              canAdd={usedFood < supplyFood}
+              onStep={(d) => step('food', r.id, d)}
+            />
             {r.pet ? (
-              <span className="alloc-toggle ghost" />
+              <span className="alloc-cell ghost" />
             ) : (
-              <button className={`alloc-toggle ${alloc.water[r.id] ? 'on' : ''}`} aria-label={`${r.label} 물 배분`} aria-pressed={!!alloc.water[r.id]} onClick={() => toggle('water', r.id)}>
-                <ItemIcon id="resource_water" size={20} /> <small>{Math.round(r.thirst)}</small>
-              </button>
+              <Stepper
+                art="resource_water"
+                label={`${r.label} 수분`}
+                value={portions(alloc.water[r.id])}
+                gauge={r.thirst}
+                restore={BALANCE.waterRestore}
+                max={MAX_PORTIONS}
+                canAdd={usedWater < run.res.water}
+                onStep={(d) => step('water', r.id, d)}
+              />
             )}
           </div>
         ))}
@@ -179,8 +260,9 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
         </div>
       )}
       <p className="muted small">
-        배부름·수분은 움직인 시간만큼, 그리고 밤사이 줄어든다. 땡볕에 힘든 일을 하면 훨씬 빨리 목마르다 — 낮에도 「몸 챙기기」에서
-        마실 수 있다. 0이 되면 체력이 깎이고, 갈증은 이틀이면 치명적이다.
+        배부름·수분은 높을수록 좋다. 움직인 시간만큼, 그리고 밤사이 줄어든다 (오늘 하루 어림 배부름 -{expectedDrain(run, 'food')}, 수분 -
+        {expectedDrain(run, 'water')}). 낮에도 「몸 챙기기」에서 먹고 마실 수 있다. 0이 되면 체력이 깎이고, 수분이 바닥나면 이틀을 못 버틴다. 처음
+        값은 넘치지 않을 만큼 알아서 나눠 두었다.
       </p>
       <button className="btn btn-primary btn-big" onClick={() => onChange(applyAllocation(run, alloc))}>
         배분하고 하루 시작
@@ -235,13 +317,24 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
       <p className="event-text">{v.text}</p>
       {!r && (
         <div className="choices">
-          {v.choices.map((c, idx) => (
+          {v.choices.map((c, idx) =>
+            c.locked ? (
+              <div key={c.index} className="choice locked" aria-disabled>
+                <span className="choice-label">{c.label}</span>
+                <span className="choice-lock">{c.locked}</span>
+              </div>
+            ) : (
             <button key={c.index} className="choice" disabled={!!c.disabled} onClick={() => pick(c.index)}>
               <span className="choice-label">
                 {idx < 9 && <kbd className="key-hint inline">{idx + 1}</kbd>}
                 {c.label}
               </span>
               <span className="choice-tags">
+                {c.tags?.map((x) => (
+                  <span key={x} className="chip chip-small chip-time">
+                    {x}
+                  </span>
+                ))}
                 {c.cost && <span className="chip chip-small">{c.cost}</span>}
                 {c.usesItem && <span className="chip chip-small">{c.usesItem} 사용</span>}
                 {c.odds && (
@@ -254,7 +347,8 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
               </span>
               {c.hint && <span className="choice-hint">📚 {c.hint}</span>}
             </button>
-          ))}
+            ),
+          )}
         </div>
       )}
       {r && (
@@ -403,8 +497,19 @@ export function JournalLineText({ text }: { text: string }) {
   );
 }
 
-export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunState; onChange: OnChange; knownRecipes?: readonly string[] }) {
+export function ActionsPanel({
+  run,
+  onChange,
+  knownRecipes = [],
+  onOpenBag,
+}: {
+  run: RunState;
+  onChange: OnChange;
+  knownRecipes?: readonly string[];
+  onOpenBag?: () => void;
+}) {
   const groups = useMemo(() => listActions(run), [run]);
+  const usable = useMemo(() => usableItems(run).filter((u) => !u.reason), [run]);
   const [bench, setBench] = useState(false);
   const craftOpt = groups.flatMap((g) => g.options).find((o) => o.kind === 'craft');
   const [tab, setTab] = useState<string>(() => groups[0]?.kind ?? 'travel');
@@ -418,6 +523,9 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
     if (night && !current?.options.some((o) => !o.disabled)) setTab('night');
   }, [isLate]);
   const report = run.lastReport;
+  // 단계·조건 때문에 아직 못 짓는 시설은 접어 둔다 (자원만 모자란 것은 그대로 보인다)
+  const shown = current?.options.filter((o) => !o.folded) ?? [];
+  const folded = current?.options.filter((o) => o.folded) ?? [];
 
   const doIt = (o: ActionOption) => {
     // 작업대는 재료를 고르는 화면을 먼저 연다
@@ -460,7 +568,7 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
     const onKey = (e: KeyboardEvent) => {
       if (done || bench || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
       if (/^[1-9]$/.test(e.key)) {
-        const o = current?.options[Number(e.key) - 1];
+        const o = shown[Number(e.key) - 1];
         if (o && !o.disabled) {
           e.preventDefault();
           doIt(o);
@@ -510,6 +618,7 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
           <p className="muted small">{PLACE_DESC[run.loc]}</p>
         </div>
       </div>
+      <Alerts run={run} />
       {home && !late && run.clock + home.minutes >= SUNSET - 30 && (
         <div className={`sunset-warn ${run.clock + home.minutes > SUNSET ? 'late' : ''}`} role="status">
           <ItemIcon id="ui-dusk" size={18} /> 해가 기운다. 캠프까지 {fmtDuration(home.minutes)} —{' '}
@@ -537,6 +646,11 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
           <Deltas d={report.deltas} />
         </div>
       )}
+      {onOpenBag && usable.length > 0 && !done && (
+        <button className="btn btn-small bag-hint" onClick={onOpenBag}>
+          <ItemIcon id="ui-bag" size={16} /> 지금 쓸 수 있는 물건 {usable.length}개 — 시간을 쓰지 않는다
+        </button>
+      )}
       {!done && bench && craftOpt && (
         <Workbench
           run={run}
@@ -555,6 +669,7 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
               return (
                 <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => setTab(g.kind)}>
                   <ItemSymbol symbol={g.emoji} size={18} /> {g.label}
+                  {g.kind === 'build' && g.options.some((o) => !o.disabled) && <small className="tab-count">{g.options.filter((o) => !o.disabled).length}</small>}
                   {alert && (
                     <span className="tab-alert" aria-label="목마르거나 배고프다">
                       !
@@ -564,9 +679,14 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
               );
             })}
           </div>
+          {current?.note && (
+            <p className="tab-note small">
+              <PixelText text={current.note} />
+            </p>
+          )}
           <div className="options">
-            {current?.options.length === 0 && <p className="muted small">할 수 있는 것이 없다.</p>}
-            {current?.options.map((o, idx) => {
+            {shown.length === 0 && <p className="muted small">{folded.length ? '지금 지을 수 있는 시설이 없다.' : '할 수 있는 것이 없다.'}</p>}
+            {shown.map((o, idx) => {
               const key = `${o.kind}-${o.arg}`;
               return (
                 <button
@@ -608,6 +728,24 @@ export function ActionsPanel({ run, onChange, knownRecipes = [] }: { run: RunSta
                 </button>
               );
             })}
+            {folded.length > 0 && (
+              <details className="locked-list">
+                <summary>
+                  아직 못 짓는 시설 {folded.length}개 <span className="muted">(펼쳐 보기)</span>
+                </summary>
+                <ul>
+                  {folded.map((o) => (
+                    <li key={o.arg}>
+                      <span>
+                        <ItemIcon id={FACILITY_ART[o.arg as FacilityId]} size={20} /> {o.label}
+                        {o.stage ? <small className="muted"> · {o.stage}단계</small> : null}
+                      </span>
+                      <small className="bad">{o.disabled}</small>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         </>
       )}

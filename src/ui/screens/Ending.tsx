@@ -113,12 +113,17 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
       <section>
         <h3 className="section-title">{run.drifted ? '챙긴 것 (표류 후)' : '챙긴 다섯 가지'}</h3>
         <div className="ending-bag">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <span key={i} className={`bag-slot ${run.bagItems[i] ? '' : 'empty'}`}>
-              <span className="bag-art">{run.bagItems[i] && <ItemIcon id={run.bagItems[i]} size={48} />}</span>
-              <small>{run.bagItems[i] ? content.itemMap[run.bagItems[i]]?.name : '빈 칸'}</small>
-            </span>
-          ))}
+          {Array.from({ length: 5 }).map((_, i) => {
+            const id = run.bagItems[i];
+            const n = id ? (run.stats.itemHelps?.[id] ?? 0) : 0;
+            return (
+              <span key={i} className={`bag-slot ${id ? '' : 'empty'}`}>
+                <span className="bag-art">{id && <ItemIcon id={id} size={48} />}</span>
+                <small>{id ? content.itemMap[id]?.name : '빈 칸'}</small>
+                {id && id !== 'dog' && id !== 'cat' && <small className={`slot-help ${n ? '' : 'none'}`}>{n ? `활약 ${n}번` : '활약 없음'}</small>}
+              </span>
+            );
+          })}
         </div>
         {run.lostItems.length > 0 && <p className="muted small center">끝내 못 찾은 물건: {run.lostItems.map(itemLabel).join(', ')}</p>}
       </section>

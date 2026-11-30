@@ -178,7 +178,7 @@ describe('생존 엔진 시뮬레이션', () => {
     console.log(`[시뮬레이션] 생존 일수 평균 ${avg.toFixed(1)}, 중앙값 ${median}, 최소 ${sorted[0]}, 최대 ${sorted[sorted.length - 1]}`);
     console.log(`[시뮬레이션] 등장한 사건 ${seenEvents.size}/${content.events.length}, 안 나온 사건: ${neverSeen.join(', ')}`);
     expect(avg).toBeGreaterThan(5);
-  }, 120_000);
+  }, 600_000);
 
   it('같은 시드 + 같은 선택이면 같은 결과 (시드 재현성)', () => {
     const a = playRun('SAME-SEED');

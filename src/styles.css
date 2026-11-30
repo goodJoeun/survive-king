@@ -770,6 +770,35 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.prep-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+}
+.prep-status .chip {
+  font-size: 12px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+.chip-flood {
+  background: #cfe6f7;
+  color: #10406a;
+}
+.chip-flood.rising {
+  background: #2f7fc0;
+  color: #fff;
+  animation: flood-pulse 0.8s steps(2) infinite;
+}
+@keyframes flood-pulse {
+  50% {
+    background: #1b4b75;
+  }
+}
+.chip-bonus {
+  background: #fff2c4;
+  color: #5a3c00;
+}
 .prep-top-btns {
   display: flex;
   gap: 8px;
@@ -813,6 +842,10 @@ button {
   font-size: 15px;
   text-shadow: 1px 1px 0 var(--ink);
   pointer-events: none;
+}
+.px-sign.wet {
+  background: #2f6f9e;
+  box-shadow: inset 0 0 0 2px #6fb0dc, 3px 3px 0 var(--ink);
 }
 
 /* 포켓몬풍 대화창 + 메뉴 */
@@ -3574,3 +3607,212 @@ input { caret-color: var(--teal2); }
 .mat-item.none {
   opacity: 0.55;
 }
+
+/* ═════════════ 피드백 반영: 배분 몫·잠긴 선택지·알림·접는 목록 ═════════════ */
+.landing p.good {
+  color: var(--good);
+  font-weight: 700;
+}
+.alloc-row {
+  grid-template-columns: minmax(72px, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr);
+}
+.alloc-head {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.alloc-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 6px;
+  border-radius: 10px;
+  border: 2px dashed #231d1777;
+  min-width: 0;
+}
+.alloc-cell.on {
+  background: #d6f0cf;
+  border: 3px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.alloc-cell.ghost {
+  border: 0;
+}
+.alloc-gauge {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.stepper b {
+  min-width: 16px;
+  text-align: center;
+  font-size: 16px;
+}
+.stepper button {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  background: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.alloc-waste {
+  font-size: 11px;
+  color: var(--warn);
+}
+.alerts {
+  background: #fff2c4;
+  border: 2px solid var(--ink);
+  border-left: 8px solid var(--mustard);
+  border-radius: 8px;
+  padding: 6px 12px;
+  animation: alert-in 0.4s ease-out;
+}
+.alerts p {
+  margin: 4px 0;
+  font-weight: 700;
+  font-size: 14px;
+}
+@keyframes alert-in {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+.pip.bonus:not(.used) {
+  background: var(--mustard);
+  box-shadow: 0 0 0 3px #f2b63266;
+}
+.choice.locked {
+  cursor: default;
+  background: #f1ece0;
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.85;
+}
+.choice.locked .choice-label {
+  color: var(--muted);
+}
+.choice-lock {
+  font-size: 13px;
+  color: #6a4a8a;
+  font-weight: 700;
+}
+.chip-time {
+  background: #e2d4ff;
+  color: #3a2a5a;
+}
+.tab-note {
+  margin: 0;
+  color: var(--ink2, var(--muted));
+  background: #ffffffaa;
+  border-radius: 6px;
+  padding: 4px 8px;
+  line-height: 1.5;
+}
+.tab-count {
+  margin-left: 4px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+.locked-list {
+  border: 2px dashed #231d1777;
+  border-radius: 12px;
+  padding: 6px 12px;
+  background: #ffffff88;
+}
+.locked-list summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 4px 0;
+}
+.locked-list ul {
+  list-style: none;
+  margin: 6px 0 2px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.locked-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 14px;
+}
+.bag-hint {
+  align-self: flex-start;
+  background: #fff2c4;
+}
+.item-uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.btn-use {
+  text-align: left;
+  background: #d6f0cf;
+}
+.btn-use small {
+  font-weight: 400;
+}
+.btn-use:disabled {
+  background: #f1ece0;
+}
+.chip-help {
+  background: #d6f0cf;
+  color: #1f5a2a;
+}
+.use-msg {
+  background: #d6f0cf;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+.status-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.status-row .chip {
+  align-self: flex-start;
+}
+.status-desc {
+  font-size: 12px;
+  color: var(--bad);
+}
+.status-cure {
+  font-size: 12px;
+  color: #1f5a2a;
+  line-height: 1.5;
+}
+.slot-help {
+  font-size: 10px;
+  color: var(--good);
+  font-weight: 700;
+}
+.slot-help.none {
+  color: var(--muted);
+  font-weight: 400;
+}
+

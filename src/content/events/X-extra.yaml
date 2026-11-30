@@ -186,3 +186,30 @@
       out:
         text: 오늘의 사냥왕은 {pet}다. 제일 좋은 부위는 녀석 몫이다.
         fx: [{ res: { food: 3 } }, { mental: 5 }]
+
+# 다친 채 정글에 들어가면 약초를 만난다. 따 온 잎(섬 재료 약초)은 작업대에서 구급상자가 된다.
+- id: X10
+  cat: X
+  scene: jungle
+  title: 정글의 약초
+  text: 덤불 사이에 잎이 두툼한 풀이 무리 지어 자란다. 짓이기면 끈적한 즙이 나온다. 어디서 본 것 같은 모양이다.
+  tone: good
+  when: { any: [{ status: injury }, { status: infection }], today: [explore:jungle, gather:jungle] }
+  repeat: 3
+  weight: 2
+  choices:
+    - label: 짓이겨 상처에 바른다
+      check: { base: 60, kind: luck, mods: [{ has: encyclopedia, add: 25 }] }
+      ok:
+        text: 즙이 닿자 시원했다. 이틀 만에 열이 내리고 상처가 아물었다.
+        fx: [{ cure: injury }, { cure: infection }, { if: { has: encyclopedia }, fx: [{ found: encyclopedia }] }]
+      fail:
+        text: 즙이 닿은 자리가 빨갛게 부어올랐다. 약초가 아니라 그냥 풀이었다.
+        fx: [{ hp: -4 }]
+    - label: 잎을 따서 챙겨 둔다
+      out:
+        text: 잎을 한 움큼 따 왔다. 거친 실로 감싸면 찜질이 되겠다.
+        fx: [{ mat: herb, count: 2 }]
+    - label: 모르는 풀은 안 만진다
+      out:
+        text: 섬에서 배운 첫 번째 규칙. 모르는 건 먹지도 바르지도 않는다.

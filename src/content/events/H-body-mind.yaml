@@ -49,14 +49,29 @@
       out:
         text: 상처에 소금을 문질렀다. 섬 전체에 내 비명이 울렸다. 그래도 붓기는 가라앉았다.
         fx: [{ cure: injury }, { mental: -10 }, { found: salt }]
-    - label: 청테이프로 봉합한다
-      need: { has: duct_tape }
-      use: duct_tape
-      out:
-        text: 청테이프로 상처를 꽉 붙였다. 청테이프는 모든 것을 고친다. 사람도.
-        fx: [{ cure: injury }, { mental: -6 }, { found: duct_tape }]
+    - label: 바닷물로 씻어 낸다
+      check: { base: 45, kind: normal, mods: [{ has: mirror, add: 15 }, { rule: hygiene, add: 15 }] }
+      ok:
+        text: 이를 악물고 바닷물로 상처를 씻었다. 따가웠지만 붓기가 가라앉았다.
+        fx: [{ cure: injury }, { mental: -3 }]
+      fail:
+        text: 씻었는데도 열이 오른다. 바닷물이 깨끗하지 않았나 보다.
+        fx: [{ status: infection }]
+    - label: 정글에서 약초를 찾아본다
+      need: { zone: jungle }
+      check: { base: 55, kind: luck, mods: [{ has: encyclopedia, add: 25 }, { has: knife, add: 10 }] }
+      ok:
+        text: 상처에 좋다는 잎을 찾아 짓이겨 붙였다. 다음 날 아침, 붓기가 빠졌다.
+        fx: [{ skipActions: 1 }, { cure: injury }, { cure: infection }, { if: { has: encyclopedia }, fx: [{ found: encyclopedia }] }]
+      fail:
+        text: 비슷하게 생긴 풀만 한 아름 뜯어 왔다. 상처는 그대로 곪아 간다.
+        fx: [{ skipActions: 1 }, { status: infection }]
     - label: 버틴다
-      out:
+      check: { base: 30, kind: luck }
+      ok:
+        text: 버티기로 했다. 밤새 욱신거렸지만, 아침에 보니 붓기가 조금 가라앉았다.
+        fx: [{ mental: -3 }]
+      fail:
         text: 버티기로 했다. 상처가 욱신거린다. 매일 더.
         fx: [{ status: infection }]
 
@@ -213,3 +228,4 @@
             fx: [{ mental: 10 }]
           - text: 파도에게 자랑했다. 파도는 박수 같은 소리를 냈다.
             fx: [{ mental: 8 }]
+

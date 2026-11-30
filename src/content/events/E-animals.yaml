@@ -4,11 +4,17 @@
   cat: E
   prop: monkey
   title: 원숭이 도둑
-  text: 원숭이 한 마리가 캠프에서 뭔가를 낚아채 야자나무 위로 올라갔다. 나를 내려다보며 이를 드러낸다.
+  # { steal: random } 이 원숭이가 낚아챌 물건(또는 자원)을 정하고, 문장의 {stolen} 자리에 이름이 들어간다.
+  # 되찾으면 { recover: 1 }, 잃으면 { lose: stolen }.
+  text: 원숭이 한 마리가 캠프에서 {stolen}을(를) 낚아채 야자나무 위로 올라갔다. 나를 내려다보며 이를 드러낸다.
+  textAlt:
+    - 또 그 원숭이다. 이번엔 {stolen}을(를) 들고 나무 꼭대기에서 흔들어 보인다. 나를 아는 눈치다.
+    - 원숭이가 {stolen}을(를) 머리에 이고 야자수 사이를 건너뛴다. 이제는 거의 단골손님이다.
   tone: bad
   when: { zone: palm, dayMin: 3 }
-  repeat: 3
-  weight: 2
+  repeat: 6
+  weight: 1.5
+  fx: [{ steal: random }]
   choices:
     - label: 쫓아간다
       check:
@@ -17,40 +23,40 @@
         mods:
           - { pet: dog, add: 15 }
           - { rule: watch, add: 10 }
+          - { has: rope, add: 10 }
       ok:
-        text: 되찾았다. 원숭이가 나무 위에서 야유했다.
-        fx: [{ mental: 3 }]
+        text: 나무를 타고 올라가 {stolen}을(를) 되찾았다. 원숭이가 나무 위에서 야유했다.
+        fx: [{ recover: 1 }, { mental: 3 }]
       fail:
-        text: 나무 아래에서 한 시간을 기다렸다. 원숭이는 내려오지 않았다.
-        fx: [{ lose: random }, { hp: -5 }]
-    - label: 바나나로 협상한다 (식량 1)
-      need: { res: { food: 1 } }
+        text: 나무 아래에서 한 시간을 기다렸다. 원숭이는 {stolen}을(를) 품에 안고 내려오지 않았다.
+        fx: [{ lose: stolen }, { hp: -5 }]
+    - label: 바나나로 협상한다
       cost: { food: 1 }
       out:
         cases:
           - when: { flagMin: { monkeyDeal: 2 } }
-            text: 원숭이가 물건을 내려놓고 고개를 숙였다. 뒤에서 원숭이들이 수군거린다. 뭔가 일이 커지고 있다.
-            fx: [{ inc: monkeyDeal }, { chain: E1K, delay: 1 }]
-          - text: 원숭이가 물건을 내려놓았다. 협상 성공. 이 섬에 외교가 생겼다.
-            fx: [{ inc: monkeyDeal }, { mental: 3 }]
+            text: 원숭이가 {stolen}을(를) 내려놓고 고개를 숙였다. 뒤에서 원숭이들이 수군거린다. 뭔가 일이 커지고 있다.
+            fx: [{ recover: 1 }, { inc: monkeyDeal }, { chain: E1K, delay: 1 }]
+          - text: 원숭이가 {stolen}을(를) 내려놓았다. 협상 성공. 이 섬에 외교가 생겼다.
+            fx: [{ recover: 1 }, { inc: monkeyDeal }, { mental: 3 }]
     - label: 빈 캔 경보를 단다
       need: { flag: cans }
       out:
-        text: 빈 캔을 줄줄이 엮어 캠프에 둘렀다. 원숭이가 소리에 놀라 물건을 떨어뜨렸다.
-        fx: [{ found: canned }, { mental: 4 }]
+        text: 빈 캔을 줄줄이 엮어 캠프에 둘렀다. 원숭이가 소리에 놀라 {stolen}을(를) 떨어뜨렸다.
+        fx: [{ recover: 1 }, { found: canned }, { mental: 4 }]
     - label: 호루라기를 분다
       need: { has: whistle }
       check: { base: 50, kind: luck }
       ok:
-        text: 삐익! 원숭이가 놀라 물건을 떨어뜨렸다.
-        fx: [{ mental: 3 }]
+        text: 삐익! 원숭이가 놀라 {stolen}을(를) 떨어뜨렸다.
+        fx: [{ recover: 1 }, { mental: 3 }, { found: whistle }]
       fail:
-        text: 삐익! 원숭이 친구들이 몰려왔다. 하나가 아니라 넷을 잃었다. 아니, 둘.
-        fx: [{ lose: random }, { lose: random }, { moment: 호루라기가 원숭이 떼를 불렀다 }]
+        text: 삐익! 원숭이 친구들이 몰려왔다. {stolen}은(는) 물론이고 하나를 더 잃었다.
+        fx: [{ lose: stolen }, { lose: random }, { moment: 호루라기가 원숭이 떼를 불렀다 }]
     - label: 포기한다
       out:
-        text: 원숭이도 먹고 살아야지. 내 물건으로.
-        fx: [{ lose: random }]
+        text: 원숭이도 먹고 살아야지. {stolen}은(는) 이제 원숭이 것이다.
+        fx: [{ lose: stolen }]
 
 - id: E1K
   cat: X
@@ -192,7 +198,7 @@
   tone: bad
   when: { pet: dog, dayMin: 4 }
   choices:
-    - label: 찾으러 간다 (내일 행동 1회)
+    - label: 찾으러 간다
       check: { base: 70, kind: physical }
       ok:
         text: 덤불 속에서 찾았다. 꼬리를 흔들며 뭔가를 물고 있었다.

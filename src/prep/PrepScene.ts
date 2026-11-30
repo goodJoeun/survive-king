@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import { ITEM_ART_IDS, itemSprite } from '../art/itemArt';
 import type { Dir, PrepSim } from './prepSim';
 import { ART, PLAYER_H, drawBoat, drawBubble, drawFurniture, drawPlayerFrames, drawShipBase } from './pixelArt';
-import { CONTAINERS, type ContainerKind, H, W, WATERLINE, idx } from './shipGen';
+import { CONTAINERS, type ContainerKind, H, W, WALK_ROWS, WATERLINE, idx } from './shipGen';
 
 export const TILE = 32;
 const SCALE = TILE / ART;
@@ -19,6 +19,8 @@ export type MenuKey = 'up' | 'down' | 'a' | 'b';
 /** React HUD와 주고받는 통로 */
 export interface PrepUi {
   menuOpen(): boolean;
+  /** 열린 메뉴를 닫는다. 일시정지·결과처럼 닫히면 안 되는 메뉴면 false */
+  dismissMenu(): boolean;
   /** 화면 아래에서 대화창·메뉴가 덮고 있는 높이(px) */
   bottomInset(): number;
   menuKey(k: MenuKey): void;
@@ -46,6 +48,8 @@ export class PrepScene extends Phaser.Scene {
   private sky!: Phaser.GameObjects.Graphics;
   private dyn!: Phaser.GameObjects.Graphics;
   private fog!: Phaser.GameObjects.Graphics;
+  private water!: Phaser.GameObjects.Graphics;
+  private sunkCount = 0;
   private top!: Phaser.GameObjects.Graphics;
   private marker!: Phaser.GameObjects.Graphics;
   private furnSprites = new Map<number, Phaser.GameObjects.Image>();
@@ -128,6 +132,8 @@ export class PrepScene extends Phaser.Scene {
     this.dyn = this.add.graphics().setDepth(3);
     this.player = this.add.image(0, 0, 'pl-side-0').setScale(SCALE).setOrigin(0.5, 1).setDepth(7.5);
     this.fog = this.add.graphics().setDepth(7);
+    // 차오르는 물은 주인공 위에 반투명하게 덮어 '물속을 걷는' 느낌을 낸다
+    this.water = this.add.graphics().setDepth(7.6);
     this.top = this.add.graphics().setDepth(9);
 
     for (const r of sim.layout.rooms) {
@@ -143,7 +149,8 @@ export class PrepScene extends Phaser.Scene {
     kb.addCapture('UP,DOWN,LEFT,RIGHT,SPACE');
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (this.ui.menuOpen()) return;
+      // 메뉴가 열려 있어도 화면을 탭하면 메뉴를 닫고 그쪽으로 간다 (일시정지·결과 화면은 예외)
+      if (this.ui.menuOpen() && !this.ui.dismissMenu()) return;
       if (this.mini.visible && p.x >= this.mini.x && p.y >= this.mini.y && p.x <= this.mini.x + this.mini.width && p.y <= this.mini.y + this.mini.height) return;
       if (this.sim.phase === 'peek') {
         this.drag = { x: p.x, scroll: this.cameras.main.scrollX };
@@ -298,16 +305,21 @@ export class PrepScene extends Phaser.Scene {
     const p = JD(k.P);
 
     if (this.ui.menuOpen()) {
-      if (this.lastDir !== null) {
-        this.sim.setDir(null);
-        this.lastDir = null;
+      // 좌우 이동 키는 메뉴를 닫고 바로 걷는다 (위아래는 메뉴 커서)
+      const sideways = k.LEFT.isDown || k.RIGHT.isDown || k.A.isDown || k.D.isDown;
+      if (!(sideways && this.ui.dismissMenu())) {
+        if (this.lastDir !== null) {
+          this.sim.setDir(null);
+          this.lastDir = null;
+        }
+        if (up) this.ui.menuKey('up');
+        if (down) this.ui.menuKey('down');
+        if (a) this.ui.menuKey('a');
+        if (b) this.ui.menuKey('b');
+        if (p && this.sim.paused) this.sim.togglePause();
+        return;
       }
-      if (up) this.ui.menuKey('up');
-      if (down) this.ui.menuKey('down');
-      if (a) this.ui.menuKey('a');
-      if (b) this.ui.menuKey('b');
-      if (p && this.sim.paused) this.sim.togglePause();
-      return;
+      this.lastDir = null;
     }
 
     let dir: Dir | null = null;
@@ -495,6 +507,47 @@ export class PrepScene extends Phaser.Scene {
       f.fillRect(rx, ry, rw, rh);
       f.fillStyle(0xffffff, 0.07);
       for (let yy = r.y0; yy <= r.y1; yy++) for (let xx = r.x0 + (yy % 2); xx <= r.x1; xx += 2) f.fillRect(xx * TILE + 14, yy * TILE + 14, 4, 4);
+    }
+
+    // 차오르는 물 (아래층부터)
+    const wg = this.water;
+    wg.clear();
+    let sunk = 0;
+    for (const fl of sim.floods) {
+      const level = sim.waterLevel(fl.deck);
+      if (level <= 0) continue;
+      if (level >= 1) sunk++;
+      const rooms = sim.layout.rooms.filter((r) => r.deck === fl.deck);
+      if (!rooms.length) continue;
+      const x0 = (Math.min(...rooms.map((r) => r.x0)) - 1) * TILE;
+      const x1 = (Math.max(...rooms.map((r) => r.x1)) + 2) * TILE;
+      const bottom = (WALK_ROWS[fl.deck] + 1) * TILE;
+      const h = Math.round(level * TILE * 2.4);
+      const top = bottom - h;
+      wg.fillStyle(0x2f7fc0, 0.5);
+      wg.fillRect(x0, top, x1 - x0, h);
+      wg.fillStyle(0x1b4b75, 0.35);
+      wg.fillRect(x0, top + Math.round(h * 0.5), x1 - x0, Math.round(h * 0.5));
+      // 물결
+      wg.fillStyle(0xbfe4f7, 0.85);
+      for (let x = x0; x < x1; x += 12) {
+        const yy = top + Math.round(Math.sin(t * 3 + x * 0.06) * 1.5) * 2;
+        wg.fillRect(x, yy - 1, 7, 2);
+      }
+      // 잠긴 층의 사다리 머리: 위층에서 내려가지 못한다는 표시
+      if (level >= 1) {
+        for (const l of sim.layout.ladders) {
+          if (l.bottom !== fl.deck) continue;
+          const hx = l.x * TILE;
+          const hy = (WALK_ROWS[l.top] + 1) * TILE - 4;
+          wg.fillStyle(0xd2402e, 1);
+          wg.fillRect(hx + 4, hy, TILE - 8, 4);
+        }
+      }
+    }
+    if (sunk > this.sunkCount) {
+      this.sunkCount = sunk;
+      this.cameras.main.shake(500, 0.006);
     }
 
     // 뒤지기 진행 막대

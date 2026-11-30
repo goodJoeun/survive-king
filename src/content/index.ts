@@ -111,7 +111,7 @@ const EFFECT_KEYS = new Set([
   'status', 'cure', 'gain', 'lose', 'use', 'chain', 'delay', 'flag', 'value', 'inc', 'by',
   'unflag', 'timer', 'days', 'join', 'count', 'leave', 'reveal', 'rule', 'discoverZone',
   'facility', 'breakFacility', 'pet', 'curse', 'blessing', 'skipActions', 'actions',
-  'weatherNext', 'ending', 'found', 'moment', 'if', 'fx', 'else', 'spring', 'exile',
+  'weatherNext', 'ending', 'found', 'moment', 'if', 'fx', 'else', 'spring', 'exile', 'steal', 'recover', 'mat',
 ]);
 const PRIMARY_EFFECT_KEYS = [...EFFECT_KEYS].filter(
   (k) => !['delay', 'value', 'by', 'days', 'count', 'fx', 'else'].includes(k),
@@ -193,7 +193,8 @@ export function validateContent(c: Content = content): string[] {
         }
       }
       if ('gain' in e && !SPECIAL_GAIN.has(e.gain as string) && !itemOk(e.gain)) err(where, `gain: 없는 물건 '${String(e.gain)}'`);
-      if ('lose' in e && e.lose !== 'random' && !itemOk(e.lose)) err(where, `lose: 없는 물건 '${String(e.lose)}'`);
+      if ('lose' in e && e.lose !== 'random' && e.lose !== 'stolen' && !itemOk(e.lose)) err(where, `lose: 없는 물건 '${String(e.lose)}'`);
+      if ('mat' in e && !c.matMap[e.mat as string]) err(where, `mat: 없는 재료 '${String(e.mat)}'`);
       if ('use' in e && !itemOk(e.use)) err(where, `use: 없는 물건 '${String(e.use)}'`);
       if ('found' in e && !itemOk(e.found)) err(where, `found: 없는 물건 '${String(e.found)}'`);
       if ('chain' in e && !c.eventMap[e.chain as string]) err(where, `chain: 없는 사건 '${String(e.chain)}'`);
