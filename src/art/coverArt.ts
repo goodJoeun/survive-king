@@ -81,6 +81,9 @@ export function drawCover(ctx: CanvasRenderingContext2D, tick: number) {
   poly('#dfc18b', [[0,198],[42,191],[108,201],[176,194],[256,199],[256,208],[0,208]]);
   for(let i=0;i<36;i++) r(i%2?'#d4b47d':'#fff0c4', i*37%256,170+i*17%34,2,1);
   palm(23, 114, 1.6);
+  // Three survivors stand just behind the supplies.
+  for (const [x,y] of [[66,174],[123,178],[174,172]]) r('#bd9c70',x,y,24,2);
+  drawHero(ctx, HERO_AT.x, HERO_AT.y, tick);
   // A red canvas bag, outlined and shaded like the inventory sprites.
   p.box(89, 153, 35, 12, '#574132');
   p.box(84, 162, 45, 31, P.redDark);
@@ -102,7 +105,4 @@ export function drawCover(ctx: CanvasRenderingContext2D, tick: number) {
   // Shell and footprints connect the foreground to the distant island.
   r('#fff1cd',178,193,4,3); r('#c39b72',179,194,1,2);
   [[163,158],[159,155],[154,154],[151,151]].forEach(([x,y])=>r('#93b6a4',x,y,2,1));
-  // 주인공. 가방 곁에서 무엇을 챙길지 고민한다
-  r('#cfa874', 172, 196, 42, 3); r('#bd9c70', 176, 197, 34, 1);
-  drawHero(ctx, HERO_AT.x, HERO_AT.y, tick);
 }

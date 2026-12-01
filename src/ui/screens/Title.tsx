@@ -30,7 +30,7 @@ export default function Title({ meta, hasRun, challengeSeed, onNew, onDaily, onC
       </div>
 
       <figure className="title-cover">
-        <div className="title-scene" aria-hidden="true"><TitleArt /></div>
+        <div className="title-scene" role="img" aria-label="무인도 해변에서 가방 곁에 모인 회사원, 요리사, 예비역"><TitleArt /></div>
         <figcaption>
           <span>물 한 병, 라디오, 아니면 강아지?</span>
           <b>너의 다섯 가지가 이야기를 만든다.</b>
