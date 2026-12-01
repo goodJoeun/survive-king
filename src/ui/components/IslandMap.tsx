@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COMPACT, useMedia } from '../../core/touch';
 import { MAP_H, MAP_W, type MapModel, drawIslandMap } from '../../island/mapArt';
-import { campShelter } from '../../island/scene';
+import { campShelter, madeItems } from '../../island/scene';
 import { JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
 import {
   DAY_PART_NAME,
@@ -96,10 +96,11 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
       lamp: !!run.flags.lightOn,
       volcano: !!run.arcs?.volcano,
       facilities: run.facilities,
+      rack: madeItems(run).length > 0,
       tide: tideLevel(run.day, clock),
       walked: run.walkedToday,
     }),
-    [flip, known, frontier, here, travel, focus, routes, clock, run.weather, run.facilities, run.day, run.walkedToday, run.flags.lightOn, run.arcs],
+    [flip, known, frontier, here, travel, focus, routes, clock, run.weather, run.facilities, run.items, run.recipes, run.day, run.walkedToday, run.flags.lightOn, run.arcs],
   );
 
   useEffect(() => {

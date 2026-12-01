@@ -47,7 +47,6 @@ import { nightForecast } from '../../survival/climate';
 import { type Allocation, type CompanionJob, JOB_INFO, type RunState, SEASON_INFO, WEATHER_INFO, bal, seasonOf } from '../../survival/state';
 import { CAT_NAME, deltaList } from '../format';
 import EventStage from './EventStage';
-import Workbench from './Workbench';
 import { previewRoute } from './IslandMap';
 
 const actionSound: Record<ActionOption['kind'], Sfx> = {
@@ -59,7 +58,7 @@ const actionSound: Record<ActionOption['kind'], Sfx> = {
 
 type OnChange = (r: RunState) => void;
 
-function Deltas({ d }: { d?: Record<string, number> }) {
+export function Deltas({ d }: { d?: Record<string, number> }) {
   const list = deltaList(d);
   if (!list.length) return null;
   return (
@@ -551,18 +550,18 @@ export function JournalLineText({ text }: { text: string }) {
 export function ActionsPanel({
   run,
   onChange,
-  knownRecipes = [],
   onOpenBag,
 }: {
   run: RunState;
   onChange: OnChange;
-  knownRecipes?: readonly string[];
   onOpenBag?: () => void;
 }) {
-  const groups = useMemo(() => listActions(run), [run]);
+  // 만들기는 따로 메뉴가 있다 (CraftMenu)
+  const groups = useMemo(
+    () => listActions(run).map((g) => ({ ...g, options: g.options.filter((o) => o.kind !== 'craft') })).filter((g, _, all) => g.options.length > 0 || all.length === 1),
+    [run],
+  );
   const usable = useMemo(() => usableItems(run).filter((u) => !u.reason), [run]);
-  const [bench, setBench] = useState(false);
-  const craftOpt = groups.flatMap((g) => g.options).find((o) => o.kind === 'craft');
   const [tab, setTab] = useState<string>(() => groups[0]?.kind ?? 'travel');
   const [confirm, setConfirm] = useState<string | null>(null);
   const current = groups.find((g) => g.kind === tab) ?? groups[0];
@@ -579,11 +578,6 @@ export function ActionsPanel({
   const folded = current?.options.filter((o) => o.folded) ?? [];
 
   const doIt = (o: ActionOption) => {
-    // 작업대는 재료를 고르는 화면을 먼저 연다
-    if (o.kind === 'craft' && !o.arg) {
-      setBench(true);
-      return;
-    }
     const key = `${o.kind}-${o.arg}`;
     if (o.confirm && confirm !== key) {
       setConfirm(key);
@@ -625,7 +619,7 @@ export function ActionsPanel({
   // 키보드: 숫자로 고르고, ←/→ 로 탭을 바꾼다
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (done || bench || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
+      if (done || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
       if (/^[1-9]$/.test(e.key)) {
         const o = shown[Number(e.key) - 1];
         if (o && !o.disabled) {
@@ -722,16 +716,7 @@ export function ActionsPanel({
           <ItemIcon id="ui-bag" size={16} /> 지금 쓸 수 있는 물건 {usable.length}개 — 시간을 쓰지 않는다
         </button>
       )}
-      {!done && bench && craftOpt && (
-        <Workbench
-          run={run}
-          knownRecipes={knownRecipes}
-          blocked={craftOpt.disabled}
-          onCraft={(mix, goal) => doIt({ ...craftOpt, arg: mix.join('+') + (goal ? `>${goal}` : '') })}
-          onClose={() => setBench(false)}
-        />
-      )}
-      {!done && !(bench && craftOpt) && (
+      {!done && (
         <>
           <div className="tabs" role="tablist">
             {groups.map((g) => {

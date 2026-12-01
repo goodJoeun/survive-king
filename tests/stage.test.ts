@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
 import { PROP_IDS, SCENE_IDS } from '../src/content/types';
-import { WEAR_DAYS, lookFor, sceneFor, stageModel, wearOf } from '../src/island/scene';
+import { WEAR_DAYS, campModel, lookFor, madeItems, placeStage, sceneFor, stageModel, wearOf } from '../src/island/scene';
+import { CAMP_FACILITIES, ITEM_ART, YARD_H, campSpot, drawCampBack, drawCampYard, drawFresh, type Camp, type Spot } from '../src/island/campArt';
 import { createRun } from '../src/survival/engine';
 import type { Person, RunState } from '../src/survival/state';
 
@@ -108,9 +109,109 @@ describe('사건 무대 등장인물', () => {
 
   it('캠프 모습은 지은 시설을 따른다', () => {
     const base = { ...newRun(), current: { id: 'G2' } };
-    expect(stageModel({ ...base, facilities: [] })!.camp).toEqual({ shelter: 'bag', fire: false });
-    expect(stageModel({ ...base, facilities: ['campfire', 'shelter'] })!.camp).toEqual({ shelter: 'shelter', fire: true });
+    expect(stageModel({ ...base, facilities: [] })!.camp).toMatchObject({ shelter: 'bag', fire: false, built: [], made: [], yard: false });
+    expect(stageModel({ ...base, facilities: ['campfire', 'shelter'] })!.camp).toMatchObject({ shelter: 'shelter', fire: true });
     expect(stageModel({ ...base, facilities: ['shelter', 'hut'] })!.camp.shelter).toBe('hut');
+  });
+});
+
+describe('캠프에 보이는 시설과 물건', () => {
+  const houses = ['campfire', 'lean_to', 'shelter', 'hut'];
+  const made = content.recipes.map((r) => r.item);
+  const widths = [123, 128, 140, 155, 190, 230, 287];
+  const full = (over: Partial<Camp> = {}): Camp => ({ shelter: 'hut', fire: true, built: CAMP_FACILITIES, wip: [], made, yard: true, ...over });
+  /** 칠해진 점을 모은다 */
+  const paint = (draw: (ctx: never) => void) => {
+    const px = new Map<string, string>();
+    const alphas = new Set<number>();
+    const ctx = {
+      fillStyle: '', globalAlpha: 1,
+      fillRect(x: number, y: number, w: number, h: number) {
+        expect([x, y, w, h].every(Number.isInteger)).toBe(true);
+        alphas.add(ctx.globalAlpha);
+        for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) px.set(`${x + i},${y + j}`, ctx.fillStyle);
+      },
+    };
+    draw(ctx as never);
+    expect(ctx.globalAlpha).toBe(1);
+    const inside = (s: Spot) => [...px.keys()].filter((k) => {
+      const [x, y] = k.split(',').map(Number);
+      return x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h;
+    }).length;
+    return { px, inside, alphas };
+  };
+
+  it('집과 불을 뺀 모든 시설, 만들 수 있는 모든 물건에 캠프의 자리와 그림이 있다', () => {
+    for (const f of content.facilities) {
+      if (houses.includes(f.id)) continue;
+      expect(CAMP_FACILITIES, f.id).toContain(f.id);
+      expect(campSpot(f.id, 160), f.id).not.toBeNull();
+    }
+    for (const id of made) {
+      expect(ITEM_ART[id], id).toBeDefined();
+      expect(new Set(ITEM_ART[id].rows.map((r) => r.length)).size, `${id} 줄 길이`).toBe(1);
+      expect(campSpot(id, 160), id).not.toBeNull();
+    }
+    expect(Object.keys(ITEM_ART).sort()).toEqual([...made].sort());
+  });
+
+  it('어느 화면 너비에서도 캠프 안에 들어간다', () => {
+    for (const W of widths) for (const id of [...CAMP_FACILITIES, ...made]) {
+      const s = campSpot(id, W)!;
+      expect(s.x, `${id} ${W}`).toBeGreaterThanOrEqual(0);
+      expect(s.x + s.w, `${id} ${W}`).toBeLessThanOrEqual(W);
+      expect(s.y + s.h, `${id} ${W}`).toBeLessThanOrEqual(YARD_H);
+    }
+  });
+
+  it('물건끼리 겹쳐 가리지 않는다', () => {
+    for (const W of widths) made.forEach((a, i) => made.slice(i + 1).forEach((b) => {
+      const p = campSpot(a, W)!;
+      const q = campSpot(b, W)!;
+      const over = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
+      const tall = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y);
+      expect(over > 1 && tall > 1, `${a} ${b} ${W}`).toBe(false);
+    }));
+  });
+
+  it('하나만 만들어도 제자리에 그려지고, 만들지 않은 것은 그려지지 않는다', () => {
+    const none = paint((c) => { drawCampBack(c, full({ built: [], made: [] }), 160); drawCampYard(c, full({ built: [], made: [] }), 160); });
+    expect(none.px.size).toBe(0);
+    for (const id of CAMP_FACILITIES) {
+      const one = paint((c) => { drawCampBack(c, full({ built: [id], made: [] }), 160); drawCampYard(c, full({ built: [id], made: [] }), 160); });
+      expect(one.inside(campSpot(id, 160)!), id).toBeGreaterThan(20);
+    }
+    for (const id of made) {
+      const one = paint((c) => drawCampYard(c, full({ built: [], made: [id] }), 160));
+      expect(one.inside(campSpot(id, 160)!), id).toBeGreaterThan(5);
+    }
+  });
+
+  it('짓다 만 시설은 흐릿하게, 방금 생긴 것은 잠깐만 반짝인다', () => {
+    const wip = paint((c) => drawCampBack(c, full({ built: [], wip: ['raft'], made: [] }), 160));
+    expect(Math.max(...wip.alphas)).toBeLessThan(0.6);
+    const camp = full({ fresh: ['axe'] });
+    expect(paint((c) => drawFresh(c, camp, 160, 1)).px.size).toBeGreaterThan(0);
+    expect(paint((c) => drawFresh(c, camp, 160, 40)).px.size).toBe(0);
+    expect(paint((c) => drawFresh(c, full({ yard: false, fresh: ['axe'] }), 160, 1)).px.size).toBe(0);
+  });
+
+  it('손수 만든 것만 보인다: 챙겨 온 것·다 쓴 것은 빼고, 챙겨 온 것에 보태 만든 것은 넣는다', () => {
+    const run = newRun(['axe']);
+    expect(madeItems(run)).toEqual([]);
+    const item = (id: string, over = {}) => ({ uid: 900, id, fromBag: false, crafted: true, ...over });
+    expect(madeItems({ ...run, items: [item('rope')] })).toEqual(['rope']);
+    expect(madeItems({ ...run, items: [item('torch', { charges: 0 })] })).toEqual([]);
+    expect(madeItems({ ...run, items: [item('first_aid', { crafted: undefined, fromBag: true, charges: 4 })], recipes: ['first_aid'] })).toEqual(['first_aid']);
+  });
+
+  it('낮의 캠프에는 앞마당이 열리고, 사건 카드와 결말 장면은 뒷줄까지만 보인다', () => {
+    const base = { ...newRun(), phase: 'actions' as const, loc: 'camp' as const, facilities: ['well' as const] };
+    expect(placeStage(base)!.camp).toMatchObject({ built: ['well'], yard: true });
+    expect(placeStage({ ...base, facilities: ['raft'] })!.camp.yard).toBe(false);
+    expect(placeStage({ ...base, facilities: [], buildProgress: { garden: 1 } })!.camp).toMatchObject({ wip: ['garden'], yard: true });
+    expect(stageModel({ ...base, current: { id: 'G2' } })!.camp).toMatchObject({ built: ['well'], yard: false });
+    expect(campModel(base, false).yard).toBe(false);
   });
 });
 

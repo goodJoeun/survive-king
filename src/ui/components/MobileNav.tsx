@@ -4,6 +4,7 @@ import { usableItems } from '../../survival/engine';
 import { GAUGE_INFO, type RunState, player, warmthOf } from '../../survival/state';
 import ItemIcon, { ItemSymbol } from './ItemIcon';
 import { Gauge, ResourceBar } from './StatusPanel';
+import { readyCount } from './CraftMenu';
 
 /** 좁은 화면에서는 한 번에 하나씩 본다 */
 export type View = 'do' | 'map' | 'people' | 'goal';
@@ -36,8 +37,8 @@ export function MobileHud({ run, onOpen }: { run: RunState; onOpen: () => void }
   );
 }
 
-/** 아래 탭: 할 일 · 지도 · 일행 · 목표 · 가방 (좁은 화면) */
-export default function MobileNav({ run, view, onView, onBag }: { run: RunState; view: View; onView: (v: View) => void; onBag: () => void }) {
+/** 아래 탭: 할 일 · 만들기 · 지도 · 일행 · 목표 · 가방 (좁은 화면) */
+export default function MobileNav({ run, view, knownRecipes, onView, onBag, onCraft }: { run: RunState; view: View; knownRecipes: readonly string[]; onView: (v: View) => void; onBag: () => void; onCraft: () => void }) {
   const arcs = run.voyage ? [] : activeArcs(run);
   const soon = arcs.map((a) => a.left).filter((x): x is number => x !== null);
   const left = soon.length ? Math.min(...soon) : null;
@@ -45,9 +46,13 @@ export default function MobileNav({ run, view, onView, onBag }: { run: RunState;
   const hurt = me.statuses.length > 0 || [me.hunger, me.thirst, me.health, me.mental, warmthOf(me)].some((v) => v <= 20);
   const usable = run.phase === 'journal' || run.phase === 'ended' ? 0 : usableItems(run).filter((u) => !u.reason).length;
   const [doLabel, doIcon] = DO[run.phase] ?? ['사건', 'ui-book'];
-  const items: { id: View | 'bag'; label: string; icon: ReactNode; badge?: string; hot?: boolean }[] = [
+  const items: { id: View | 'bag' | 'craft'; label: string; icon: ReactNode; badge?: string; hot?: boolean }[] = [
     { id: 'do', label: doLabel, icon: <ItemIcon id={doIcon} size={24} /> },
   ];
+  if (!run.voyage) {
+    const ready = readyCount(run, knownRecipes);
+    items.push({ id: 'craft', label: '만들기', icon: <ItemIcon id="ui-hammer" size={24} />, badge: ready ? `${ready}` : undefined });
+  }
   if (!run.voyage) items.push({ id: 'map', label: '지도', icon: <ItemIcon id="ui-island" size={24} /> });
   items.push({ id: 'people', label: run.people.length > 1 ? '일행' : '몸', icon: <ItemSymbol symbol="❤️" size={24} />, badge: hurt ? '!' : undefined, hot: true });
   if (arcs.length) {
@@ -67,7 +72,7 @@ export default function MobileNav({ run, view, onView, onBag }: { run: RunState;
           key={it.id}
           className={it.id === view ? 'on' : ''}
           aria-current={it.id === view ? 'page' : undefined}
-          onClick={() => (it.id === 'bag' ? onBag() : onView(it.id))}
+          onClick={() => (it.id === 'bag' ? onBag() : it.id === 'craft' ? onCraft() : onView(it.id))}
         >
           <span className="m-nav-icon">
             {it.icon}

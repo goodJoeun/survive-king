@@ -457,6 +457,8 @@ export interface RunState {
   phase: Phase;
   /** 준비 단계에서 챙긴 것 (결과 카드용) */
   bagItems: string[];
+  /** 섬 도착 때 들고 온 것을 펼쳐 보았는가 (화면용) */
+  arrivalSeen?: boolean;
   lostItems: string[];
   drifted: boolean;
   prepTimeLeft: number;

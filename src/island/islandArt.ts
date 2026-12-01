@@ -3,6 +3,7 @@
  * 준비 단계에서 조종하던 그 주인공(prep/pixelArt.ts)을 옷만 갈아입혀 섬에 세운다.
  * 원본 해상도는 높이 64px, 너비는 화면에 맞춰 달라진다. EventStage가 정수배로 키워 쓴다.
  */
+import { YARD_H, drawCampBack, drawCampYard, drawFresh } from './campArt';
 import type { PropId, Weather } from '../content/types';
 import { PLAYER_PAL, PLAYER_ROWS } from '../prep/pixelArt';
 import type { Look, StageModel } from './scene';
@@ -10,6 +11,10 @@ import type { Look, StageModel } from './scene';
 type Ctx = CanvasRenderingContext2D;
 
 export const STAGE_H = 64;
+/** 이 무대의 높이. 캠프에 앞마당이 생기면 아래로 넓어진다 */
+export function stageHeight(m: StageModel): number {
+  return m.scene === 'camp' && m.camp.yard ? YARD_H : STAGE_H;
+}
 /** 땅이 시작되는 줄 */
 const GY = 48;
 /** 발바닥이 닿는 줄 */
@@ -696,6 +701,14 @@ function beach(ctx: Ctx, W: number, m: StageModel) {
 
 function camp(ctx: Ctx, W: number, m: StageModel) {
   beachBase(ctx, W, m);
+  if (m.camp.yard) {
+    r(ctx, '#e9d59a', 0, STAGE_H, W, YARD_H - STAGE_H);
+    for (let x = 0; x < W; x++) {
+      if (hash(x, 21, 2) < 0.2) r(ctx, '#cdb672', x, STAGE_H + Math.floor(hash(x, 22, 2) * (YARD_H - STAGE_H)));
+      if (hash(x, 23, 2) < 0.08) r(ctx, '#f6e9bd', x, STAGE_H + Math.floor(hash(x, 24, 2) * (YARD_H - STAGE_H - 1)), 2, 1);
+    }
+  }
+  drawCampBack(ctx, m.camp, W);
   palm(ctx, W - 12, GY + 4, 34, -5);
   const cx = Math.floor(W / 2);
   const x = Math.max(3, cx - 94);
@@ -746,6 +759,7 @@ function camp(ctx: Ctx, W: number, m: StageModel) {
     r(ctx, '#3b6fd1', bx + 12, base - 2, 12, 1);
     r(ctx, '#f3f0e6', bx + 12, base - 2, 3, 1);
   }
+  if (m.camp.yard) drawCampYard(ctx, m.camp, W);
 }
 
 function palmGrove(ctx: Ctx, W: number, m: StageModel) {
@@ -1210,23 +1224,24 @@ function campfire(ctx: Ctx, x: number, t: number, glow: boolean) {
 function weatherFx(ctx: Ctx, W: number, m: StageModel, t: number) {
   if (m.scene === 'cave') return;
   const w = m.weather;
+  const H = stageHeight(m);
   if (w === 'rain' || w === 'storm') {
     const n = Math.round((W * (w === 'storm' ? 0.55 : 0.3)) / (m.scene === 'jungle' || m.scene === 'bamboo' ? 2 : 1));
     ctx.globalAlpha = 0.75;
     for (let i = 0; i < n; i++) {
       const speed = 5 + Math.floor(hash(i, 3, 51) * 3);
-      const y = (Math.floor(hash(i, 2, 51) * STAGE_H) + t * speed) % (STAGE_H + 6);
+      const y = (Math.floor(hash(i, 2, 51) * H) + t * speed) % (H + 6);
       const x = (Math.floor(hash(i, 1, 51) * (W + 20)) - Math.floor(y / 3) + W) % W;
       r(ctx, '#dbeaf5', x, y - 3, 1, 3);
     }
     ctx.globalAlpha = 1;
     if (w === 'storm' && t % 29 === 5) {
       ctx.globalAlpha = 0.4;
-      r(ctx, '#ffffff', 0, 0, W, STAGE_H);
+      r(ctx, '#ffffff', 0, 0, W, H);
       ctx.globalAlpha = 1;
     }
   } else if (w === 'fog') {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < Math.ceil((H - 9) / 11); i++) {
       ctx.globalAlpha = 0.3;
       const y = 8 + i * 11;
       const off = Math.round(Math.sin(t / 9 + i * 1.7) * 8);
@@ -1237,7 +1252,7 @@ function weatherFx(ctx: Ctx, W: number, m: StageModel, t: number) {
     ctx.globalAlpha = 1;
   } else if (w === 'hot' && m.time !== 'evening') {
     ctx.globalAlpha = 0.07;
-    r(ctx, '#ff9d2e', 0, 0, W, STAGE_H);
+    r(ctx, '#ff9d2e', 0, 0, W, H);
     ctx.globalAlpha = 1;
   }
 }
@@ -1685,9 +1700,9 @@ let bgKey = '';
 let bg: HTMLCanvasElement | null = null;
 
 function backdrop(m: StageModel, W: number): HTMLCanvasElement {
-  const key = `${m.scene}|${m.weather}|${m.time}|${m.camp.shelter}|${m.lamp ? 1 : 0}|${W}|${m.scene === 'sea' ? `${m.boat}:${deckSpan(m, W)[1]}` : ''}`;
+  const key = `${m.scene}|${m.weather}|${m.time}|${m.camp.shelter}|${m.scene === 'camp' ? [m.camp.yard, m.camp.built, m.camp.wip, m.camp.made].join(';') : ''}|${m.lamp ? 1 : 0}|${W}|${m.scene === 'sea' ? `${m.boat}:${deckSpan(m, W)[1]}` : ''}`;
   if (bg && key === bgKey) return bg;
-  const [c, ctx] = canvas(W, STAGE_H);
+  const [c, ctx] = canvas(W, stageHeight(m));
   BACKDROP[m.scene](ctx, W, m);
   bgKey = key;
   bg = c;
@@ -1741,7 +1756,7 @@ export function drawStage(ctx: Ctx, m: StageModel, W: number, t: number): void {
   }
   if (m.time === 'evening') {
     ctx.globalAlpha = m.scene === 'cave' ? 0.1 : 0.2;
-    r(ctx, '#2c2054', 0, 0, W, STAGE_H);
+    r(ctx, '#2c2054', 0, 0, W, stageHeight(m));
     ctx.globalAlpha = 1;
   }
   if (m.scene === 'camp' && m.camp.fire) {
@@ -1759,6 +1774,7 @@ export function drawStage(ctx: Ctx, m: StageModel, W: number, t: number): void {
     }
   }
   weatherFx(ctx, W, m, t);
+  if (m.scene === 'camp') drawFresh(ctx, m.camp, W, t);
 }
 
 /** 직업 선택 화면용 정지 초상. 플레이 중의 스프라이트와 팔레트를 그대로 쓴다. */

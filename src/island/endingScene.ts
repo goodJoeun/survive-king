@@ -1,7 +1,7 @@
 import { content } from '../content';
 import type { PropId, SceneId, Weather } from '../content/types';
 import type { BoatKind, RunState } from '../survival/state';
-import { campShelter, lookFor, type StageModel } from './scene';
+import { campModel, lookFor, type StageModel } from './scene';
 
 interface EndingSceneSpec {
   scene: SceneId;
@@ -68,7 +68,7 @@ export function endingStage(run: RunState): StageModel {
     time: spec?.evening ? 'evening' : 'morning',
     cast: dead ? [] : run.people.map(p => ({ id: p.id, name: p.name, isPlayer: !!p.isPlayer, look: lookFor(p, run.job, run.ending?.day ?? run.day) })),
     pet: !dead && run.pet?.alive && !run.pet.missing ? run.pet.kind : null,
-    camp: { shelter: campShelter(run), fire },
+    camp: campModel(run, fire),
     lamp: !!run.flags.lightOn || ending?.id === 'rescue_lighthouse',
     fireside: false, reaction: ending?.grade === 'survived' ? 'crit' : null,
     prop: spec?.prop ?? null,

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { STAGE_H, drawStage } from '../../island/islandArt';
-import { SCENE_LABEL, placeStage, stageModel } from '../../island/scene';
+import { STAGE_H, drawStage, stageHeight } from '../../island/islandArt';
+import { SCENE_LABEL, madeItems, placeStage, stageModel } from '../../island/scene';
 import type { RunState } from '../../survival/state';
+import { content } from '../../content';
 import ItemIcon, { ItemSymbol } from './ItemIcon';
 import { isDark } from '../../survival/world';
 
@@ -10,10 +11,21 @@ const TARGET_W = 145;
 const FPS = 6;
 /** 낮 행동 화면의 장소 무대는 조금 작게 (선택지가 아래로 밀리지 않게) */
 const TARGET_W_PLACE = 230;
+const TARGET_W_LOW = 330;
 
 /** 사건 카드 위의 작은 도트 무대: 지금 어디서, 누가, 어떤 꼴로 이 사건을 겪는지 보여 준다 */
-export default function EventStage({ run, place }: { run: RunState; place?: boolean }) {
-  const model = useMemo(() => (place ? placeStage(run) : stageModel(run)), [run, place]);
+export default function EventStage({ run, place, fresh }: { run: RunState; place?: boolean; /** 반짝일 것을 바로 정한다 */ fresh?: string[] }) {
+  // 방금 지은 것·만든 것은 잠깐 반짝인다
+  const before = useRef<{ key: string; have: string[] } | null>(null);
+  const model = useMemo(() => {
+    const m = place ? placeStage(run) : stageModel(run);
+    if (!m) return m;
+    const old = before.current?.key === `${run.seed}:${run.day}` ? before.current.have : null;
+    return { ...m, camp: { ...m.camp, fresh: fresh ?? (old ? [...run.facilities, ...m.camp.made].filter((id) => !old.includes(id)) : []) } };
+  }, [run, place]);
+  useEffect(() => {
+    before.current = { key: `${run.seed}:${run.day}`, have: [...run.facilities, ...madeItems(run)] };
+  }, [run]);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<{ w: number; scale: number } | null>(null);
@@ -24,7 +36,8 @@ export default function EventStage({ run, place }: { run: RunState; place?: bool
     const measure = () => {
       const cw = el.clientWidth;
       if (cw <= 0) return;
-      const scale = Math.max(2, Math.round(cw / (place ? TARGET_W_PLACE : TARGET_W)));
+      // 가로로 눕힌 폰에서는 장소 그림을 더 작게
+      const scale = Math.max(2, Math.round(cw / (place ? (window.innerHeight < 480 ? TARGET_W_LOW : TARGET_W_PLACE) : TARGET_W)));
       const w = Math.ceil(cw / scale);
       setSize((s) => (s && s.w === w && s.scale === scale ? s : { w, scale }));
     };
@@ -46,15 +59,17 @@ export default function EventStage({ run, place }: { run: RunState; place?: bool
 
   if (!model) return null;
   const label = SCENE_LABEL[model.scene];
+  const height = stageHeight(model);
+  const names = model.scene === 'camp' ? [...run.facilities.map((f) => content.facilityMap[f].name), ...model.camp.made.map((id) => content.itemMap[id].name)] : [];
   const who = model.cast.map((c) => (c.isPlayer ? '나' : c.name)).join(', ');
   return (
-    <div className="event-stage" ref={wrap} role="img" aria-label={`${label.name}에 있는 ${who}`}>
+    <div className={`event-stage ${height > STAGE_H ? 'yard' : ''}`} ref={wrap} style={size ? { ['--dot' as string]: `${size.scale}px` } : undefined} role="img" aria-label={`${label.name}에 있는 ${who}${names.length ? `. 캠프에 있는 것: ${names.join(', ')}` : ''}`}>
       {size && (
         <canvas
           ref={canvas}
           width={size.w}
-          height={STAGE_H}
-          style={{ width: size.w * size.scale, height: STAGE_H * size.scale }}
+          height={height}
+          style={{ width: size.w * size.scale, height: height * size.scale }}
         />
       )}
       {place && isDark(run.clock) && <span className="stage-night-mark" aria-hidden="true"><ItemIcon id="ui-moon" size={20} /></span>}

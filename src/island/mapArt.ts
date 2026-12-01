@@ -28,6 +28,8 @@ export interface MapModel {
   weather: Weather;
   camp: 'bag' | 'lean_to' | 'shelter' | 'hut';
   facilities: string[];
+  /** 손수 만든 물건이 있어 공구 걸이가 서 있는가 */
+  rack?: boolean;
   /** 등대에 불이 켜져 있는가 */
   lamp?: boolean;
   /** 산이 연기를 뿜는가 (화산 국면) */
@@ -714,6 +716,7 @@ function staticLayer(g: Geo, m: MapModel): HTMLCanvasElement {
     m.frontier.join(','),
     [...m.facilities].sort().join(','),
     m.camp,
+    m.rack ? 1 : 0,
     m.lamp ? 1 : 0,
     thr,
   ].join('|');
@@ -940,6 +943,21 @@ function drawSprites(ctx: Ctx, g: Geo, m: MapModel) {
       r(ctx, '#d99a6a', ax + 1, ay, 1, 2);
       r(ctx, '#d99a6a', ax + 3, ay, 1, 2);
     });
+  }
+  if (f.has('stove')) {
+    const ax = kx + 8 * sx - 2;
+    const ay = ky + 1;
+    add(ay + 3, () => paint(ctx, ['.kkk.', 'ggGgg', 'gkokg', 'gkokg'], { g: '#8f877a', G: '#b5ad9f', k: '#2b2220', o: '#f2762e' }, ax, ay));
+  }
+  if (f.has('bed')) {
+    const ax = kx - 6 * sx - 3;
+    const ay = ky + 3;
+    add(ay + 2, () => paint(ctx, ['tt.....', 'llglglg', 'b.....b'], { t: '#f3e2bd', l: '#8fb862', g: '#5f9a4a', b: '#6b4220' }, ax, ay));
+  }
+  if (m.rack) {
+    const ax = kx + 5 * sx - 3;
+    const ay = ky + 5;
+    add(ay + 4, () => paint(ctx, ['wwwwwww', 'w.s.r.w', 'w.s.r.w', 'w.....w'], { w: '#6b4220', s: '#c9d3d9', r: '#e8c06a' }, ax, ay));
   }
   if (f.has('fence')) {
     for (const [dx, dy] of [[-15, 5], [-11, 6], [-7, 7], [-3, 7], [1, 7], [5, 7], [9, 6], [13, 5]] as const) {

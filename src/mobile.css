@@ -654,7 +654,8 @@ body.modal-open {
     width: 44px;
     height: 40px;
   }
-  .topbar-bag {
+  .topbar-bag,
+  .topbar-craft {
     display: none;
   }
   .m-hud {
@@ -845,8 +846,7 @@ body.modal-open {
   .event-card {
     padding-top: 22px;
   }
-  .report,
-  .workbench,
+  .actions-panel .report,
   .event-result {
     scroll-margin: calc(var(--head-h, 110px) + 10px) 0 calc(var(--nav-h) + 12px);
   }
@@ -881,6 +881,10 @@ body.modal-open {
     height: 92px;
     display: flex;
     align-items: flex-end;
+  }
+  /* 앞마당이 생긴 캠프는 하늘만 조금 덜어 내고 다 보여 준다 */
+  .here-stage .event-stage.yard {
+    height: calc(84 * var(--dot, 2px));
   }
   .actions-panel .tabs {
     display: grid;

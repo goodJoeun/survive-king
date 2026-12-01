@@ -23,6 +23,8 @@ import { type DayPart, ITEM_USE_AT, PLACE_NAMES, WEATHER_HINT, dayPart, fmtClock
 import ArcPanel, { VoyagePanel } from '../components/ArcPanel';
 import IslandMap from '../components/IslandMap';
 import MobileNav, { MobileHud, type View } from '../components/MobileNav';
+import Arrival, { justArrived } from '../components/Arrival';
+import CraftMenu, { matCount, readyCount } from '../components/CraftMenu';
 import { ActionsPanel, AllocationPanel, EventCard, JournalLineText, JournalView } from '../components/Panels';
 import StatusPanel, { ResourceBar } from '../components/StatusPanel';
 import { deltaList } from '../format';
@@ -47,12 +49,19 @@ function ambientPart(run: RunState): DayPart {
 }
 
 export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props) {
-  const [modal, setModal] = useState<'bag' | 'journal' | 'menu' | null>(null);
+  const [modal, setModal] = useState<'bag' | 'craft' | 'journal' | 'menu' | 'arrival' | null>(() => (justArrived(run) ? 'arrival' : null));
+  const known = meta.recipesFound ?? [];
+  const close = () => {
+    if (modal === 'arrival') onChange({ ...run, arrivalSeen: true });
+    setModal(null);
+  };
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     if (!modal || !dialog.current) return;
     const el = dialog.current;
     el.showModal();
+    el.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
+    el.querySelector('.modal')?.scrollTo(0, 0);
     return () => el.close();
   }, [modal]);
   const part = ambientPart(run);
@@ -99,7 +108,11 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
   };
   // 하루·국면·사건·장소가 바뀌면 할 일 화면의 맨 위에서 읽기 시작한다
   const beat = `${run.day}:${run.phase}:${run.current?.id ?? ''}:${run.loc}`;
+  const beatWas = useRef(beat);
   useLayoutEffect(() => {
+    // 만들다가 사건이 생기거나 하루가 넘어가면 만들기를 덮고 그 일을 보여 준다
+    if (beatWas.current !== beat) setModal((m) => (m === 'craft' ? null : m));
+    beatWas.current = beat;
     if (!compact) return;
     setView('do');
     window.scrollTo(0, 0);
@@ -120,7 +133,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
     return () => document.body.classList.remove('modal-open');
   }, [modal]);
   useBack(true, () => {
-    if (modal) setModal(null);
+    if (modal) close();
     else if (compact && shown !== 'do') setView('do');
     else setModal('menu');
   });
@@ -146,6 +159,12 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
           {run.voyage ? '항해 중' : `거점 ${stage}단계 ${STAGE_NAME[stage]}${pathText}`}
         </div>
         <div className="topbar-btns">
+          {!run.voyage && (
+            <button className="btn topbar-craft" onClick={() => setModal('craft')}>
+              <ItemIcon id="ui-hammer" size={20} /> 만들기
+              {readyCount(run, known) > 0 && <i className="m-badge">{readyCount(run, known)}</i>}
+            </button>
+          )}
           <button className="icon-btn topbar-bag" aria-label="가방과 캠프 창고" onClick={() => setModal('bag')}>
             <ItemIcon id="ui-bag" />
           </button>
@@ -196,12 +215,12 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
           <ArcPanel run={run} always={compact} />
           {run.phase === 'allocate' && <AllocationPanel key={`a${run.day}`} run={run} onChange={onChange} />}
           {(run.phase === 'morning' || run.phase === 'evening' || run.phase === 'field' || run.phase === 'voyage') && <EventCard run={run} onChange={onChange} />}
-          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} knownRecipes={meta.recipesFound ?? []} onOpenBag={() => setModal('bag')} />}
+          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} onOpenBag={() => setModal('bag')} />}
           {run.phase === 'journal' && <JournalView run={run} onChange={onChange} />}
         </main>
       </div>
 
-      {compact && <MobileNav run={run} view={shown} onView={go} onBag={() => setModal('bag')} />}
+      {compact && <MobileNav run={run} view={shown} knownRecipes={known} onView={go} onBag={() => setModal('bag')} onCraft={() => { play('click'); setModal('craft'); }} />}
 
       {dawnCard !== null && (
         <div className="dawn-card" aria-live="polite" onClick={() => setDawnCard(null)}>
@@ -218,15 +237,17 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         <dialog
           ref={dialog}
           className="modal-back"
-          aria-label={{ bag: '가방과 캠프 창고', journal: '지난 일지', menu: '메뉴' }[modal]}
-          onCancel={(event) => { event.preventDefault(); setModal(null); }}
-          onClick={(event) => { if (event.target === event.currentTarget) setModal(null); }}
+          aria-label={{ arrival: '섬에 들고 온 것', craft: '만들기', bag: '가방과 캠프 창고', journal: '지난 일지', menu: '메뉴' }[modal]}
+          onCancel={(event) => { event.preventDefault(); close(); }}
+          onClick={(event) => { if (event.target === event.currentTarget) close(); }}
         >
-          <div className="modal">
-            <button className="modal-close" aria-label="닫기" onClick={() => setModal(null)}>
+          <div className={`modal modal-${modal}`}>
+            <button className="modal-close" aria-label="닫기" onClick={close}>
               <ItemIcon id="ui-close" />
             </button>
-            {modal === 'bag' && <BagView run={run} meta={meta} onChange={onChange} />}
+            {modal === 'arrival' && <Arrival run={run} onStart={close} />}
+            {modal === 'craft' && <CraftMenu run={run} knownRecipes={known} onChange={onChange} />}
+            {modal === 'bag' && <BagView run={run} meta={meta} onChange={onChange} onCraft={run.voyage ? undefined : () => setModal('craft')} />}
             {modal === 'journal' && <JournalHistory run={run} />}
             {modal === 'menu' && (
               <div className="menu">
@@ -271,7 +292,7 @@ function GardenCountdown({ run }: { run: RunState }) {
   return <span className={`garden-count ${left <= 0 ? 'ripe' : ''}`}>· {text}</span>;
 }
 
-function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange: (r: RunState) => void }) {
+function BagView({ run, meta, onChange, onCraft }: { run: RunState; meta: Meta; onChange: (r: RunState) => void; onCraft?: () => void }) {
   const [msg, setMsg] = useState('');
   const known = new Set([...meta.hiddenFound, ...run.discoveries]);
   const usable = usableItems(run);
@@ -334,6 +355,11 @@ function BagView({ run, meta, onChange }: { run: RunState; meta: Meta; onChange:
       </div>
       <h4 className="mats-title">섬 재료</h4>
       <p className="muted small">일거리를 하다 보면 덤으로 챙긴다. 캠프 작업대에서 맞춰 보면 도구가 될지도 모른다.</p>
+      {onCraft && matCount(run) > 0 && (
+        <button className="btn btn-small" onClick={onCraft}>
+          <ItemIcon id="ui-hammer" size={16} /> 이 재료로 만들기
+        </button>
+      )}
       <div className="mats-list">
         {content.mats.map((m) => {
           const n = run.mats?.[m.id] ?? 0;

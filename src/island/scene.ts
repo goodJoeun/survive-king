@@ -12,6 +12,7 @@ import { ZONE_IDS } from '../content/types';
 import { petPresent } from '../survival/rules';
 import { type BoatKind, type CheckResult, type Person, type RunState, ZONE_EMOJI, ZONE_NAMES } from '../survival/state';
 import { type PlaceId, SUNSET, jobPlace } from '../survival/world';
+import { type Camp, CAMP_FACILITIES, ITEM_ART, YARD_FACILITIES } from './campArt';
 
 export type Outfit = JobId | 'generic' | 'crew' | 'cook' | 'expert' | 'hermit';
 export type Face = 'normal' | 'red' | 'green' | 'pale';
@@ -59,7 +60,7 @@ export interface StageModel {
   /** 앞에서부터 주인공, 사건 주인공, 나머지 */
   cast: StageActor[];
   pet: 'dog' | 'cat' | null;
-  camp: { shelter: 'bag' | 'lean_to' | 'shelter' | 'hut'; fire: boolean };
+  camp: Camp;
   /** 저녁 캠프에 모닥불이 있으면 불가에 둘러앉는다 */
   fireside: boolean;
   /** 선택지를 고른 뒤의 판정 결과. 주인공이 몸으로 반응한다 (판정 없는 선택지는 null) */
@@ -177,10 +178,7 @@ export function placeStage(run: RunState): StageModel | null {
     time: dusk ? 'evening' : 'morning',
     cast,
     pet,
-    camp: {
-      shelter: campShelter(run),
-      fire,
-    },
+    camp: campModel(run, fire, true),
     fireside: scene === 'camp' && dusk && fire,
     lamp: !!run.flags.lightOn,
     reaction: null,
@@ -188,8 +186,30 @@ export function placeStage(run: RunState): StageModel | null {
   };
 }
 
+/** 손수 만들어 지금 가지고 있는 물건. 챙겨 온 것에 보태 만든 것도 친다. 다 쓴 것은 빼고 */
+export function madeItems(run: RunState): string[] {
+  return content.recipes
+    .filter((r) => ITEM_ART[r.item] && run.items.some((it) => it.id === r.item && it.charges !== 0 && (it.crafted || run.recipes?.includes(r.id))))
+    .map((r) => r.item);
+}
+
+/** 캠프에 보이는 것: 집·불·지은 시설·짓다 만 시설·손수 만든 물건. roomy 면 앞마당까지 보여 준다 */
+export function campModel(run: RunState, fire: boolean, roomy = false): Camp {
+  const built = CAMP_FACILITIES.filter((f) => run.facilities.includes(f));
+  const wip = CAMP_FACILITIES.filter((f) => !built.includes(f) && (run.buildProgress?.[f] ?? 0) > 0);
+  const made = madeItems(run);
+  return {
+    shelter: campShelter(run),
+    fire,
+    built,
+    wip,
+    made,
+    yard: roomy && (made.length > 0 || YARD_FACILITIES.some((f) => built.includes(f) || wip.includes(f))),
+  };
+}
+
 /** 캠프의 집 */
-export function campShelter(run: RunState): StageModel['camp']['shelter'] {
+export function campShelter(run: RunState): Camp['shelter'] {
   return (['hut', 'shelter', 'lean_to'] as const).find((f) => run.facilities.includes(f)) ?? 'bag';
 }
 
@@ -237,10 +257,7 @@ export function stageModel(run: RunState): StageModel | null {
     time,
     cast,
     pet,
-    camp: {
-      shelter: campShelter(run),
-      fire,
-    },
+    camp: campModel(run, fire),
     fireside: scene === 'camp' && time === 'evening' && fire,
     reaction: run.current?.resolved?.check?.result ?? null,
     prop: def.prop ?? null,

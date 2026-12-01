@@ -46,7 +46,6 @@ export default function Workbench({
   knownRecipes,
   blocked,
   onCraft,
-  onClose,
 }: {
   run: RunState;
   knownRecipes: readonly string[];
@@ -54,7 +53,6 @@ export default function Workbench({
   blocked?: string;
   /** goal: 만들려고 고른 레시피 */
   onCraft: (mix: IngredientId[], goal?: string) => void;
-  onClose: () => void;
 }) {
   const [mix, setMix] = useState<IngredientId[]>([]);
   const used = (g: IngredientId) => mix.filter((x) => x === g).length;
@@ -85,14 +83,6 @@ export default function Workbench({
 
   return (
     <div className="workbench" ref={top}>
-      <div className="wb-head">
-        <b>
-          <ItemIcon id="ui-tools" size={20} /> 작업대
-        </b>
-        <button className="btn btn-small" onClick={onClose}>
-          <ItemIcon id="ui-back" size={16} /> 다른 일 고르기
-        </button>
-      </div>
       <p className="muted small">
         재료를 두세 개 골라 올리고 만들어 본다. 맞으면 {fmtDuration(CRAFT_MINUTES)}, 틀리면 {fmtDuration(CRAFT_FAIL_MINUTES)}이 걸리고 재료 하나를 망친다.
         틀려도 맞게 넣은 재료는 설계도에서 물음표가 풀린다.
@@ -147,7 +137,7 @@ export default function Workbench({
       <button className="btn btn-primary wb-go" disabled={!!why} onClick={() => { onCraft(mix, goal?.recipe.id); setMix([]); }}>
         만들어 보기
       </button>
-      {why && mix.length > 0 && <p className="small bad">{why}</p>}
+      {why && mix.length > 0 && why !== blocked && <p className="small bad">{why}</p>}
 
       {tries.length > 0 && (
         <div className="wb-tries">
