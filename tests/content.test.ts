@@ -45,8 +45,8 @@ describe('콘텐츠 데이터', () => {
     for (const b of ['rescue', 'escape', 'settle', 'special', 'fail']) expect(branches.has(b as never)).toBe(true);
   });
 
-  it('직업 3명, 시나리오 4개(크루즈만 열림)', () => {
+  it('직업 3명, 사연은 크루즈 침몰 하나', () => {
     expect(content.jobs.map((j) => j.id)).toEqual(['office', 'chef', 'reservist']);
-    expect(content.scenarios.filter((s) => !s.locked).map((s) => s.id)).toEqual(['cruise']);
+    expect(content.story).toMatchObject({ name: '크루즈 침몰' });
   });
 });

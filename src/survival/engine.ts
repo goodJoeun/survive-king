@@ -97,7 +97,6 @@ export function createRun(o: NewRunOptions): RunState {
     v: 1,
     seed: o.seed,
     rng: rng.state,
-    scenario: 'cruise',
     job: o.job,
     difficulty: o.difficulty,
     day: 1,

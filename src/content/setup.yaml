@@ -1,34 +1,10 @@
-# 시나리오·직업·공동체 규칙
+# 사연·직업·공동체 규칙
 
-scenarios:
-  - id: cruise
-    name: 크루즈 침몰
-    emoji: "🛳️"
-    stage: 기울어지는 크루즈선 한 층, 방 8개
-    desc: 표준 물건 풀. 섬에서 만나는 생존자가 많다.
-    locked: false
-    unlock: 기본
-  - id: plane
-    name: 경비행기 불시착
-    emoji: "🛩️"
-    stage: 추락 직전 기내 (객실·화물칸·조종석)
-    desc: 공간이 좁고 물건이 적다. 부상 상태로 시작.
-    locked: true
-    unlock: 정식 버전에서 추가 예정
-  - id: tvshow
-    name: 예능 촬영 중 낙오
-    emoji: "🎬"
-    stage: 태풍 직전 철수하는 촬영 현장
-    desc: 엉뚱한 소품이 잔뜩. "사실 몰래카메라였다"?
-    locked: true
-    unlock: 정식 버전에서 추가 예정
-  - id: camping
-    name: 무인도 캠핑 중 태풍
-    emoji: "🏕️"
-    stage: 무너지는 캠핑장 (텐트·차·매점)
-    desc: 캠핑 장비가 많고 만날 생존자는 적다.
-    locked: true
-    unlock: 정식 버전에서 추가 예정
+# 섬에 오게 된 사연. 크루즈 침몰 하나뿐이다
+story:
+  name: 크루즈 침몰
+  emoji: "🛳️"
+  desc: 여행길의 크루즈선이 가라앉는다. 구명보트가 떠나기까지 60초, 가방은 다섯 칸.
 
 jobs:
   - id: office

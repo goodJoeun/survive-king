@@ -41,14 +41,12 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
         <div className="setup-col">
           <section>
             <h3 className="section-title">섬에 오게 된 사연</h3>
-            <div className="card-grid">
-              {content.scenarios.map((sc) => (
-                <div key={sc.id} className={`pick-card ${sc.locked ? 'locked' : 'selected'}`}>
-                  <div className="pick-emoji"><ItemSymbol symbol={sc.locked ? '🔒' : sc.emoji} size={32} /></div>
-                  <div className="pick-name">{sc.name}</div>
-                  <div className="pick-desc">{sc.locked ? sc.unlock : sc.desc}</div>
-                </div>
-              ))}
+            <div className="story-card">
+              <ItemSymbol symbol={content.story.emoji} size={32} />
+              <div>
+                <b>{content.story.name}</b>
+                <p className="story-desc">{content.story.desc}</p>
+              </div>
             </div>
           </section>
 

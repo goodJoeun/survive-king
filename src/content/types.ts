@@ -459,12 +459,9 @@ export interface EventDef {
   choices: ChoiceDef[];
 }
 
-export interface ScenarioDef {
-  id: string;
+/** 섬에 오게 된 사연 */
+export interface StoryDef {
   name: string;
   emoji: string;
-  stage: string;
   desc: string;
-  locked: boolean;
-  unlock: string;
 }

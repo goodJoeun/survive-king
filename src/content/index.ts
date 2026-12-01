@@ -21,7 +21,7 @@ import type {
   RecipeDef,
   Outcome,
   RuleDef,
-  ScenarioDef,
+  StoryDef,
 } from './types';
 import { ARC_IDS, MAT_IDS, PROP_IDS, RES_IDS, SCENE_IDS, SEASONS, SPY_STATES, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
 
@@ -43,7 +43,7 @@ export interface Content {
   events: EventDef[];
   eventMap: Record<string, EventDef>;
   jobs: JobDef[];
-  scenarios: ScenarioDef[];
+  story: StoryDef;
   rules: RuleDef[];
   ruleMap: Record<string, RuleDef>;
   lines: Lines;
@@ -75,7 +75,7 @@ function buildContent(): Content {
   const items = parseYaml<ItemDef[]>(itemsRaw, 'items.yaml');
   const facilities = parseYaml<FacilityDef[]>(facilitiesRaw, 'facilities.yaml');
   const endings = parseYaml<EndingDef[]>(endingsRaw, 'endings.yaml');
-  const setup = parseYaml<{ scenarios: ScenarioDef[]; jobs: JobDef[]; rules: RuleDef[] }>(
+  const setup = parseYaml<{ story: StoryDef; jobs: JobDef[]; rules: RuleDef[] }>(
     setupRaw,
     'setup.yaml',
   );
@@ -98,7 +98,7 @@ function buildContent(): Content {
     events,
     eventMap: byId(events),
     jobs: setup.jobs,
-    scenarios: setup.scenarios,
+    story: setup.story,
     rules: setup.rules,
     ruleMap: byId(setup.rules),
     lines,

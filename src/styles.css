@@ -269,7 +269,7 @@ button {
 .paper,
 .panel,
 .status-panel,
-.pick-card,
+.story-card,
 .job-card,
 .howto,
 .codex-detail,
@@ -442,35 +442,19 @@ body:has(.title-screen) { background: #163f43; transition: none; }
 .setup-col {
   min-width: 0;
 }
-.card-grid {
+.story-card {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: auto 1fr;
+  align-items: center;
   gap: 12px;
+  padding: 12px 14px;
 }
-.pick-card {
-  padding: 12px;
-}
-.pick-card.selected {
-  background: #fff;
-  outline: 4px solid var(--red);
-  outline-offset: -1px;
-}
-.pick-card.locked {
-  background: var(--paper3);
-  opacity: 0.75;
-  box-shadow: none;
-  border-style: dashed;
-}
-.pick-emoji {
-  font-size: 30px;
-}
-.pick-name {
-  font-weight: 800;
-  margin: 2px 0;
-}
-.pick-desc {
-  font-size: 12px;
+.story-desc {
+  margin: 2px 0 0;
+  font-size: 14px;
   color: var(--muted);
+  word-break: keep-all;
+  text-wrap: balance;
 }
 .job-list {
   display: flex;

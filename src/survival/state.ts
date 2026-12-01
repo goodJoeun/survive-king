@@ -451,7 +451,6 @@ export interface RunState {
   v: 1;
   seed: string;
   rng: number;
-  scenario: 'cruise';
   job: JobId;
   difficulty: Difficulty;
   day: number;

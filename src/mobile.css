@@ -572,37 +572,7 @@ body.modal-open {
     align-items: center;
   }
 }
-/* 출항 준비: 아직 못 고르는 사연은 작게 */
 @media (max-width: 520px) {
-  .setup-screen .card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .setup-screen .pick-card.selected {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 10px;
-  }
-  .setup-screen .pick-card.selected .pick-emoji {
-    grid-row: 1 / span 2;
-    align-self: center;
-  }
-  .setup-screen .pick-card.locked {
-    padding: 8px;
-  }
-  .setup-screen .pick-card.locked .pick-desc {
-    display: none;
-  }
-  .setup-screen .pick-card.locked .pick-name {
-    font-size: 12px;
-    line-height: 1.35;
-    word-break: keep-all;
-  }
-  .setup-screen .pick-card.locked .pick-emoji > * {
-    width: 20px !important;
-    height: 20px !important;
-  }
   .screen-head h2 {
     font-size: 26px;
   }
