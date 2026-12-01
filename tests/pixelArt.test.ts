@@ -6,6 +6,9 @@ import { SCENE_IDS, WEATHERS } from '../src/content/types';
 import { UI_ICON_IDS, STATUS_ART, WEATHER_ART, FACILITY_ART } from '../src/art/uiArt';
 import { STATUS_INFO } from '../src/survival/state';
 import { createRun } from '../src/survival/engine';
+import { COVER_H, COVER_W } from '../src/art/coverArt';
+import { P } from '../src/art/pixels';
+import { drawHero, HERO_AT, HERO_H, HERO_W } from '../src/art/heroArt';
 
 function pixels(id: string): string {
   const buffer = Array<string>(ITEM_ICON_SIZE ** 2).fill('');
@@ -63,5 +66,41 @@ describe('공통 날씨·상태·메뉴 아이콘', () => {
     for (const weather of WEATHERS) expect(UI_ICON_IDS).toContain(WEATHER_ART[weather]);
     for (const status of Object.keys(STATUS_INFO) as (keyof typeof STATUS_ART)[]) expect(UI_ICON_IDS).toContain(STATUS_ART[status]);
     for (const id of ['ui-health','ui-mental','ui-trust','ui-bag','ui-journal','ui-menu','ui-close','ui-back','ui-dice','ui-sound-on','ui-sound-off','ui-pause']) expect(UI_ICON_IDS).toContain(id);
+  });
+});
+
+describe('표지의 주인공', () => {
+  const frame = (tick: number) => {
+    const buffer = Array<string>(HERO_W * HERO_H).fill('');
+    const ctx = {
+      fillStyle: '' as string | CanvasGradient | CanvasPattern,
+      clearRect() {},
+      fillRect(x: number, y: number, w: number, h: number) {
+        expect([x, y, w, h].every(Number.isInteger)).toBe(true);
+        expect(x >= 0 && y >= 0 && w > 0 && h === 1 && x + w <= HERO_W && y + h <= HERO_H).toBe(true);
+        for (let px = x; px < x + w; px++) buffer[y * HERO_W + px] = String(ctx.fillStyle);
+      },
+    };
+    drawHero(ctx, 0, 0, tick);
+    return buffer;
+  };
+  it('1px 격자에 그려지고 표지 안에 온전히 들어간다', () => {
+    expect(frame(1).filter(Boolean).length).toBeGreaterThan(1500);
+    // 바깥 먹선이 가장자리에서 잘리지 않는다
+    for (const tick of [1, 6, 44]) frame(tick).forEach((c, i) => {
+      const x = i % HERO_W, y = Math.floor(i / HERO_W);
+      if (c && (x === 0 || y === 0 || x === HERO_W - 1 || y === HERO_H - 1)) expect(c).toBe(P.ink);
+    });
+    expect(HERO_AT.x).toBeGreaterThanOrEqual(0);
+    expect(HERO_AT.y).toBeGreaterThanOrEqual(0);
+    expect(HERO_AT.x + HERO_W).toBeLessThanOrEqual(COVER_W);
+    expect(HERO_AT.y + HERO_H).toBeLessThanOrEqual(COVER_H);
+  });
+  it('움직임을 줄인 정지 화면(tick 1)에서는 눈을 뜨고, 이따금 깜빡이고 바람에 흔들린다', () => {
+    const diff = (a: string[], b: string[]) => a.filter((c, i) => c !== b[i]).length;
+    expect(diff(frame(1), frame(2))).toBe(0);
+    expect(diff(frame(1), frame(44))).toBeGreaterThan(10);
+    expect(diff(frame(1), frame(44))).toBeLessThan(60);
+    expect(diff(frame(1), frame(6))).toBeGreaterThan(5);
   });
 });

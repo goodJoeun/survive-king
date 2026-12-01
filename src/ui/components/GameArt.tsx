@@ -12,7 +12,7 @@ const TITLE_LOOK: Look = {
   sitting: false, wear: 0, beardGrows: false,
 };
 
-/** 표지의 섬과 준비물. 물결만 천천히 움직인다. */
+/** 표지의 섬과 주인공, 준비물. 물결과 주인공의 머리칼·넥타이·눈만 천천히 움직인다. */
 export function TitleArt() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {

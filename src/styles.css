@@ -284,7 +284,8 @@ button {
 }
 
 /* ═════════════ 타이틀: 무인도 모험 패키지 ═════════════ */
-body:has(.title-screen) { background: #163f43; }
+/* 표지는 처음부터 제 색이어야 한다. 섬의 배경 전환에 걸리면 노란 바탕에서 제목이 묻힌다 */
+body:has(.title-screen) { background: #163f43; transition: none; }
 .title-screen {
   position: relative;
   min-height: calc(100dvh - 48px);
