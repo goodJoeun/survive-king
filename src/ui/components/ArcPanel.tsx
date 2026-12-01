@@ -68,9 +68,10 @@ function ArcCard({ run, arc, open, onToggle }: { run: RunState; arc: ActiveArc; 
 }
 
 /** 결말로 가는 국면: 무엇을 앞두고 있고, 며칠 남았고, 무엇을 준비했는가 */
-export default function ArcPanel({ run }: { run: RunState }) {
+/** always: 좁은 화면의 목표 탭처럼 언제든 펼쳐 볼 수 있을 때 */
+export default function ArcPanel({ run, always }: { run: RunState; always?: boolean }) {
   const arcs = activeArcs(run);
-  const planning = run.phase === 'allocate' || run.phase === 'actions';
+  const planning = always || run.phase === 'allocate' || run.phase === 'actions';
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   if (!arcs.length || run.voyage) return null;
   return (

@@ -1,6 +1,9 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { attachAudio, setTheme } from './core/sfx';
+import { useBack } from './core/back';
+import { attachTouchGuards } from './core/touch';
 import SoundButton from './ui/components/SoundButton';
+import TouchTip from './ui/components/TouchTip';
 import { content } from './content';
 import type { Difficulty, JobId } from './content/types';
 import { Rng, dailySeed, randomSeed } from './core/rng';
@@ -61,6 +64,7 @@ export default function App() {
   }, [screen]);
 
   useEffect(attachAudio, []);
+  useEffect(attachTouchGuards, []);
   const endingGrade = run?.ending && content.endingMap[run.ending.id].grade;
   useEffect(() => {
     if (screen === 'prep' || screen === 'island') return;
@@ -129,6 +133,15 @@ export default function App() {
     setScreen('title');
   };
 
+  // 뒤로 가기: 준비·섬 화면은 스스로 받는다 (PrepScreen, Island)
+  useBack(screen === 'setup' || screen === 'codex' || screen === 'ending', () => {
+    if (screen === 'codex') setScreen(run?.phase === 'ended' ? 'ending' : 'title');
+    else {
+      if (screen === 'ending') setRun(null);
+      setScreen('title');
+    }
+  });
+
   return (
     <div className="app">
       {screen === 'title' && (
@@ -183,6 +196,7 @@ export default function App() {
         />
       )}
       {screen === 'codex' && <Codex meta={meta} onBack={() => setScreen(run?.phase === 'ended' ? 'ending' : 'title')} />}
+      <TouchTip />
       {screen !== 'prep' && screen !== 'island' && <footer className="center"><SoundButton /></footer>}
     </div>
   );

@@ -273,7 +273,7 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
             <ItemIcon id="ui-challenge" size={20} /> 도전장 링크
           </button>
         </div>
-        {copied && <p className="muted small center">{copied}</p>}
+        {copied && <p className="muted small center selectable">{copied}</p>}
       </section>
 
       <div className="ending-buttons">

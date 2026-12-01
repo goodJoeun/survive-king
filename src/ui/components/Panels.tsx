@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ItemIcon, { ItemSymbol, PixelText } from './ItemIcon';
 import { FACILITY_ART, WEATHER_ART } from '../../art/uiArt';
 import type { FacilityId } from '../../content/types';
 import { PersonIcon } from './GameArt';
 import { WEATHERS } from '../../content/types';
 import { play, type Sfx } from '../../core/sfx';
+import { COMPACT, matches } from '../../core/touch';
 import { type ActionOption, FATIGUE_LIMIT, effortName, fatigue, listActions, performAction } from '../../survival/actions';
 import {
   DAWN,
@@ -315,6 +316,12 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+  // 좁은 화면: 고른 뒤 결과와 '계속' 버튼이 바로 보이게
+  const result = useRef<HTMLDivElement>(null);
+  const settled = !!v?.resolved;
+  useEffect(() => {
+    if (settled && matches(COMPACT)) result.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [settled]);
   if (!v) return null;
   const r = v.resolved;
   return (
@@ -380,7 +387,7 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
         </div>
       )}
       {r && (
-        <div className="event-result">
+        <div className="event-result" ref={result}>
           {r.check && (
             <div className={`result-badge res-${r.check.result}`}>
               {RESULT_NAME[r.check.result]}
@@ -594,6 +601,14 @@ export function ActionsPanel({
     return () => window.clearTimeout(id);
   }, [flash]);
 
+  // 좁은 화면: 아래쪽에서 일을 골라도 무슨 일이 있었는지부터 보여 준다
+  const reportRef = useRef<HTMLDivElement>(null);
+  const firstReport = useRef(report);
+  useEffect(() => {
+    if (report && report !== firstReport.current && matches(COMPACT)) reportRef.current?.scrollIntoView({ block: 'start' });
+    firstReport.current = undefined;
+  }, [report]);
+
   // 키보드: 숫자로 고르고, ←/→ 로 탭을 바꾼다
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -640,7 +655,7 @@ export function ActionsPanel({
       )}
       <ClockBar run={run} />
       <div className="here">
-        <div className={`here-stage ${isDark(run.clock) ? 'night' : ''}`}>
+        <div className={`here-stage ${isDark(run.clock) ? 'night' : ''}`} title={`${PLACE_NAMES[run.loc]} — ${PLACE_DESC[run.loc]}`}>
           <EventStage run={run} place />
         </div>
         <div className="here-text">
@@ -667,7 +682,7 @@ export function ActionsPanel({
         </div>
       )}
       {report && (
-        <div className="report" aria-live="polite">
+        <div className="report" aria-live="polite" ref={reportRef}>
           <div className="report-head">
             <b>{report.title}</b>
             {report.from !== undefined && report.to !== undefined && (

@@ -132,6 +132,7 @@ export class PrepSim {
   /** 마지막으로 바라본 좌우 (그림 뒤집기용) */
   side: 'left' | 'right' = 'right';
   heldDir: Dir | null = null;
+  heldAlt: Dir | null = null;
   path: { x: number; y: number }[] = [];
   pendingTarget: Target = null;
 
@@ -406,12 +407,17 @@ export class PrepSim {
     return !!this.openFid || !!this.pendingSwap || this.confirmBoard;
   }
 
-  setDir(dir: Dir | null) {
+  /** alt: 조이스틱을 비스듬히 밀었을 때의 옆 방향. dir로 못 가면 이쪽으로 걷는다 */
+  setDir(dir: Dir | null, alt: Dir | null = null) {
+    // 같은 쪽으로 밀고 있는 손가락이 살짝 흔들린 것으로는 뒤지던 일을 그만두지 않는다
+    const before = [this.heldDir, this.heldAlt];
+    const steady = !!dir && (before.includes(dir) || (!!alt && before.includes(alt)));
     this.heldDir = dir;
+    this.heldAlt = dir ? alt : null;
     if (dir) {
       this.path = [];
       this.pendingTarget = null;
-      if (this.searching) {
+      if (this.searching && !steady) {
         this.searching = null;
         this.bump();
       }
@@ -420,6 +426,18 @@ export class PrepSim {
         this.bump();
       }
     }
+  }
+
+  /** 그 방향 옆 칸. 못 가는 곳이면 없다 (옆이면 몸만 돌린다) */
+  private stepTo(d: Dir): { x: number; y: number } | undefined {
+    const [dx, dy] = DIRS[d];
+    const x = this.px + dx;
+    const y = this.py + dy;
+    if (dx) {
+      this.facing = d;
+      this.side = d as 'left' | 'right';
+    }
+    return x >= 0 && y >= 0 && x < W && y < H && this.walkable(idx(x, y)) ? { x, y } : undefined;
   }
 
   private updateMove(dt: number) {
@@ -439,14 +457,9 @@ export class PrepSim {
       }
       this.path.shift();
     } else if (this.heldDir) {
-      const [dx, dy] = DIRS[this.heldDir];
-      const nx = this.px + dx;
-      const ny = this.py + dy;
-      if (dx) {
-        this.facing = this.heldDir;
-        this.side = this.heldDir as 'left' | 'right';
-      }
-      if (nx >= 0 && ny >= 0 && nx < W && ny < H && this.walkable(idx(nx, ny))) next = { x: nx, y: ny };
+      next = this.stepTo(this.heldDir);
+      // 비스듬히 밀 때: 사다리가 없거나 물에 잠겼으면 옆으로 걷는다
+      if (this.heldAlt && (!next || this.intoFlood(next.y))) next = this.stepTo(this.heldAlt) ?? next;
     } else if (this.pendingTarget) {
       this.resolveTarget();
       return;
@@ -455,7 +468,7 @@ export class PrepSim {
     if (this.intoFlood(next.y)) {
       this.path = [];
       this.pendingTarget = null;
-      this.heldDir = null;
+      this.heldDir = this.heldAlt = null;
       this.say(`${DECK_NAMES[deckOfY(next.y)]}는 물에 잠겼다. 내려갈 수 없다.`, 1.4);
       this.onEvent?.('denied');
       return;
@@ -507,7 +520,7 @@ export class PrepSim {
     if (this.phase !== 'run') return;
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     if (this.openFid !== null || this.pendingSwap || this.confirmBoard) return;
-    this.heldDir = null;
+    this.heldDir = this.heldAlt = null;
     if (this.searching) {
       this.searching = null;
       this.bump();

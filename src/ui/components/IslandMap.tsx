@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { COMPACT, useMedia } from '../../core/touch';
 import { MAP_H, MAP_W, type MapModel, drawIslandMap } from '../../island/mapArt';
 import { campShelter } from '../../island/scene';
 import { JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
@@ -61,6 +62,9 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const tick = useRef(0);
   const [hover, setHover] = useState<PlaceId | null>(null);
+  // 좁은 화면: 마우스를 올려 볼 수 없으니 한 번 눌러 고르고, 아래 카드나 다시 누르기로 떠난다
+  const compact = useMedia(COMPACT);
+  const [sel, setSel] = useState<PlaceId | null>(null);
   const flip = run.layout === 1;
   const here: PlaceId = run.loc ?? 'camp';
   const clock = run.clock ?? 390;
@@ -77,13 +81,15 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
   }, [run, here, known]);
 
   const travel = !!(canTravel && onTravel);
+  const picked = compact ? sel : null;
+  const focus = hover ?? picked;
   const model: MapModel = useMemo(
     () => ({
       flip,
       found: known,
       frontier,
       here,
-      route: travel && hover ? (routes[hover]?.path ?? null) : null,
+      route: travel && focus ? (routes[focus]?.path ?? null) : null,
       clock,
       weather: run.weather,
       camp: campShelter(run),
@@ -93,7 +99,7 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
       tide: tideLevel(run.day, clock),
       walked: run.walkedToday,
     }),
-    [flip, known, frontier, here, travel, hover, routes, clock, run.weather, run.facilities, run.day, run.walkedToday, run.flags.lightOn, run.arcs],
+    [flip, known, frontier, here, travel, focus, routes, clock, run.weather, run.facilities, run.day, run.walkedToday, run.flags.lightOn, run.arcs],
   );
 
   useEffect(() => {
@@ -109,6 +115,7 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
   useEffect(() => {
     if (!travel) setHover(null);
   }, [travel]);
+  useEffect(() => setSel(null), [here]);
 
   // 행동 화면의 이동 버튼에 마우스를 올려도 지도에 길이 그려진다
   useEffect(() => {
@@ -126,7 +133,15 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
     const at = job ? jobPlace(run, job) : null;
     if (at) (workers[at] ??= []).push({ name: m.name, person: m, job: JOB_INFO[job!].name });
   }
-  return (
+  const look = (p: PlaceId) => (compact ? { onClick: () => setSel(p) } : {});
+  const on = (p: PlaceId) => (picked === p ? 'hot' : '');
+  const goTo = (p: PlaceId) => {
+    setHover(null);
+    setSel(null);
+    onTravel!(p);
+  };
+  const viaText = (path: PlaceId[]) => (path.length > 2 ? ` (${path.slice(1, -1).map((x) => PLACE_NAMES[x]).join('·')} 경유)` : '');
+  const map = (
     <div className="island-map imap">
       <canvas
         ref={ref}
@@ -151,14 +166,14 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
         if (!known[p]) {
           if (!frontier.includes(p)) return null;
           return (
-            <span key={p} className={`${cls} fog`} style={style} title="아직 가 보지 않은 곳. 행동에서 길을 개척한다">
+            <span key={p} className={`${cls} fog ${on(p)}`} style={style} title={compact ? undefined : FOG_DESC} {...look(p)}>
               <ItemIcon id="unknown" size={14} /> 미지
             </span>
           );
         }
         if (p === here) {
           return (
-            <span key={p} className={`${cls} here`} style={style} title={PLACE_DESC[p]}>
+            <span key={p} className={`${cls} here`} style={style} title={compact ? undefined : PLACE_DESC[p]} {...look(p)}>
               <ItemIcon id="ui-pin" size={14} /> {PLACE_NAMES[p]}
             </span>
           );
@@ -166,28 +181,25 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
         const route = routes[p];
         if (!travel || !route) {
           return (
-            <span key={p} className={cls} style={style} title={PLACE_DESC[p]}>
+            <span key={p} className={`${cls} ${on(p)}`} style={style} title={compact ? undefined : PLACE_DESC[p]} {...look(p)}>
               <ItemSymbol symbol={PLACE_EMOJI[p]} size={14} /> {PLACE_NAMES[p]}
             </span>
           );
         }
-        const via = route.path.length > 2 ? ` (${route.path.slice(1, -1).map((x) => PLACE_NAMES[x]).join('·')} 경유)` : '';
+        const via = viaText(route.path);
         return (
           <button
             key={p}
             type="button"
-            className={`${cls} go ${route.risky ? 'risky' : ''} ${hover === p ? 'hot' : ''}`}
+            className={`${cls} go ${route.risky ? 'risky' : ''} ${focus === p ? 'hot' : ''}`}
             style={style}
-            title={`${PLACE_DESC[p]}\n걸어서 ${fmtDuration(route.minutes)}${via}${route.risky ? ' · 위험한 길' : ''}`}
+            title={compact ? undefined : `${PLACE_DESC[p]}\n걸어서 ${fmtDuration(route.minutes)}${via}${route.risky ? ' · 위험한 길' : ''}`}
             aria-label={`${PLACE_TO[p]} 이동, ${fmtDuration(route.minutes)}${route.risky ? ', 위험' : ''}`}
-            onMouseEnter={() => setHover(p)}
-            onMouseLeave={() => setHover((h) => (h === p ? null : h))}
-            onFocus={() => setHover(p)}
-            onBlur={() => setHover((h) => (h === p ? null : h))}
-            onClick={() => {
-              setHover(null);
-              onTravel!(p);
-            }}
+            onMouseEnter={compact ? undefined : () => setHover(p)}
+            onMouseLeave={compact ? undefined : () => setHover((h) => (h === p ? null : h))}
+            onFocus={compact ? undefined : () => setHover(p)}
+            onBlur={compact ? undefined : () => setHover((h) => (h === p ? null : h))}
+            onClick={() => (compact && sel !== p ? setSel(p) : goTo(p))}
           >
             <ItemSymbol symbol={PLACE_EMOJI[p]} size={14} /> {PLACE_NAMES[p]} <b>{fmtDuration(route.minutes)}</b>
             {route.risky && <ItemIcon id="ui-warning" size={14} />}
@@ -211,4 +223,38 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
         })}
     </div>
   );
+  if (!compact) return map;
+
+  // 좁은 화면: 고른 곳의 설명과 길
+  const at = picked ?? here;
+  const route = known[at] ? routes[at] : null;
+  return (
+    <>
+      {map}
+      <div className="imap-card" aria-live="polite">
+        <div className="imap-card-head">
+          <b>
+            {known[at] ? <ItemSymbol symbol={PLACE_EMOJI[at]} size={20} /> : <ItemIcon id="unknown" size={20} />} {known[at] ? PLACE_NAMES[at] : '미지의 땅'}
+          </b>
+          {at === here && <span className="chip chip-small">지금 여기</span>}
+          {route && (
+            <span className="small">
+              걸어서 <b>{fmtDuration(route.minutes)}</b>
+              {viaText(route.path)}
+              {route.risky && <span className="bad"> · 위험한 길</span>}
+            </span>
+          )}
+        </div>
+        <p className="small">{known[at] ? PLACE_DESC[at] : FOG_DESC}</p>
+        {at !== here && known[at] && (
+          <button className="btn btn-primary" disabled={!travel || !route} onClick={() => goTo(at)}>
+            {!travel ? '지금은 움직일 때가 아니다' : route ? `${PLACE_TO[at]} 간다 · ${fmtDuration(route.minutes)}` : '갈 수 있는 길이 없다'}
+          </button>
+        )}
+        {at === here && <p className="muted small">지도의 장소를 누르면 길과 걸리는 시간을 볼 수 있다.</p>}
+      </div>
+    </>
+  );
 }
+
+const FOG_DESC = '아직 가 보지 않은 곳. 행동에서 길을 개척한다';
