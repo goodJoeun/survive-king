@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { content } from '../../content';
 import type { Meta, RunRecordDiff } from '../../core/save';
 import { luckHighlights } from '../../survival/engine';
+import { type EpiloguePage, epilogue } from '../../survival/epilogue';
 import { DIFFICULTY_NAME, type RunState } from '../../survival/state';
 import { TITLES, titleName } from '../../survival/titles';
 import { BRANCH_NAME, GRADE_NAME, itemLabel } from '../format';
 import { challengeUrl, drawShareCard } from '../shareCard';
+import { play } from '../../core/sfx';
 import EndingArt from '../components/EndingArt';
 import ItemIcon, { ItemLabel } from '../components/ItemIcon';
 
@@ -19,11 +21,69 @@ interface Props {
   onCodex: () => void;
 }
 
+/** 이미 읽은 에필로그 (도감에 다녀와도 처음부터 다시 돌지 않는다) */
+let readKey = '';
+
+/** 결말을 한 장씩 넘긴다: 마지막 장면 → 엔딩 → 사람들 → 섬 → 나 */
+function Epilogue({ run, pages, onDone }: { run: RunState; pages: EpiloguePage[]; onDone: () => void }) {
+  const [at, setAt] = useState(0);
+  const page = pages[at];
+  const last = at >= pages.length - 1;
+  const next = () => {
+    play('page');
+    if (last) onDone();
+    else setAt(at + 1);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement | null)?.tagName === 'BUTTON') return;
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        next();
+      } else if (e.key === 'Escape') onDone();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  return (
+    <div className={`screen epilogue grade-${content.endingMap[run.ending!.id].grade}`}>
+      <div className="epi-dots" aria-label={`${pages.length}장 중 ${at + 1}장`}>
+        {pages.map((p, i) => (
+          <span key={p.title} className={i <= at ? 'on' : ''} />
+        ))}
+      </div>
+      <article className="epi-page" key={at} aria-live="polite">
+        <h2 className="epi-title">{page.title}</h2>
+        {page.art && <EndingArt run={run} />}
+        {page.lines.map((l, i) => (
+          <p key={i} className="epi-line" style={{ animationDelay: `${0.25 + i * 0.55}s` }}>
+            {l}
+          </p>
+        ))}
+      </article>
+      <div className="epi-btns">
+        <button className="btn btn-primary btn-big" onClick={next}>
+          {last ? '기록 보기 →' : '다음 장 →'}
+        </button>
+        {!last && (
+          <button className="btn btn-ghost" onClick={onDone}>
+            건너뛰기
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, onCodex }: Props) {
   const ending = content.endingMap[run.ending!.id];
   const [img, setImg] = useState<string>('');
   const [copied, setCopied] = useState('');
   const luck = useMemo(() => luckHighlights(run), [run]);
+  const pages = useMemo(() => epilogue(run), [run]);
+  const key = `${run.seed}:${run.ending!.id}:${run.ending!.day}`;
+  const [reading, setReading] = useState(pages.length > 0 && readKey !== key);
 
   useEffect(() => {
     // 로컬 픽셀 글꼴로 한 번 더 그린다. 글꼴 지연 중에도 카드가 비지 않는다.
@@ -71,6 +131,20 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
     }
   };
 
+  if (reading) {
+    return (
+      <Epilogue
+        run={run}
+        pages={pages}
+        onDone={() => {
+          readKey = key;
+          setReading(false);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  }
+
   return (
     <div className={`screen ending-screen grade-${ending.grade}`}>
       <div className="ending-stamp">{GRADE_NAME[ending.grade]}</div>
@@ -78,6 +152,19 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
       <p className="muted small center">{BRANCH_NAME[ending.branch]} 엔딩 · 난이도 {DIFFICULTY_NAME[run.difficulty]}</p>
       <EndingArt run={run} />
       <p className="ending-text">{ending.text}</p>
+      <details className="epi-again">
+        <summary>에필로그 다시 읽기</summary>
+        {pages
+          .filter((p) => !p.art)
+          .map((p) => (
+            <section key={p.title}>
+              <h3 className="section-title">{p.title}</h3>
+              {p.lines.map((l, i) => (
+                <p key={i}>{l}</p>
+              ))}
+            </section>
+          ))}
+      </details>
 
       <div className="ending-stats">
         <div>
@@ -186,7 +273,7 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
             <ItemIcon id="ui-challenge" size={20} /> 도전장 링크
           </button>
         </div>
-        {copied && <p className="muted small center">{copied}</p>}
+        {copied && <p className="muted small center selectable">{copied}</p>}
       </section>
 
       <div className="ending-buttons">

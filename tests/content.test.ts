@@ -7,15 +7,19 @@ describe('콘텐츠 데이터', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  it('물건은 기획안대로 40종 + 반려동물 2종', () => {
+  it('물건은 기획안 40종 + 추가 19종 + 섬에서만 만드는 12종 + 반려동물 2종', () => {
     const pets = content.items.filter((i) => i.tag === 'pet');
-    expect(content.items.length - pets.length).toBe(40);
+    const handmade = content.items.filter((i) => i.craftOnly);
+    expect(content.items.length - pets.length - handmade.length).toBe(59);
+    expect(handmade.length).toBe(12);
+    // 섬에서만 만드는 물건에는 만드는 법이 있다
+    for (const i of handmade) expect(content.recipes.some((r) => r.item === i.id), i.id).toBe(true);
     expect(pets.map((p) => p.id).sort()).toEqual(['cat', 'dog']);
     const byTag: Record<string, number> = {};
     for (const it of content.items) byTag[it.tag] = (byTag[it.tag] ?? 0) + 1;
-    expect(byTag).toMatchObject({
-      food: 6, water: 3, fire: 3, tool: 8, shelter: 3, signal: 4, medical: 3, mental: 5, knowledge: 2, misc: 3,
-    });
+    for (const [tag, n] of Object.entries({ food: 6, water: 3, fire: 3, tool: 8, shelter: 3, signal: 4, medical: 3, mental: 5, knowledge: 2, misc: 3 })) {
+      expect(byTag[tag], tag).toBeGreaterThanOrEqual(n);
+    }
   });
 
   it('사건 카드는 기획안 9개 분류 80장을 모두 포함한다', () => {

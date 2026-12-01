@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { validateContent } from './content';
 import './styles.css';
+import './mobile.css';
 
 if (import.meta.env.DEV) {
   const errors = validateContent();

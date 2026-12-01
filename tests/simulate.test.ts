@@ -20,9 +20,10 @@ import {
 } from '../src/survival/engine';
 import type { RunState } from '../src/survival/state';
 import { player } from '../src/survival/state';
+import { activeArcs } from '../src/survival/arcs';
 import { type PlaceId, isKnown } from '../src/survival/world';
 
-const NON_PET = content.items.filter((i) => i.tag !== 'pet').map((i) => i.id);
+const NON_PET = content.items.filter((i) => i.tag !== 'pet' && !i.craftOnly).map((i) => i.id);
 
 function randomBag(rng: Rng): string[] {
   const pool = [...NON_PET];
@@ -82,6 +83,14 @@ function smartAction(s: RunState, rng: Rng): { kind: string; arg?: string } | nu
     const o = want(FOOD);
     if (o) return o;
   }
+  // 열린 국면이 있으면 준비를 챙긴다
+  const prep = options.filter((o) => o.kind === 'prep');
+  if (prep.length && rng.chance(0.7)) return rng.pick(prep);
+  for (const { def, run } of activeArcs(s)) {
+    const next = def.prep.find((p2) => !run.done.includes(p2.id) && p2.place !== s.loc && isKnown(s, p2.place));
+    const go = next && find('travel', next.place);
+    if (go && rng.chance(0.25)) return go;
+  }
   const builds = options.filter((o) => o.kind === 'build');
   if (builds.length && rng.chance(0.45)) return rng.pick(builds);
   if (s.loc !== 'camp' && rng.chance(0.15)) {
@@ -89,10 +98,12 @@ function smartAction(s: RunState, rng: Rng): { kind: string; arg?: string } | nu
     if (home) return home;
   }
   const voyage = find('voyage');
-  if (voyage && s.res.water >= s.people.length * 3 && rng.chance(0.5)) return voyage;
+  if (voyage && s.res.water >= s.people.length * 3 && (s.arcs?.voyage?.done.length ?? 0) >= 2 && rng.chance(0.5)) return voyage;
   // 사람은 목적 없이 섬을 헤매지 않는다: 대부분은 지금 있는 곳에서 일을 한다
-  // 작업대는 재료 조합을 골라야 하는 화면이라 무작위 정책에서는 뺀다
-  const work = options.filter((o) => o.kind !== 'voyage' && o.kind !== 'travel' && o.kind !== 'craft');
+  // 작업대는 재료 조합을 골라야 하는 화면이라 무작위 정책에서는 뺀다. 사람 일은 가끔만
+  const people = options.filter((o) => o.kind === 'people');
+  if (people.length && rng.chance(0.15)) return rng.pick(people);
+  const work = options.filter((o) => !['voyage', 'travel', 'craft', 'people', 'prep'].includes(o.kind));
   if (work.length && rng.chance(0.8)) return rng.pick(work);
   const nonVoyage = options.filter((o) => o.kind !== 'voyage');
   return rng.pick(nonVoyage.length ? nonVoyage : options);
@@ -123,6 +134,7 @@ export function playRun(seed: string): RunState {
         break;
       case 'morning':
       case 'field':
+      case 'voyage':
       case 'evening': {
         if (!s.current) throw new Error(`no current event in ${s.phase}`);
         if (s.current.resolved) s = continueEvent(s);
@@ -162,13 +174,25 @@ describe('생존 엔진 시뮬레이션', () => {
     const endings: Record<string, number> = {};
     const days: number[] = [];
     const seenEvents = new Set<string>();
+    const arcs: Record<string, number> = {};
+    const trail: Record<string, number> = {};
+    let spies = 0;
+    let plain = 0;
+    let lead = 0;
     for (let i = 0; i < 300; i++) {
       const s = playRun(`SIM${i}`);
       expect(s.ending, `SIM${i}`).toBeDefined();
       expect(content.endingMap[s.ending!.id], `엔딩 id ${s.ending!.id}`).toBeDefined();
       endings[s.ending!.id] = (endings[s.ending!.id] ?? 0) + 1;
       days.push(s.ending!.day);
-      for (const id of Object.keys(s.seen)) seenEvents.add(id);
+      for (const id of Object.keys(s.seen)) {
+        seenEvents.add(id);
+        trail[id] = (trail[id] ?? 0) + 1;
+      }
+      for (const a of [...(s.arcLog ?? []).map((x) => x.id), ...Object.keys(s.arcs ?? {})]) arcs[a] = (arcs[a] ?? 0) + 1;
+      if (s.ending!.id === 'still_here' && s.seen.T6 === undefined) plain++;
+      if (s.flags.spyIn) spies++;
+      lead += s.leadership ?? 30;
     }
     const avg = days.reduce((a, b) => a + b, 0) / days.length;
     const sorted = [...days].sort((a, b) => a - b);
@@ -176,8 +200,13 @@ describe('생존 엔진 시뮬레이션', () => {
     const neverSeen = content.events.filter((e) => !seenEvents.has(e.id)).map((e) => e.id);
     console.log('\n[시뮬레이션] 엔딩 분포:', Object.entries(endings).sort((a, b) => b[1] - a[1]));
     console.log(`[시뮬레이션] 생존 일수 평균 ${avg.toFixed(1)}, 중앙값 ${median}, 최소 ${sorted[0]}, 최대 ${sorted[sorted.length - 1]}`);
+    const watch = ['S1', 'S2', 'S3', 'S5', 'S7', 'S8', 'S9', 'S11', 'S12', 'P1', 'P2', 'P4', 'R3', 'R3B', 'R5', 'D8', 'T1', 'T4', 'T6', 'V1', 'V9', 'R9', 'X14', 'X17', 'X11', 'X8'];
+    console.log(`[시뮬레이션] 국면: ${JSON.stringify(arcs)} · 끄나풀이 섞인 판 ${spies} · 평균 리더십 ${(lead / 300).toFixed(0)}`);
+    console.log(`[시뮬레이션] 주요 사건을 본 판: ${watch.map((id) => `${id} ${trail[id] ?? 0}`).join(', ')}`);
     console.log(`[시뮬레이션] 등장한 사건 ${seenEvents.size}/${content.events.length}, 안 나온 사건: ${neverSeen.join(', ')}`);
     expect(avg).toBeGreaterThan(5);
+    // 40일째는 대태풍을 겪지 않고 그냥 끝나지 않는다
+    expect(plain, '태풍 없이 끝난 판').toBe(0);
   }, 600_000);
 
   it('같은 시드 + 같은 선택이면 같은 결과 (시드 재현성)', () => {

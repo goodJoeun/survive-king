@@ -1,5 +1,6 @@
-# 거점 시설. 거점은 세 단계로 자라고, 3단계에서 '떠날지, 남을지'가 갈린다.
-# stage 1 버티기 / 2 자리잡기 / 3 갈림길 (path: escape 구조·탈출, settle 정착·사회 — 서로 배타적)
+# 거점 시설. 거점은 세 단계로 자란다.
+# stage 1 버티기 / 2 자리잡기 / 3 갈림길 (path: escape 구조·탈출, settle 정착·사회 — 둘 다 지을 수 있다. 짓는다고 결말이 정해지지 않는다)
+# mats: 드는 섬 재료 / minutes: 작업 한 번에 드는 시간(없으면 세 시간)
 # cost: 건설 시작 때 한 번 내는 자원 / work: 완성까지 필요한 작업 횟수 (한 번에 세 시간, 모닥불은 한 시간) (도끼·성실한 동료가 있으면 빨라진다)
 
 - id: campfire
@@ -8,16 +9,26 @@
   stage: 1
   cost: { wood: 2 }
   work: 1
-  desc: 밤 생존, 쌀 조리, 연기 신호, 증류. 매일 밤 땔감 1을 먹는다
+  minutes: 60
+  desc: 밤의 온기, 요리, 옷 말리기, 연기 신호, 증류. 매일 밤 땔감 1을 먹는다. 비 오는 날은 지붕이 있어야 탄다
   reqText: 불씨 필요 (라이터·성냥, 맑은 날 돋보기, 또는 나무 비비기)
+
+- id: lean_to
+  name: 바람막이
+  emoji: "🍃"
+  stage: 1
+  cost: { wood: 2, materials: 1 }
+  work: 1
+  minutes: 75
+  desc: 나뭇가지에 잎을 기대 세운 하룻밤짜리 집. 밤의 온기 +10, 불을 비에서 가려 준다. 비는 조금 새고, 폭풍이 오면 무너지기 쉽다
 
 - id: shelter
   name: 임시 쉼터
   emoji: "🏕️"
   stage: 1
-  cost: { materials: 3 }
+  cost: { materials: 4 }
   work: 1
-  desc: 밤사이 체력 회복, 비·폭풍 피해 감소. 3일째부터 지붕 없이 자면 체력이 깎인다
+  desc: 밤의 온기 +18, 비가 들지 않는다. 따뜻한 밤이면 체력이 회복된다. 폭풍에 가끔 무너진다
 
 - id: rain_catcher
   name: 빗물받이
@@ -33,7 +44,7 @@
   stage: 2
   cost: { materials: 8, wood: 4 }
   work: 3
-  desc: 쉼터보다 튼튼하다. 체력·멘탈 회복, 폭풍에 강하다
+  desc: 밤의 온기 +27, 폭풍에도 끄떡없다. 체력·멘탈 회복
   requires: { facility: shelter }
   reqText: 임시 쉼터 필요
 
@@ -67,14 +78,60 @@
   requires: { has: shovel }
   reqText: 삽 필요
 
+- id: stove
+  name: 돌화덕
+  emoji: "🧱"
+  stage: 2
+  cost: { materials: 2 }
+  mats: { clay: 2, stone: 1 }
+  work: 1
+  minutes: 150
+  desc: 찰흙과 돌로 쌓은 화덕. 요리에 땔감이 들지 않고, 비가 와도 꺼지지 않으며, 밤이 더 따뜻하다
+  requires: { facility: campfire }
+  reqText: 모닥불 필요
+
+- id: bed
+  name: 대나무 침상
+  emoji: "🛏️"
+  stage: 2
+  cost: { materials: 1 }
+  mats: { bamboo: 2, vine: 1 }
+  work: 1
+  minutes: 120
+  desc: 축축한 땅에서 몸을 띄운다. 캠프의 밤 온기 +6, 따뜻한 밤이면 체력 +2
+  requires: { facilityAny: [shelter, hut] }
+  reqText: 쉼터나 오두막 필요
+
+- id: fish_weir
+  name: 돌그물
+  emoji: "🐟"
+  stage: 2
+  cost: { materials: 2 }
+  mats: { bamboo: 2, stone: 1 }
+  work: 2
+  minutes: 150
+  desc: 갯골에 쌓은 돌담. 물이 빠지면 물고기가 남는다 (밤사이 식량 1~3)
+  requires: { zone: mangrove }
+  reqText: 맹그로브 발견 필요
+
+- id: fence
+  name: 울타리
+  emoji: "🚧"
+  stage: 2
+  cost: { wood: 3, materials: 3 }
+  work: 2
+  minutes: 150
+  desc: 쥐와 원숭이와 멧돼지로부터 식량을 지킨다. 캠프를 비워도 털리지 않는다
+
 - id: signal_tower
   name: 신호탑
   emoji: "🗼"
   stage: 3
   path: escape
-  cost: { wood: 5, materials: 8 }
+  cost: { wood: 6, materials: 9 }
+  mats: { vine: 1 }
   work: 3
-  desc: 구조 사건이 훨씬 자주 나오고, 구조 판정이 쉬워진다
+  desc: 세운 다음이 시작이다. 저녁마다 봉화를 지켜야 빛이 쌓이고, 그 빛을 본 누군가가 온다. 배·비행기도 조금 더 자주 지난다
   requires: { zone: peak }
   reqText: 산 정상 발견 필요
 
@@ -84,8 +141,9 @@
   stage: 3
   path: escape
   cost: { wood: 6, materials: 10 }
-  work: 3
-  desc: 완성하면 '출항'할 수 있다. 물·식량을 넉넉히 싣고 떠나야 한다
+  mats: { vine: 2 }
+  work: 4
+  desc: 바다로 나가는 뼈대. 돛과 노를 달고, 시험 항해를 하고, 항로를 정한 다음에야 떠날 수 있다
   requires: { any: [{ has: rope }, { zone: jungle }] }
   reqText: 로프 또는 정글의 덩굴 필요
 

@@ -127,31 +127,7 @@ describe('사건 선택지 (11·12·14)', () => {
   });
 });
 
-describe('구조 단서 (15)', () => {
-  const callShip = (patch: (s: RunState) => void) => {
-    for (let i = 0; i < 60; i++) {
-      const s = atEvent('D2', [], `D2-${i}`);
-      s.day = 12;
-      patch(s);
-      const after = chooseOption(s, 0);
-      const r = after.current!.resolved!.check!.result;
-      if (r === 'ok' || r === 'crit') return after;
-    }
-    throw new Error('성공한 판이 없다');
-  };
-
-  it('21일 전, 단서가 없으면 구조 대신 단서가 쌓인다', () => {
-    const s = callShip(() => {});
-    expect(s.eveningQueue).not.toContain('D8');
-    expect(s.flags.rescueLead).toBeGreaterThanOrEqual(1);
-  });
-
-  it('단서 2개, 신호탑, 21일째 중 하나면 구조선이 온다', () => {
-    expect(callShip((s) => (s.flags.rescueLead = 2)).eveningQueue).toContain('D8');
-    expect(callShip((s) => s.facilities.push('signal_tower')).eveningQueue).toContain('D8');
-    expect(callShip((s) => (s.day = 21)).eveningQueue).toContain('D8');
-  });
-});
+// 배·비행기의 수색 단서는 국면과 함께 tests/finale.test.ts '수색 단서와 국면' 에서 검사한다
 
 describe('편지병도 수색 단서를 거친다 (15)', () => {
   const float = (patch: (s: RunState) => void) => {
@@ -168,17 +144,21 @@ describe('편지병도 수색 단서를 거친다 (15)', () => {
       patch(s);
       const leads = s.flags.rescueLead ?? 0;
       const after = performAction(s, 'signal', 'bottle').state;
-      const ship = after.chains.some((c) => c.id === 'D8');
+      // 닿은 병에는 답장(R8)이 오고, 거기서 배를 기다리는 국면이 열린다
+      const ship = after.chains.some((c) => c.id === 'R8');
       const lead = (after.flags.rescueLead ?? 0) - leads;
       if (ship || lead) return { ship, lead };
     }
     throw new Error('닿은 병이 없다');
   };
 
-  it('단서가 모이기 전에는 단서 +1, 모였거나 21일째부터는 구조선', () => {
+  it('단서가 모이기 전에는 단서 +1, 셋이 모였거나 둘 + 신호탑이면 구조선', () => {
     expect(float(() => {})).toEqual({ ship: false, lead: 1 });
-    expect(float((s) => (s.flags.rescueLead = 2))).toEqual({ ship: true, lead: 0 });
-    expect(float((s) => (s.day = 21))).toEqual({ ship: true, lead: 0 });
+    expect(float((s) => (s.flags.rescueLead = 2))).toEqual({ ship: false, lead: 1 });
+    expect(float((s) => (s.flags.rescueLead = 3))).toEqual({ ship: true, lead: 0 });
+    expect(float((s) => ((s.flags.rescueLead = 2), s.facilities.push('signal_tower')))).toEqual({ ship: true, lead: 0 });
+    // 신호탑을 세운 것만으로는 아무도 오지 않는다
+    expect(float((s) => s.facilities.push('signal_tower'))).toEqual({ ship: false, lead: 1 });
   });
 });
 

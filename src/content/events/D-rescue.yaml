@@ -1,10 +1,11 @@
 # D. 구조·신호 (8장)
+# 구조 신호가 닿아도 그날 끝나지 않는다. 국면(arcs.yaml)이 열리고, 며칠 준비한 뒤 R 사건에서 결말이 난다.
 # 신호탑이 있으면 D 사건이 자주 나오고 판정이 쉬워진다 (엔진에서 가중치 ×3).
 #
 # 구조는 '수색 단서(rescueLead)'가 쌓여야 온다. 배·비행기에 신호를 보내는 데 성공해도
-# 아래 READY 조건이 아니면 구조 대신 단서가 하나 쌓인다 (배가 섬을 기록하고 지나간다).
-#   READY = 단서 2개 이상 / 신호탑 / 21일째 이후 (3단계 갈림길)
-# 이렇게 해서 40일 설계의 3단계(21일~)를 대부분의 판이 보게 하고, 신호탑을 지으면 앞당길 수 있게 한다.
+# 아래 READY 조건이 아니면 구조 국면 대신 단서가 하나 쌓인다 (배가 섬을 기록하고 지나간다).
+#   READY = 단서 3개 이상, 또는 단서 2개 + (신호탑 / 켜진 등대 / 25일째 이후)
+# 신호탑을 세우는 것만으로는 아무도 오지 않는다. 봉화 당번(W-beacon.yaml)·등대·새의 쪽지처럼 단서를 쌓는 길이 여럿이다.
 
 - id: D1
   cat: D
@@ -12,7 +13,7 @@
   title: 수평선의 연기
   text: 멀리 배 연기가 보인다. 금방 지나갈 것 같다.
   tone: good
-  when: { dayMin: 12, weather: [sunny, cloudy] }
+  when: { dayMin: 12, weather: [sunny, cloudy], noArc: ship }
   repeat: 5
   weight: 2
   choices:
@@ -52,8 +53,8 @@
         fx: [{ mental: -8 }]
     - label: 숨어서 지켜본다
       out:
-        text: 덤불 뒤에서 지켜봤다. 깃발에 해골이 그려져 있었다. 내일이 걱정된다.
-        fx: [{ chain: D3, delay: 1 }]
+        text: 덤불 뒤에서 지켜봤다. 깃발에 해골이 그려져 있었다. 저들이 섬을 한 바퀴 재어 보고 돌아갔다. 곧 다시 올 얼굴들이었다.
+        fx: [{ arc: raid, days: 4 }]
 
 - id: D2
   cat: D
@@ -62,24 +63,54 @@
   text: 배가 이쪽으로 방향을 틀었다! 점점 커진다. 깃발은 아직 안 보인다.
   tone: good
   trigger: true
+  fx:
+    - if: { any: [{ flagMin: { rescueLead: 3 } }, { flagMin: { rescueLead: 2 }, any: [{ facility: signal_tower }, { flag: lightOn }, { dayMin: 25 }] }] }
+      fx:
+        - { shipKind: random }
+        - if: { facility: signal_tower }
+          fx: [{ if: { chance: 0.2 }, fx: [{ flag: shipPirate }] }]
+          else: [{ if: { chance: 0.38 }, fx: [{ flag: shipPirate }] }]
   choices:
+    # READY: 배가 암초 밖에서 밀물을 기다린다. 구조선인지 해적선인지는 다가올 때까지 모른다
+    - label: 두 팔을 흔들어 대답한다
+      need: { any: [{ flagMin: { rescueLead: 3 } }, { flagMin: { rescueLead: 2 }, any: [{ facility: signal_tower }, { flag: lightOn }, { dayMin: 25 }] }] }
+      out:
+        text: 이번엔 섬을 똑바로 향해 온다! 그런데 암초 앞에서 멈춰 섰다. 확성기 소리가 바람에 찢겨 온다. "…밀물… 사흘 뒤…" 불빛이 세 번 깜빡였다. 세상에서 제일 긴 사흘이 시작됐다.
+        fx: [{ arc: ship, days: 3 }, { allMental: 10 }]
+    - label: 불을 피워 자리를 단단히 알린다 (땔감 3)
+      need: { any: [{ flagMin: { rescueLead: 3 } }, { flagMin: { rescueLead: 2 }, any: [{ facility: signal_tower }, { flag: lightOn }, { dayMin: 25 }] }], res: { wood: 3 } }
+      cost: { wood: 3 }
+      out:
+        text: 해변에 불을 피웠다. 배가 암초 앞에서 멈추더니 불빛을 세 번 깜빡였다. 사흘 뒤 밀물에 저 불을 보고 들어올 것이다. 누구든 간에.
+        fx: [{ arc: ship, days: 3 }, { prepare: ship.fire }, { allMental: 8 }]
+    - label: 대답하지 않고 숨는다
+      need: { any: [{ flagMin: { rescueLead: 3 } }, { flagMin: { rescueLead: 2 }, any: [{ facility: signal_tower }, { flag: lightOn }, { dayMin: 25 }] }] }
+      out:
+        cases:
+          - when: { flag: shipPirate }
+            text: 바위 뒤에서 지켜봤다. 저녁놀에 깃발이 펴졌다. 해골이었다. 소름이 천천히 가셨다.
+            fx: [{ unflag: shipPirate }, { mental: 4 }]
+          - text: 바위 뒤에서 지켜봤다. 저녁놀에 깃발이 펴졌다. 빨간 십자가였다. 뛰어나갔을 때 배는 이미 점이었다.
+            fx: [{ mental: -15 }, { moment: 구조선을 해적선인 줄 알고 숨었다 }]
+    # 아직 단서가 모자라면: 배는 섬을 기록만 하고 지나간다
     - label: 해변으로 달려나간다
+      need: { not: { any: [{ flagMin: { rescueLead: 3 } }, { flagMin: { rescueLead: 2 }, any: [{ facility: signal_tower }, { flag: lightOn }, { dayMin: 25 }] }] } }
       check:
         base: 50
         kind: luck
         mods:
-          - { facility: signal_tower, add: 20 }
           - { flag: sos, add: 5 }
       ok:
-        cases:
-          - when: { any: [{ flagMin: { rescueLead: 2 } }, { facility: signal_tower }, { dayMin: 21 }] }
-            text: 하얀 선체에 빨간 십자가. 구조선이다! 이번엔 섬을 똑바로 향해 온다.
-            fx: [{ chain: D8, delay: 0 }]
-          - text: 하얀 선체에 빨간 십자가. 구조선이다! …그런데 섬을 한 바퀴 돌더니 그대로 지나갔다. 갑판의 누군가가 망원경으로 이쪽을 보고 뭔가 적었다. 적어도 이 섬이 기록에 남았다.
-            fx: [{ inc: rescueLead }, { mental: -4 }, { moment: 구조선이 섬을 기록하고 지나갔다 }]
+        text: 하얀 선체에 빨간 십자가. 구조선이다! …그런데 섬을 한 바퀴 돌더니 그대로 지나갔다. 갑판의 누군가가 망원경으로 이쪽을 보고 뭔가 적었다. 적어도 이 섬이 기록에 남았다.
+        fx: [{ inc: rescueLead }, { mental: -4 }, { moment: 구조선이 섬을 기록하고 지나갔다 }]
       fail:
         text: 깃발이 보였다. 해골이다.
         fx: [{ chain: D3, delay: 0 }]
+    - label: 바위 뒤에서 깃발부터 확인한다
+      need: { not: { any: [{ flagMin: { rescueLead: 3 } }, { flagMin: { rescueLead: 2 }, any: [{ facility: signal_tower }, { flag: lightOn }, { dayMin: 25 }] }] } }
+      out:
+        text: 숨어서 지켜봤다. 배는 섬을 한 바퀴 돌고 멀어졌다. 깃발은 끝내 펴지지 않았다. 안전했고, 아무 일도 일어나지 않았다.
+        fx: [{ mental: -4 }]
 
 - id: D3
   cat: D
@@ -96,9 +127,10 @@
         mods:
           - { pet: dog, add: 10 }
           - { rule: watch, add: 10 }
+          - { has: straw_cape, add: 15 }
       ok:
         text: 들키지 않았다. 해적들은 코코넛만 털어 갔다.
-        fx: [{ res: { food: -2 } }]
+        fx: [{ res: { food: -2 } }, { if: { has: straw_cape }, fx: [{ found: straw_cape }] }]
       fail:
         text: 들켰다. 해적들은 친절하게 짐을 반으로 나눠 줬다. 큰 쪽을 가져갔다.
         fx: [{ lose: random }, { lose: random }, { res: { food: -4, water: -3 } }, { if: { flag: treasure }, fx: [{ res: { gold: -15 } }] }]
@@ -127,13 +159,14 @@
         text: 해적들도 바다 위에선 컵라면이 그리웠던 모양이다. 물과 물건 하나로 바꿨다.
         fx: [{ res: { water: 4 } }, { gain: random }, { found: ramen }]
     - label: 싸운다
-      need: { hasAny: [axe, flare] }
+      need: { hasAny: [axe, flare, spear, firework] }
       check:
         base: 35
         kind: physical
         mods:
           - { has: axe, add: 10 }
-          - { has: flare, add: 15 }
+          - { has: spear, add: 10 }
+          - { hasAny: [flare, firework], add: 15 }
           - { people: 3, add: 10 }
       ok:
         text: 조명탄과 고함에 해적들이 도망쳤다. 버리고 간 상자에 물건이 있었다.
@@ -144,8 +177,8 @@
     - label: 해적이 되겠다고 한다
       check: { base: 30, kind: social }
       ok:
-        text: 선장이 나를 한참 보더니 웃었다. "갑판 청소부 자리가 비었지."
-        fx: [{ ending: pirate }]
+        text: 선장이 나를 한참 보더니 웃었다. "갑판 청소부 자리가 비었지. 시험은 봐야겠지만."
+        fx: [{ chain: P3, delay: 0 }]
       fail:
         text: 선장이 웃더니 나를 바다에 던졌다. 다행히 얕았다.
         fx: [{ hp: -10 }, { mental: -5 }]
@@ -156,7 +189,7 @@
   title: 정찰기 소리
   text: 하늘 높이 작은 비행기가 지나간다. 엔진 소리가 점점 멀어진다.
   tone: good
-  when: { dayMin: 10, weather: [sunny] }
+  when: { dayMin: 10, weather: [sunny], noArc: heli }
   repeat: 5
   choices:
     - label: 조명탄을 쏜다
@@ -170,9 +203,9 @@
           - { facility: signal_tower, add: 10 }
       ok: &plane_seen
         cases:
-          - when: { any: [{ flagMin: { rescueLead: 2 } }, { facility: signal_tower }, { dayMin: 21 }] }
-            text: 비행기가 날개를 흔들었다! 몇 시간 뒤, 헬기 소리가 들려왔다.
-            fx: [{ ending: rescue_heli }]
+          - when: { any: [{ flagMin: { rescueLead: 3 } }, { flagMin: { rescueLead: 2 }, any: [{ facility: signal_tower }, { flag: lightOn }, { dayMin: 25 }] }] }
+            text: 비행기가 날개를 흔들었다! 크게 원을 그리고, 한 번 더 흔들고 돌아갔다. 저들이 우리를 봤다. 이제 하늘에서 누군가 다시 온다.
+            fx: [{ arc: heli, days: 3 }, { chain: R1, delay: 1 }, { allMental: 12 }]
           - text: 비행기가 날개를 흔들었다! …그리고 그대로 날아갔다. 그래도 누군가 이 섬에 사람이 있다는 걸 봤다. 수색 지도에 점 하나가 찍혔을 것이다.
             fx: [{ inc: rescueLead }, { mental: 4 }, { moment: 정찰기가 날개를 흔들어 주었다 }]
       fail:
@@ -241,9 +274,9 @@
         mods: [{ has: sea_map, add: 40 }]
       ok:
         cases:
-          - when: { any: [{ flagMin: { rescueLead: 1 } }, { facility: signal_tower }, { dayMin: 21 }] }
-            text: 정확한 좌표를 불렀다. "그 섬이라면 기록이 있다. 사흘 안에 도착한다." 무전기를 끌어안고 잤다.
-            fx: [{ flag: radioRescue }, { chain: D8, delay: [3, 6] }, { mental: 15 }, { if: { has: sea_map }, fx: [{ found: sea_map }] }]
+          - when: { any: [{ flagMin: { rescueLead: 2 } }, { flagMin: { rescueLead: 1 }, dayMin: 20 }] }
+            text: 정확한 좌표를 불렀다. "그 섬이라면 기록이 있다. 배를 보낸다. 암초 사이로 구명정을 들일 물길을 표시해 두기 바란다." 무전기를 끌어안고 잤다.
+            fx: [{ flag: radioRescue }, { flag: shipSafe }, { arc: ship, days: [3, 5] }, { mental: 15 }, { if: { has: sea_map }, fx: [{ found: sea_map }] }]
           - text: 정확한 좌표를 불렀다. "좌표 확인. 수색 구역에 넣겠다. 신호를 계속 보내라." 교신이 끊겼다. 언제 온다는 말은 없었다.
             fx: [{ inc: rescueLead, by: 2 }, { mental: 8 }, { if: { has: sea_map }, fx: [{ found: sea_map }] }]
       fail:
@@ -272,29 +305,30 @@
   cat: D
   prop: ship
   title: 구조선 도착
-  text: 구조선이다. 진짜다. 그런데 구명정 자리가 부족하다.
+  text: 구조선이다. 진짜다. 선원들이 모래를 밟고 걸어온다. 그런데 구명정 자리가 부족하다. 이 섬에서 고르는 마지막 선택이다.
   tone: good
+  time: morning
   trigger: true
   choices:
     - label: 모두 탄다
       need: { any: [{ people: 2 }, { pet: any }] }
-      check: { base: 55, kind: luck }
+      check: { base: 50, kind: luck, mods: [{ prep: ship.float, add: 45 }, { prep: ship.pack, add: 8 }] }
       ok:
-        text: 다 같이 끼여 앉았다. 구명정이 가라앉을 듯 말 듯 출발했다.
+        text: 다 같이 끼여 앉았다. 구명정이 가라앉을 듯 말 듯 출발했다. 아무도 남지 않았다.
         fx: [{ ending: rescue }]
       fail:
         text: 정원 초과. 결국 한 명이 다음 배를 기다리기로 했다. 그 사람이 손을 흔들었다.
-        fx: [{ leave: random }, { mental: -10 }, { ending: rescue }]
+        fx: [{ leave: random, how: stayed }, { mental: -10 }, { ending: rescue }]
     - label: 금화 상자를 두고 모두 탄다
       need: { people: 2, res: { gold: 20 } }
       out:
         text: 상자 자리에 사람을 태웠다. 해변에 남은 상자가 점점 작아졌다. 주머니에 남은 몇 닢이 유난히 무겁다.
         fx: [{ res: { gold: -25 } }, { flag: treasureLeft }, { mental: 5 }, { moment: 금화 상자 대신 동료를 태웠다 }, { ending: rescue }]
-    - label: 누군가 남는다
+    - label: 한 사람이 남아야 한다
       need: { people: 2 }
       out:
-        text: 가장 늦게 합류한 사람이 남겠다고 했다. 다음 배는 꼭 온다고, 모두가 말했다.
-        fx: [{ leave: random }, { ending: rescue }]
+        text: 자리를 세고, 사람을 세고, 다시 자리를 셌다. 하나가 모자랐다. 다들 바닥을 봤다.
+        fx: [{ chain: D8B, delay: 0 }]
     - label: 반려동물을 가방에 숨겨 태운다
       need: { pet: any }
       check: { base: 60, kind: luck }
@@ -310,5 +344,46 @@
         fx: [{ ending: rescue }]
     - label: 남는다
       out:
-        text: 구조선을 보냈다. 여기가 내 집이다. 선원들은 이해하지 못하는 얼굴이었다.
-        fx: [{ flag: declinedRescue }, { mental: 5 }]
+        cases:
+          - when: { flagMin: { shipKind: 4 } }
+            text: 남겠다고 하자 안경 쓴 연구원이 다른 사람들을 먼저 태우고 다가왔다. 할 말이 있는 얼굴이었다.
+            fx: [{ chain: W8, delay: 0 }]
+          - text: 배를 보냈다. 여기가 내 집이다. 선원들은 이해하지 못하는 얼굴이었다.
+            fx: [{ flag: declinedRescue }, { endArc: ship }, { unflag: shipKind }, { mental: 5 }]
+
+- id: D8B
+  cat: R
+  prop: ship
+  scene: beach
+  title: 마지막 자리
+  text: 구명정은 한 사람이 모자라게 떠 있다. 다음 배는 온다고 한다. 언제인지는 아무도 말하지 못한다. 파도가 구명정을 자꾸 밀어낸다.
+  tone: neutral
+  time: morning
+  trigger: true
+  choices:
+    - label: 내가 남는다
+      out:
+        text: 뱃머리를 힘껏 밀었다. 이름을 부르는 소리가 파도에 섞였다. 손을 흔들었다. 팔이 아플 때까지, 배가 점이 될 때까지, 점이 없어진 다음에도 조금 더.
+        fx: [{ trust: 20 }, { leadership: 10 }, { moment: 마지막 자리를 동료에게 내주었다 }, { ending: last_seat }]
+    - label: 나뭇가지로 제비를 뽑는다
+      out:
+        pick:
+          - w: 3
+            text: 짧은 가지를 쥔 사람이 먼저 웃었다. "다음 배엔 특실로 부탁해요." 아무도 따라 웃지 못했다.
+            fx: [{ leave: random, how: stayed }, { mental: -8 }, { ending: rescue }]
+          - w: 1
+            text: 짧은 가지는 내 손에 있었다. 이상하게 마음이 편했다. 공평했으니까.
+            fx: [{ moment: 제비뽑기에서 짧은 가지를 쥐었다 }, { ending: last_seat }]
+    - label: 남겠다고 나서는 사람의 손을 잡는다
+      need: { trustMin: 50 }
+      out:
+        text: 한 사람이 앞으로 나섰다. 말리지 못했다. 대신 봉화 피우는 법과 물 있는 자리와 내 담요를 남겼다. 꼭 데리러 온다고, 세 번 말했다.
+        fx: [{ leave: random, how: stayed }, { ending: rescue }]
+    - label: 짐을 전부 버리고 끼여 앉는다
+      check: { base: 42, kind: luck, mods: [{ prep: ship.float, add: 40 }, { has: life_vest, add: 15 }] }
+      ok:
+        text: 물통도, 가방도, 신발도 던졌다. 사람만 남으니 자리가 났다. 한 뼘이 모자라지 않았다.
+        fx: [{ allMental: 8 }, { ending: rescue }]
+      fail:
+        text: 첫 파도에 물이 넘어왔다. 노 젓던 선원이 고개를 저었다. 한 사람이 말없이 물로 내려섰다.
+        fx: [{ leave: random, how: stayed }, { mental: -12 }, { ending: rescue }]

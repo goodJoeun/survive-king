@@ -5,7 +5,8 @@
  * 저장이 막힌 환경(시크릿 창 등)에서도 게임은 돌아가야 하므로 모든 접근을 try/catch로 감싼다.
  */
 import { content } from '../content';
-import type { RunState } from '../survival/state';
+import { ZONE_IDS } from '../content/types';
+import { type RunState, WARM_START } from '../survival/state';
 
 const META_KEY = 'island-meta-v1';
 const RUN_KEY = 'island-run-v1';
@@ -69,6 +70,10 @@ export function loadRun(): RunState | null {
   if (typeof r.clock !== 'number') r.clock = 6 * 60 + 30;
   if (typeof r.dayEnd !== 'number') r.dayEnd = 18 * 60 + 30;
   if (!r.loc) r.loc = 'camp';
+  // 새 장소가 생기기 전 저장: 아직 못 가 본 곳으로 채운다
+  for (const z of ZONE_IDS) r.zones[z] ??= { found: false, rich: 1, visits: 0 };
+  // 체온이 생기기 전 저장
+  for (const p of r.people) p.warmth ??= WARM_START;
   return r;
 }
 

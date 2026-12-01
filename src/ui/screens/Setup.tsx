@@ -3,6 +3,7 @@ import type { SetupChoice } from '../../App';
 import { content } from '../../content';
 import type { Difficulty, JobId } from '../../content/types';
 import { randomSeed } from '../../core/rng';
+import { useMedia } from '../../core/touch';
 import type { Meta } from '../../core/save';
 import { JobPortrait } from '../components/GameArt';
 import ItemIcon, { ItemSymbol } from '../components/ItemIcon';
@@ -25,6 +26,7 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
   const [difficulty, setDifficulty] = useState<Difficulty>(initial.difficulty);
   const [seed, setSeed] = useState(initial.seed);
   const [skipPrep, setSkipPrep] = useState(false);
+  const touch = useMedia('(pointer: coarse)');
 
   return (
     <div className="screen setup-screen">
@@ -91,6 +93,12 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
               <input
                 id="seed"
                 value={seed}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 disabled={initial.daily}
                 maxLength={24}
                 onChange={(e) => setSeed(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
@@ -108,7 +116,13 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
           </section>
 
           <div className="howto">
-            <b>조작</b> ←→/AD 또는 화면 탭으로 이동 · ↑↓/WS로 사다리 오르내리기 · Space/E 또는 Ⓐ 버튼으로 뒤지기·줍기 · 60초 안에 맨 위 갑판의
+            <b>조작</b>{' '}
+            {touch ? (
+              <>조이스틱을 누른 채 밀면 그쪽으로 걷는다 (떼지 않고 방향을 바꿔도 된다) · 비스듬히 밀면 걷다가 사다리를 탄다 · Ⓐ로 뒤지기·줍기 · 화면을 눌러도 걸어간다 · </>
+            ) : (
+              <>←→/AD 또는 화면 탭으로 이동 · ↑↓/WS로 사다리 오르내리기 · Space/E로 뒤지기·줍기 · </>
+            )}
+            60초 안에 맨 위 갑판의
             <ItemIcon id="ui-lifebuoy" size={16} />구명보트에 타면 된다. 배는 아래층부터 물에 잠기니 아래층은 먼저 들르자. 일찍 탈수록 비상 보관함(물·식량)을 더
             챙긴다.
           </div>

@@ -97,30 +97,85 @@
         text: 주머니 두 개가 묵직해졌다. 나머지는 다시 묻었다. 욕심은 바다에 빠지기 쉽다.
         fx: [{ res: { gold: 10 } }, { mental: 8 }, { flag: treasure }]
 
-# 정착 엔딩은 조건이 갖춰졌다고 저절로 끝나지 않는다. 다음 날 아침 직접 남을지 고른다.
+# 정착 엔딩은 조건이 갖춰졌다고 저절로 끝나지 않는다.
+# X11 마을을 선포하기로 한다 → 사흘 준비(국면 village) → X8 투표. 투표는 리더십과 신뢰가 가른다.
+- id: X11
+  cat: X
+  scene: camp
+  title: 이곳의 이름
+  text: 텃밭에 채소가 있고, 회관에 규칙이 있고, 모닥불 앞에 사람들이 있다. 누군가 중얼거렸다. "이쯤 되면… 여기 마을 아니에요?"
+  tone: good
+  priority: true
+  repeat: 4
+  when: { facility: [garden, town_hall], people: 3, rulesMin: 5, noArc: village }
+  choices:
+    - label: 사흘 뒤 마을을 선포하자
+      out:
+        text: 박수가 나왔다. 선포하는 날 구조선이 물을 실으러 이 앞을 지난다. 그날 남을지 떠날지, 모두가 손을 들기로 했다.
+        fx: [{ arc: village, days: 3 }, { allMental: 8 }, { leadership: 4 }]
+    - label: 아직은 때가 아니다
+      out:
+        text: 조금 더 단단해진 다음에. 다들 고개를 끄덕였다. 마을이라는 말은 이미 입에 붙었다.
+        fx: [{ mental: 3 }]
+
 - id: X8
   cat: X
   prop: ship
   scene: beach
   title: 마을 앞바다의 구조선
-  text: 아침 일찍 구조선이 마을 앞바다에 닻을 내렸다. 선장이 외친다. "다 타실 거죠?" 텃밭 앞에서 다들 서로의 얼굴을 본다.
+  text: 마을을 선포하는 아침, 구조선이 앞바다에 닻을 내렸다. 선장이 외친다. "다 타실 거죠?" 텃밭 앞에서 다들 서로의 얼굴을 본다. 손을 들 시간이다.
   tone: good
   time: morning
-  priority: true
-  when: { facility: [garden, town_hall], people: 3, rulesMin: 5 }
+  trigger: true
   choices:
     - label: 남자고 투표에 부친다
-      out:
+      check:
+        base: 48
+        kind: vote
+        mods:
+          - { prep: village.charter, add: 10 }
+          - { prep: village.listen, add: 12 }
+          - { prep: village.feast, add: 12 }
+          - { prep: village.sign, add: 8 }
+          - { flag: islandNamed, add: 8 }
+      ok:
         cases:
           - when: { flag: islandNamed }
             text: 손을 든 사람이 더 많았다. 선장에게 섬 이름을 또박또박 알려 주었다. 지도에 꼭 적어 달라고.
             fx: [{ ending: republic }]
           - text: 손을 든 사람이 더 많았다. 구조선은 우리 대신 편지 몇 통을 싣고 떠났다.
             fx: [{ ending: village }]
+      fail:
+        text: 떠나자는 손이 더 많았다. 아무도 이긴 얼굴이 아니었다. 선장이 시계를 봤다. "한 시간 드리겠습니다."
+        fx: [{ chain: X8B, delay: 0 }, { mental: -6 }]
     - label: 모두 함께 떠난다
       out:
         text: 텃밭에 마지막으로 물을 주고 배에 올랐다. 마을 회관 문은 열어 두었다. 다음 조난자를 위해.
         fx: [{ ending: rescue }]
+
+- id: X8B
+  cat: X
+  prop: ship
+  scene: beach
+  title: 갈라진 마을
+  text: 짐을 싸는 사람과 텃밭에 물을 주는 사람. 한 시간은 짧다. 마지막 손은 내 손이다.
+  tone: neutral
+  time: morning
+  trigger: true
+  choices:
+    - label: 모두의 결정을 따라 함께 떠난다
+      out:
+        text: 이 마을이 처음으로 함께 내린 결정이니까. 배에 오르며 표지판을 한 번 쓰다듬었다.
+        fx: [{ ending: rescue }]
+    - label: 남겠다는 사람들과 남는다
+      need: { any: [{ leadershipMin: 45 }, { trustMin: 55 }] }
+      out:
+        text: 떠나는 사람들을 하나씩 안아 주었다. 남은 사람은 적었지만, 마을이라고 부르기에는 충분했다.
+        fx: [{ leave: random, how: left }, { ending: village }]
+    - label: 혼자 남는다
+      out:
+        text: 배가 멀어지고, 회관 의자를 하나만 남기고 치웠다. 마을은 다시 섬이 되었다. 나쁘지 않았다.
+        fx: [{ flag: stayedAlone }, { ending: paradise }]
 
 - id: X9
   cat: X
@@ -131,16 +186,74 @@
   time: morning
   priority: true
   repeat: 5
-  when: { facility: [garden, hut], peopleMax: 1, dayMin: 30 }
+  when: { facility: [garden, hut], peopleMax: 1, dayMin: 30, noArc: home }
   choices:
     - label: 여기가 내 집이다
       out:
-        text: 오두막 문에 문패를 걸었다. 이름 밑에 작게 덧붙였다. '구조 사절'.
-        fx: [{ ending: paradise }]
+        text: 소리 내어 말해 봤다. "여기가 내 집이다." 파도가 대답했다. 사흘 뒤면 보급선이 앞바다를 지난다. 그때 확실히 하자.
+        fx: [{ arc: home, days: 3 }, { mental: 12 }]
     - label: 그래도 돌아가고 싶다
       out:
         text: 수평선을 오래 바라봤다. 저 너머에 아직 두고 온 것이 있다. 신호를 더 크게 보내야겠다.
         fx: [{ mental: 5 }]
+
+- id: X13
+  cat: X
+  prop: ship
+  scene: beach
+  title: 정중한 거절
+  text: 배가 앞바다에 섰다. 선원이 손나팔로 외친다. "거기 사람 있소? 태워 드릴까?" 기다리던 질문이고, 준비한 대답이다.
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 고개를 젓고 손을 흔든다
+      out:
+        cases:
+          - when: { flag: caveHome }
+            text: 손을 흔들어 배를 보냈다. 동굴로 돌아와 불씨를 살피고, 벽의 빗금 옆에 빗금을 하나 더 그었다. 잘 그어졌다.
+            fx: [{ ending: cave_hermit }]
+          - when: { prep: home.letter }
+            text: 편지 한 통을 부탁하고 손을 흔들었다. 배가 멀어진 뒤 오두막으로 돌아와 문패를 똑바로 걸었다. '구조 사절'.
+            fx: [{ ending: paradise }]
+          - text: 손을 흔들었다. 태워 달라는 손이 아니라 잘 가라는 손이었다. 오두막 문에 문패를 걸었다. 이름 밑에 작게 덧붙였다. '구조 사절'.
+            fx: [{ ending: paradise }]
+    - label: 마지막 순간에 마음이 흔들린다
+      out:
+        text: 대답하려던 입에서 다른 말이 나왔다. "…잠깐만요." 텃밭에 물을 한 번 더 주고, 배에 올랐다.
+        fx: [{ ending: rescue }]
+    - label: 물자만 바꾸고 조금 더 생각한다
+      out:
+        text: 채소와 통조림을 바꿨다. 선원이 물었다. "다음 달에도 오겠소?" 와 달라고 했다. 아직 정하지 않았다.
+        fx: [{ res: { food: 4, water: 3, ramen: 2 } }, { endArc: home }, { mental: 5 }]
+
+# 영상이 터지면 방송국이 온다 (I1 → 국면 star → I1S)
+- id: I1S
+  cat: X
+  prop: ship
+  scene: beach
+  title: 카메라가 켜진다
+  text: 방송국 배가 닿았다. 카메라 다섯 대, 조명 두 개, 그리고 작가. 작가가 말한다. "섬에서 제일 힘들었던 순간, 다시 한번만 보여 주실 수 있어요?"
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 카메라 앞에 선다
+      out:
+        text: 빨간 불이 켜졌다. 숨을 고르고, 첫 문장을 말했다. 여러 번 연습한 문장인데 처음 하는 말 같았다.
+        fx: [{ ending: star }]
+    - label: 인터뷰는 됐고 태워 달라고 한다
+      check: { base: 62, kind: social, mods: [{ prep: star.talk, add: 15 }] }
+      ok:
+        text: 작가가 카메라를 껐다. "사람 먼저죠." 배에 오르는 우리를 아무도 찍지 않았다. 제일 좋은 장면이었을 텐데.
+        fx: [{ ending: rescue }]
+      fail:
+        text: '"한 컷만 찍고요." 한 컷이 열 컷이 되고, 열 컷이 하루가 됐다. 어느새 나는 카메라 앞에 앉아 있었다.'
+        fx: [{ ending: star }]
+    - label: 이 섬은 찍지 말아 달라고 한다
+      out:
+        text: 장비와 식량을 얻고 배를 돌려보냈다. 채널은 조용히 닫았다. 구독자들은 오래 궁금해할 것이다.
+        fx: [{ endArc: star }, { res: { food: 6, water: 6 } }, { gain: random }, { mental: 8 }]
 
 - id: X3
   cat: X
@@ -186,6 +299,26 @@
       out:
         text: 오늘의 사냥왕은 {pet}다. 제일 좋은 부위는 녀석 몫이다.
         fx: [{ res: { food: 3 } }, { mental: 5 }]
+
+# 띄워 보낸 편지병에 답장이 온다 (행동 '편지병 띄우기')
+- id: R8
+  cat: X
+  prop: bottle
+  scene: beach
+  title: 대답이 온 편지
+  text: 낯익은 병이 파도에 밀려왔다. 우리가 띄운 병이다. 안에는 우리 편지가 아니라 다른 종이가 들어 있다. '찾았습니다. 나흘 뒤 그리로 배를 보냅니다. 조금만 더.'
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 소리 내어 읽고 또 읽는다
+      out:
+        text: '''조금만 더.'' 그 네 글자를 밤새 읽었다. 세상에서 가장 느린 우편이, 가장 빨리 달려와 준 것 같았다.'
+        fx: [{ flag: shipSafe }, { arc: ship, days: 4 }, { allMental: 14 }]
+    - label: 바로 물길 표시부터 시작한다
+      out:
+        text: 편지를 접어 넣고 해변으로 나갔다. 배가 들어올 길을 손으로 짚어 가며 부표 자리를 정했다.
+        fx: [{ flag: shipSafe }, { arc: ship, days: 4 }, { prepare: ship.buoy }]
 
 # 다친 채 정글에 들어가면 약초를 만난다. 따 온 잎(섬 재료 약초)은 작업대에서 구급상자가 된다.
 - id: X10

@@ -1,6 +1,9 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { attachAudio, setTheme } from './core/sfx';
+import { useBack } from './core/back';
+import { attachTouchGuards } from './core/touch';
 import SoundButton from './ui/components/SoundButton';
+import TouchTip from './ui/components/TouchTip';
 import { content } from './content';
 import type { Difficulty, JobId } from './content/types';
 import { Rng, dailySeed, randomSeed } from './core/rng';
@@ -38,7 +41,7 @@ function seedFromUrl(): string | null {
 /** 테스트용: 준비 단계를 건너뛰고 무작위 가방 */
 function randomBag(seed: string): string[] {
   const rng = new Rng(`${seed}:quickbag`);
-  const pool = rng.shuffle(content.items.filter((i) => i.tag !== 'pet').map((i) => i.id));
+  const pool = rng.shuffle(content.items.filter((i) => i.tag !== 'pet' && !i.craftOnly).map((i) => i.id));
   const bag = pool.slice(0, 5);
   if (rng.chance(0.35)) bag[4] = rng.chance(0.5) ? 'dog' : 'cat';
   return bag;
@@ -61,6 +64,7 @@ export default function App() {
   }, [screen]);
 
   useEffect(attachAudio, []);
+  useEffect(attachTouchGuards, []);
   const endingGrade = run?.ending && content.endingMap[run.ending.id].grade;
   useEffect(() => {
     if (screen === 'prep' || screen === 'island') return;
@@ -129,6 +133,15 @@ export default function App() {
     setScreen('title');
   };
 
+  // 뒤로 가기: 준비·섬 화면은 스스로 받는다 (PrepScreen, Island)
+  useBack(screen === 'setup' || screen === 'codex' || screen === 'ending', () => {
+    if (screen === 'codex') setScreen(run?.phase === 'ended' ? 'ending' : 'title');
+    else {
+      if (screen === 'ending') setRun(null);
+      setScreen('title');
+    }
+  });
+
   return (
     <div className="app">
       {screen === 'title' && (
@@ -183,6 +196,7 @@ export default function App() {
         />
       )}
       {screen === 'codex' && <Codex meta={meta} onBack={() => setScreen(run?.phase === 'ended' ? 'ending' : 'title')} />}
+      <TouchTip />
       {screen !== 'prep' && screen !== 'island' && <footer className="center"><SoundButton /></footer>}
     </div>
   );

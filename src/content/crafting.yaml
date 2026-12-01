@@ -35,6 +35,23 @@ mats:
     emoji: "☘️"
     desc: 야자숲과 정글 그늘에서 자라는 쓴 잎
 
+  - id: bamboo
+    name: 대나무
+    emoji: "🎋"
+    desc: 대나무숲에서 벤 곧고 질긴 장대. 속이 비었다
+  - id: clay
+    name: 찰흙
+    emoji: "🟤"
+    desc: 맹그로브 갯골의 회색 진흙. 구우면 단단해진다
+  - id: resin
+    name: 송진
+    emoji: "🟠"
+    desc: 숲 가장자리 나무에서 긁은 끈적한 진. 잘 타고 물이 스미지 않는다
+  - id: hide
+    name: 가죽
+    emoji: "🟫"
+    desc: 사냥한 짐승의 가죽. 말리면 바람이 들지 않는다
+
 recipes:
   - id: rope
     item: rope
@@ -95,3 +112,87 @@ recipes:
     mix: [fiber, vine, vine]
     hint: 나무에 감긴 질긴 줄기 두 가닥으로 틀을 잡고, 열매 껍질의 거친 털을 그 사이로 촘촘히 엮으면 비를 막는 거적이 된다.
     wear: 0.05
+
+  # ── 추위와 비 ──
+  - id: grass_blanket
+    item: grass_blanket
+    mix: [fiber, fiber, fiber]
+    hint: 열매를 감싼 거친 털만 잔뜩 모아 두툼하게 엮는다. 다른 건 필요 없다. 덮고 잘 수 있을 만큼.
+    wear: 0.03
+
+  - id: straw_cape
+    item: straw_cape
+    mix: [bamboo, fiber, fiber]
+    hint: 푸른 장대를 쪼개 어깨뼈대를 잡고, 열매 껍질의 거친 털을 비늘처럼 겹쳐 단다. 털이 더 많이 든다.
+    wear: 0.05
+
+  - id: hide_vest
+    item: hide_vest
+    mix: [hide, hide, vine]
+    hint: 사냥에서 얻은 것을 앞판과 뒤판으로 두 장. 나무에 감긴 질긴 줄기로 옆구리를 꿰맨다.
+    wear: 0.02
+
+  # ── 불 ──
+  - id: fire_drill
+    item: fire_drill
+    mix: [bamboo, fiber, wood]
+    hint: 활처럼 휘는 푸른 장대, 거친 실을 꼰 시위, 그리고 구멍을 팔 마른 막대.
+    wear: 0.05
+
+  - id: torch
+    item: torch
+    mix: [fiber, resin, wood]
+    hint: 막대 끝에 거친 털을 감고, 나무가 흘린 끈적한 것을 듬뿍 먹인다. 오래, 환하게 탄다.
+    charges: 4
+    quality: 네 번 쓰면 다 탄다
+
+  # ── 사냥과 낚시 ──
+  - id: spear
+    item: spear
+    mix: [bamboo, stone, vine]
+    hint: 길고 곧은 장대 끝에 모난 날을 물리고, 정글의 질긴 줄기로 친친 감는다.
+    wear: 0.05
+
+  - id: fish_trap
+    item: fish_trap
+    mix: [bamboo, bamboo, vine]
+    hint: 푸른 장대를 가늘게 쪼개 깔때기 두 개를 엮고, 질긴 줄기로 조인다. 들어가기는 쉽고 나오기는 어렵게.
+    wear: 0.05
+
+  - id: snare
+    item: snare
+    mix: [vine, vine, wood]
+    hint: 질긴 줄기로 고리를 두 개 만들고, 휘는 막대에 매어 길목에 놓는다.
+    wear: 0.07
+
+  - id: net
+    item: net
+    mix: [fiber, fiber, shell]
+    hint: 거친 실을 꼬아 코를 뜨고, 바닷가에서 주운 무거운 것을 아래에 달아 가라앉힌다.
+    wear: 0.06
+
+  # ── 그릇 ──
+  - id: clay_pot
+    item: clay_pot
+    mix: [clay, clay, wood]
+    hint: 갯골의 회색 흙을 넉넉히 빚어 말린 뒤, 장작불 속에 하룻밤 묻는다.
+    wear: 0.04
+
+  - id: bamboo_flask
+    item: bamboo_flask
+    mix: [bamboo, resin]
+    hint: 마디가 막힌 푸른 장대 한 토막. 새는 틈은 나무가 흘린 끈적한 것으로 막는다.
+    wear: 0.03
+
+  # ── 약과 선물 ──
+  - id: salve
+    item: salve
+    mix: [herb, resin]
+    hint: 그늘의 쓴 잎을 짓이겨, 나무가 흘린 끈적한 것에 개어 굳힌다. 재료는 두 가지면 된다.
+    charges: 2
+    quality: 두 번 바르면 끝이다
+
+  - id: necklace
+    item: necklace
+    mix: [fiber, shell, shell]
+    hint: 해변의 예쁜 것 두 개에 구멍을 뚫어 거친 실에 꿴다. 쓸모는 없다. 주기 전까지는.

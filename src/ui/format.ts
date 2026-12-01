@@ -5,6 +5,7 @@ export const DELTA_LABEL: Record<string, string> = {
   thirst: '💧수분',
   health: '❤️체력',
   mental: '🧠멘탈',
+  warmth: '🌡️체온',
   water: '💧물',
   food: '🍖식량',
   ramen: '🍜컵라면',
@@ -13,6 +14,9 @@ export const DELTA_LABEL: Record<string, string> = {
   materials: '🧱자재',
   gold: '🪙금화',
   trust: '🤝신뢰',
+  leadership: '🚩리더십',
+  hull: '🔨선체',
+  dist: '🧭나아간 거리',
   ...Object.fromEntries(content.mats.map((m) => [`mat_${m.id}`, `${m.emoji}${m.name}`])),
 };
 
@@ -35,6 +39,14 @@ export const CAT_NAME: Record<string, string> = {
   I: '물건 전용',
   L: '상륙',
   X: '연쇄',
+  R: '대단원',
+  S: '끄나풀·해적',
+  V: '항해',
+  N: '밤과 추위',
+  M: '먹고 사는 일',
+  Z: '새로운 장소',
+  W: '봉화와 등대',
+  K: '화산',
 };
 
 export const GRADE_NAME: Record<string, string> = {

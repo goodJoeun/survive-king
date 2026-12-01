@@ -3,9 +3,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { FATIGUE_LIMIT, harvestRatio, listActions, overworkDamage, passTime, performAction, restScale } from '../src/survival/actions';
-import { chooseOption, continueEvent, createRun, endActions, eventView, nextDay } from '../src/survival/engine';
+import { nightForecast } from '../src/survival/climate';
+import { applyAllocation, chooseOption, continueEvent, createRun, endActions, eventView, nextDay } from '../src/survival/engine';
 import { applyEffects, computeChance, makeCtx } from '../src/survival/rules';
-import { BALANCE, DIFFICULTY_NAME, RULES, bal, byDay, player, type RunState } from '../src/survival/state';
+import { DIFFICULTY, DIFFICULTY_NAME, RULES, bal, byDay, player, type RunState } from '../src/survival/state';
 
 function run(bag: string[] = [], seed = 'DIFF'): RunState {
   const s = createRun({ seed, job: 'chef', difficulty: 'normal', bag, lostItems: [], drifted: false, prepTimeLeft: 0 });
@@ -81,35 +82,36 @@ describe('거듭 쉬기', () => {
   });
 });
 
-describe('지붕 없는 밤', () => {
-  const exposed = (patch: (s: RunState) => void, bag: string[] = []) => {
+describe('추운 밤', () => {
+  const hit = (patch: (s: RunState) => void, bag: string[] = []) => {
     const s = run(bag);
     s.day = 5;
     s.page.day = 5;
+    s.flags.firstCold = 1;
     patch(s);
-    const lines = toJournal(s).page.lines.map((l) => l.text);
-    const hit = lines.find((l) => l.startsWith('지붕 없이'));
-    return hit ? Number(/체력 -(\d+)/.exec(hit)![1]) : 0;
+    const line = toJournal(s).page.lines.map((l) => l.text).find((l) => l.includes('온기'));
+    return line ? Number(/체력 -(\d+)/.exec(line)![1]) : 0;
   };
 
-  it('3일째부터 깎이고, 쉼터가 있으면 괜찮다', () => {
-    expect(exposed(() => {})).toBe(BALANCE.exposureDry);
-    expect(exposed((s) => s.facilities.push('shelter'))).toBe(0);
-    expect(exposed((s) => ((s.day = 2), (s.page.day = 2)))).toBe(0);
+  it('지붕도 불도 없으면 깎이고, 집을 지으면 괜찮다', () => {
+    expect(hit((s) => (s.weather = 'rain'))).toBeGreaterThan(0);
+    expect(hit((s) => ((s.weather = 'rain'), s.facilities.push('shelter')))).toBe(0);
+    expect(hit((s) => ((s.weather = 'rain'), s.facilities.push('hut')))).toBe(0);
   });
 
-  it('침낭과 모닥불이 덜어 주고, 비 오는 밤은 더 춥지만 방수포가 막아 준다', () => {
-    expect(exposed(() => {}, ['sleeping_bag'])).toBeLessThan(BALANCE.exposureDry);
-    expect(exposed((s) => (s.facilities.push('campfire'), (s.res.wood = 5)))).toBeLessThan(BALANCE.exposureDry);
-    expect(exposed((s) => (s.weather = 'rain'))).toBe(BALANCE.exposureWet);
-    expect(exposed((s) => (s.weather = 'rain'), ['tarp'])).toBe(BALANCE.exposureDry);
+  it('비 오는 밤은 마른 밤보다, 어려움은 쉬움보다 춥다', () => {
+    const warm = (w: RunState['weather'], d: RunState['difficulty'] = 'normal') => nightForecast({ ...run(), weather: w, difficulty: d }, 'camp').warm;
+    expect(warm('rain')).toBeLessThan(warm('cloudy'));
+    expect(warm('storm')).toBeLessThan(warm('rain'));
+    expect(warm('cloudy', 'hard')).toBeLessThan(warm('cloudy', 'easy'));
   });
 
-  it('지붕이 없으면 아침에 미리 알려 준다', () => {
+  it('추운 밤이 될 것 같으면 아침에 미리 알려 준다', () => {
     const s = run();
     s.day = 2;
+    s.forcedWeather = 'rain';
     const next = nextDay({ ...s, phase: 'journal' });
-    expect(next.alerts!.some((a) => a.includes('지붕이 없다'))).toBe(true);
+    expect(next.alerts!.some((a) => a.includes('온기'))).toBe(true);
   });
 });
 
@@ -173,6 +175,74 @@ describe('난이도별 섬 규칙', () => {
     expect(chance('easy', 25, 'normal')).toBe(chance('easy', 1, 'normal'));
     expect(chance('hard', 25, 'normal')).toBeLessThan(chance('hard', 1, 'normal'));
     expect(chance('hard', 25, 'luck')).toBe(chance('hard', 1, 'luck'));
+  });
+
+  it('밤사이 회복(자연·쉼터·오두막)이 난이도를 따른다', () => {
+    /** 저녁 사건 없이 밤만 보내고 주인공과 동료가 회복한 체력 */
+    const healed = (difficulty: (typeof D)[number], facility: 'hut' | 'shelter') => {
+      const s = at(difficulty, (x) => {
+        x.facilities.push(facility);
+        Object.assign(player(x), { health: 40, hunger: 95, thirst: 95, mental: 60, statuses: [] });
+        x.people.push({ ...player(x), id: 'c1', name: '민수', isPlayer: false, trait: 'diligent', trust: 60 });
+        x.phase = 'evening';
+        x.eveningQueue = [];
+        x.current = { id: 'H8', resolved: { choiceIndex: 0, text: '', deltas: {} } };
+      });
+      const after = continueEvent(s);
+      expect(after.phase).toBe('journal');
+      return after.people.map((p) => p.health - 40);
+    };
+    for (const d of D) {
+      expect(healed(d, 'hut'), `${d} 오두막`).toEqual([RULES[d].naturalHeal + RULES[d].hutHeal, RULES[d].naturalHeal + RULES[d].hutHeal]);
+      expect(healed(d, 'shelter'), `${d} 쉼터`).toEqual([RULES[d].naturalHeal + RULES[d].shelterHeal, RULES[d].naturalHeal + RULES[d].shelterHeal]);
+    }
+    expect(healed('hard', 'hut')[0]).toBeLessThan(healed('easy', 'hut')[0]);
+  });
+
+  it('증류와 물 마시기: 선택지에 적힌 값 그대로 얻는다', () => {
+    for (const d of D) {
+      const s = at(d, (x) => {
+        x.facilities.push('campfire');
+        x.items.push({ uid: 99, id: 'pot', fromBag: true });
+        Object.assign(x.res, { wood: 5, water: 5 });
+        x.loc = 'camp';
+        x.clock = 8 * 60;
+        x.flags.accT = 0;
+        player(x).thirst = 30;
+      });
+      const label = (kind: string, arg?: string) => listActions(s).flatMap((g) => g.options).find((o) => o.kind === kind && o.arg === arg)!.desc;
+      expect(label('distill'), d).toContain(`물 ${RULES[d].distillWater}`);
+      expect(performAction(s, 'distill').state.res.water - 5, `${d} 증류`).toBe(RULES[d].distillWater);
+      expect(label('consume', 'water'), d).toContain(`수분 +${RULES[d].waterRestore} `);
+      expect(player(performAction(s, 'consume', 'water').state).thirst - 30, `${d} 마시기`).toBe(RULES[d].waterRestore);
+    }
+  });
+
+  it('아침 배급의 물도 난이도를 따른다', () => {
+    for (const d of D) {
+      const s = at(d, (x) => {
+        x.phase = 'allocate';
+        x.res.water = 5;
+        player(x).thirst = 10;
+      });
+      expect(player(applyAllocation(s, { food: {}, water: { p: 2 } })).thirst - 10, d).toBe(2 * RULES[d].waterRestore);
+    }
+  });
+
+  it('난이도가 바꾸는 값은 어디서도 쉬움 값(BALANCE)을 직접 읽지 않는다', () => {
+    const files = import.meta.glob('../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    expect(Object.keys(files).length).toBeGreaterThan(20);
+    const keys = [...new Set(D.flatMap((d) => Object.keys(DIFFICULTY[d])))];
+    expect(keys).toContain('hutHeal');
+    const found: string[] = [];
+    for (const [file, raw] of Object.entries(files)) {
+      const code = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      for (const k of keys) {
+        // '쉬움 대비 몇 배'를 구하는 나눗셈은 괜찮다
+        for (const m of code.matchAll(new RegExp(`.*BALANCE\\.${k}\\b.*`, 'g'))) if (!m[0].includes(`/ BALANCE.${k}`)) found.push(`${file}: ${m[0].trim()}`);
+      }
+    }
+    expect(found, '쉬움 값을 직접 읽는 곳 — bal(s) 를 쓴다').toEqual([]);
   });
 
   it('난이도마다 이름이 있고, 옛 저장의 모르는 값은 보통으로 본다', () => {

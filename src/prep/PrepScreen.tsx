@@ -8,7 +8,11 @@ import { play, setTheme } from '../core/sfx';
 import { fixJosa } from '../survival/journal';
 import { BOARD_BONUS_STEP, boardingBonus } from '../survival/state';
 import { type MenuKey, type PrepUi, createPrepGame } from './PrepScene';
-import { BAG_SIZE, type Dir, PREP_SECONDS, PrepSim, type PrepResult } from './prepSim';
+import Stick from './Stick';
+import type { StickDir } from './stickDir';
+import { useBack } from '../core/back';
+import { press, tap, useMedia } from '../core/touch';
+import { BAG_SIZE, PREP_SECONDS, PrepSim, type PrepResult } from './prepSim';
 import { CONTAINERS, DECK_NAMES } from './shipGen';
 
 interface Props {
@@ -108,18 +112,23 @@ function DialogBox({ title, text, live, progress, more, instant }: Omit<Dialog, 
 }
 
 function MenuBox({ menu, cursor, setCursor }: { menu: Menu; cursor: number; setCursor: (i: number) => void }) {
+  // 낮은 화면에서는 목록이 넘칠 수 있다. 조이스틱으로 고른 줄이 보이게 따라간다
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.children[cursor]?.scrollIntoView({ block: 'nearest' });
+  }, [cursor]);
   return (
-    <div className="px-menu" role="menu">
+    <div className="px-menu" role="menu" ref={box}>
       {menu.items.map((it, i) => (
         <button
           key={it.key}
           role="menuitem"
           className={`px-menu-item ${i === cursor ? 'on' : ''} ${it.danger ? 'danger' : ''}`}
-          onMouseEnter={() => setCursor(i)}
-          onClick={() => {
+          onPointerEnter={(e) => e.pointerType === 'mouse' && setCursor(i)}
+          {...tap(() => {
             setCursor(i);
             it.onPick();
-          }}
+          })}
         >
           <span className="px-cursor">{i === cursor ? '▶' : ''}</span>
           <span className="px-menu-label">{typeof it.label === 'string' ? <PixelText text={it.label} /> : it.label}</span>
@@ -135,6 +144,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const [inspect, setInspect] = useState<number | null>(null);
   const [cursor, setCursor] = useState(0);
   const [ready, setReady] = useState(false);
+  const cramped = useMedia('(max-width: 760px), (max-height: 560px)');
   useSyncExternalStore(sim.subscribe, sim.getVersion);
 
   const known = new Set(knownHidden);
@@ -309,6 +319,15 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   if (menu && !menu.hideBox) {
     const hl = menu.items[cur]?.desc;
     dialog = { id: `menu:${menu.id}`, title: menu.title, text: hl ?? menu.prompt, live: hl ? undefined : menu.live, instant: true };
+  } else if (sim.phase === 'peek' && cramped) {
+    // 좁은 화면에서는 배가 보이도록 짧게
+    const f0 = sim.floods[0];
+    dialog = {
+      id: 'peek',
+      title: `선내 둘러보기 · ${Math.ceil(sim.peekLeft)}초`,
+      text: `방과 물건을 기억하자. 아래층부터 잠긴다${f0 ? ` (${DECK_NAMES[f0.deck]} ${f0.full}초)` : ''}.\n60초 안에 맨 위 🛟구명보트로! Ⓐ 바로 시작`,
+      more: true,
+    };
   } else if (sim.phase === 'peek') {
     const f0 = sim.floods[0];
     dialog = {
@@ -339,17 +358,56 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const pressB = () => {
     if (menuRef.current) uiRef.current.menuKey('b');
   };
-  const pressDir = (d: Dir | null) => {
-    if (menuRef.current) {
-      if (d === 'up' || d === 'down') {
-        uiRef.current.menuKey(d);
-        return;
-      }
-      // 좌우는 메뉴를 닫고 바로 걷는다
-      if (!d || !uiRef.current.dismissMenu()) return;
-    }
-    sim.setDir(d);
+  // ── 조이스틱 ──
+  // 걷던 손가락 그대로 메뉴가 열렸으면(stale) 그 손가락은 메뉴를 건드리지 않는다
+  const grip = useRef<{ now: StickDir | null; stale: boolean; repeat: number }>({ now: null, stale: false, repeat: 0 });
+  const stopRepeat = () => {
+    window.clearTimeout(grip.current.repeat);
+    grip.current.repeat = 0;
   };
+  const menuStep = (d: 'up' | 'down', wait: number) => {
+    stopRepeat();
+    uiRef.current.menuKey(d);
+    // 위아래로 밀고 있으면 커서가 계속 움직인다
+    grip.current.repeat = window.setTimeout(() => menuRef.current && grip.current.now?.dir === d && menuStep(d, 140), wait);
+  };
+  const onStick = (d: StickDir | null) => {
+    const g = grip.current;
+    const fresh = !g.now;
+    g.now = d;
+    stopRepeat();
+    if (!d) {
+      g.stale = false;
+      sim.setDir(null);
+      return;
+    }
+    if (menuRef.current) {
+      if (g.stale) return;
+      if (d.dir === 'up' || d.dir === 'down') menuStep(d.dir, 380);
+      // 좌우로 새로 밀면 메뉴를 닫고 바로 걷는다 (위아래로 고르다 미끄러진 것은 무시)
+      else if (fresh && uiRef.current.dismissMenu()) sim.setDir(d.dir);
+      return;
+    }
+    sim.setDir(d.dir, d.alt);
+  };
+  useEffect(() => {
+    const g = grip.current;
+    if (!g.now) return;
+    if (menuId) g.stale = true;
+    else if (g.stale) {
+      // 메뉴가 닫혔는데 아직 밀고 있으면 이어서 걷는다
+      g.stale = false;
+      sim.setDir(g.now.dir, g.now.alt);
+    }
+  }, [menuId, sim]);
+  useEffect(() => stopRepeat, []);
+
+  // 뒤로 가기(안드로이드)는 판을 날리지 않고, 열린 메뉴를 닫거나 잠깐 멈춘다
+  useBack(!sim.result, () => {
+    const m = menuRef.current;
+    if (m) m.onCancel?.();
+    else sim.togglePause();
+  });
 
   const danger = timeLeft < 10 && sim.phase === 'run';
   const secs = sim.phase === 'peek' ? Math.ceil(sim.peekLeft) : timeLeft;
@@ -379,11 +437,11 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
             <div className="prep-status">
               {flood && (
                 <span className={`chip chip-flood ${flood.rising ? 'rising' : ''}`}>
-                  <ItemIcon id="ui-tide" size={14} /> {flood.name} 잠기기까지 {Math.ceil(flood.secs)}초
+                  <ItemIcon id="ui-tide" size={14} /> {flood.name} <span className="wide-only">잠기기까지</span> {Math.ceil(flood.secs)}초
                 </span>
               )}
               <span className="chip chip-bonus" title={`남은 ${BOARD_BONUS_STEP}초마다 비상 보관함 하나`}>
-                <ItemIcon id="ui-lifebuoy" size={14} /> 지금 타면{' '}
+                <ItemIcon id="ui-lifebuoy" size={14} /> <span className="wide-only">지금 타면</span>{' '}
                 <PixelText text={bonus.water + bonus.food ? `💧${bonus.water}${bonus.food ? ` 🍖${bonus.food}` : ''}` : '없음'} />
               </span>
             </div>
@@ -475,7 +533,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
                 <button
                   key={i}
                   className={`bag-slot ${id ? '' : 'empty'} ${inspect === i ? 'inspect' : ''}`}
-                  onClick={() => id && !sim.result && setInspect(inspect === i ? null : i)}
+                  {...tap(() => id && !sim.result && setInspect(inspect === i ? null : i))}
                   aria-label={id ? content.itemMap[id]?.name : '빈 칸'}
                 >
                   <span className="bag-art">{id && <ItemIcon id={id} />}</span>
@@ -487,29 +545,12 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
         </div>
 
         <div className="pad">
-          <div className="dpad" aria-label="방향 버튼">
-            {(['up', 'left', 'right', 'down'] as Dir[]).map((d) => (
-              <button
-                key={d}
-                className={`dpad-btn ${d}`}
-                aria-label={{ up: '위', down: '아래', left: '왼쪽', right: '오른쪽' }[d]}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-                  pressDir(d);
-                }}
-                onPointerUp={() => !menuRef.current && sim.setDir(null)}
-                onPointerCancel={() => !menuRef.current && sim.setDir(null)}
-                onContextMenu={(e) => e.preventDefault()}
-              />
-            ))}
-            <span className="dpad-center" />
-          </div>
+          <Stick onDir={onStick} />
           <div className="ab">
-            <button className="ab-btn b" aria-label="B 취소" onClick={pressB}>
+            <button className="ab-btn b" aria-label="B 취소" {...press(pressB)}>
               B
             </button>
-            <button className="ab-btn a" aria-label={ctxAction.label || 'A 행동'} onClick={pressA}>
+            <button className={`ab-btn a ${menu || (ctxAction.kind !== 'none' && ctxAction.kind !== 'empty') ? 'ready' : ''}`} aria-label={ctxAction.label || 'A 행동'} {...press(pressA)}>
               A
             </button>
           </div>

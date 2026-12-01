@@ -1,0 +1,432 @@
+# Z. 새로운 장소: 맹그로브 · 폭포 · 대나무숲 · 등대 곶
+
+# ── 맹그로브 ──
+- id: Z1
+  cat: Z
+  prop: crabs
+  title: 걸어 다니는 숲
+  text: 물이 빠지자 나무들이 일어섰다. 뿌리를 다리처럼 딛고, 진흙 위에 서 있다. 발밑에서는 수천 마리의 게가 한 손을 흔든다. 환영인지 경고인지 모르겠다.
+  tone: good
+  when: { today: [explore:mangrove] }
+  choices:
+    - label: 손을 흔들어 준다
+      out:
+        text: 게들이 일제히 구멍으로 들어갔다. 잠시 뒤 한 마리가 나와 다시 손을 흔들었다. 친구가 생겼다. 저녁거리이기도 하다.
+        fx: [{ mental: 8 }, { res: { food: 1 } }]
+    - label: 뿌리 사이를 헤집어 본다
+      check: { base: 60, kind: physical, mods: [{ has: boots, add: 15 }] }
+      ok:
+        text: 뿌리 사이에 작은 물고기와 조개가 박혀 있었다. 이 숲은 바다의 놀이방이자 찬장이다.
+        fx: [{ res: { food: 3 } }, { wet: 15 }]
+      fail:
+        text: 진흙이 무릎을 물고 놓지 않았다. 신발 한 짝과 자존심을 두고 나왔다.
+        fx: [{ hp: -4 }, { wet: 35 }, { mental: -2 }]
+    - label: 물길을 눈에 익혀 둔다
+      out:
+        text: 물이 어디로 들고 나는지 지켜봤다. 여기에 담을 쌓으면, 물은 나가고 물고기는 남겠다.
+        fx: [{ res: { materials: 1 } }, { mental: 3 }]
+
+- id: Z2
+  cat: Z
+  title: 진흙 속의 눈
+  text: 수면에 통나무가 떠 있다. 통나무가 눈을 깜빡였다.
+  tone: bad
+  when: { today: [gather:mangrove, explore:mangrove], dayMin: 4 }
+  repeat: 7
+  choices:
+    - label: 천천히, 아주 천천히 물러난다
+      check: { base: 66, kind: luck, mods: [{ has: whistle, add: 8 }] }
+      ok:
+        text: 한 발. 한 발. 열두 발. 나무 뒤에 닿고 나서야 숨을 쉬었다. 통나무는 다시 통나무인 척을 했다.
+        fx: [{ mental: -4 }]
+      fail:
+        text: 나뭇가지를 밟았다. 물이 폭발했다. 나무 위에서 두 시간을 보냈다.
+        fx: [{ hp: -10 }, { actions: -1 }, { mental: -6 }]
+    - label: 창으로 위협한다
+      need: { has: spear }
+      check: { base: 45, kind: physical }
+      ok:
+        text: 창끝으로 코를 찔렀다. 놈이 물속으로 사라졌다. 손이 떨린 건 그다음이다.
+        fx: [{ mental: 6 }, { res: { food: 2 } }, { found: spear }]
+      fail:
+        text: 놈이 창을 물고 흔들었다. 창을 놓았다. 좋은 판단이었다.
+        fx: [{ lose: spear }, { hp: -6 }]
+    - label: 잡은 것을 던져 주고 달아난다 (식량 2)
+      need: { res: { food: 2 } }
+      cost: { food: 2 }
+      out:
+        text: 던진 게가 물에 닿기도 전에 사라졌다. 그사이 나도 사라졌다.
+        fx: [{ mental: -2 }]
+
+- id: Z3
+  cat: Z
+  prop: crate
+  title: 뿌리에 걸린 짐
+  text: 맹그로브는 바다가 두고 간 것을 놓아주지 않는다. 뿌리 사이에 가방 하나가 거꾸로 매달려 있다. 손잡이에 우리 배의 이름표가 달려 있다.
+  tone: good
+  when: { today: [gather:mangrove, explore:mangrove] }
+  choices:
+    - label: 열어 본다
+      out:
+        cases:
+          - when: { flag: hasLost }
+            text: 낯익은 물건이다. 바다에서 잃어버린 것이 나보다 먼저 와서 기다리고 있었다.
+            fx: [{ gain: lost }, { mental: 6 }]
+          - text: 젖은 옷과 사진 한 장, 그리고 쓸 만한 것 하나. 사진은 다시 넣어 나무에 걸어 두었다.
+            fx: [{ gain: random }, { mental: -2 }]
+    - label: 이름표만 떼어 간다
+      out:
+        text: 이름을 소리 내어 읽어 봤다. 모르는 사람이었다. 그 사람도 어딘가에서 누군가의 이름을 읽고 있으면 좋겠다.
+        fx: [{ mental: 5 }, { leadership: 1 }]
+
+- id: Z4
+  cat: Z
+  title: 반딧불의 나무
+  text: 해가 지자 나무 한 그루가 켜졌다. 수천 마리의 반딧불이 한꺼번에 켜지고, 한꺼번에 꺼진다. 나무가 숨을 쉬는 것 같다.
+  tone: good
+  when: { today: [at:mangrove], weather: [sunny, cloudy, hot] }
+  repeat: 12
+  choices:
+    - label: 넋을 놓고 본다
+      out:
+        text: 이런 걸 보려고 사람들은 비행기를 타고 돈을 낸다. 나는 조난을 당했다. 조금 더 비싸게 치른 셈이다.
+        fx: [{ mental: 14 }]
+    - label: 깜빡이는 박자를 세어 본다
+      out:
+        text: 짧게, 짧게, 길게. 나무도 신호를 보내고 있었다. 누구에게인지는 모르지만, 박자는 빌려 쓰기로 했다.
+        fx: [{ mental: 8 }, { beacon: 3 }]
+    - label: 빈 병에 몇 마리 담아 온다
+      need: { flag: bottles }
+      out:
+        text: 병 속의 작은 불빛을 머리맡에 두었다. 새벽에 뚜껑을 열어 주었다. 빚진 게 있는 기분이었다.
+        fx: [{ mental: 10 }, { inc: bottles, by: -1 }]
+
+# ── 폭포 ──
+- id: Z5
+  cat: Z
+  title: 폭포 소리
+  text: 숲이 열리고 물이 쏟아졌다. 절벽에서 떨어진 물이 소에 부서져 안개가 된다. 무지개가 하나, 물속에 하나. 목이 마르다는 사실을 그제야 깨달았다.
+  tone: good
+  when: { today: [explore:falls] }
+  choices:
+    - label: 엎드려 마신다
+      out:
+        text: 얼굴을 통째로 담그고 마셨다. 배가 출렁거릴 때까지. 바다 한가운데서 민물에 빠져 죽을 뻔했다.
+        fx: [{ thirst: 45 }, { mental: 10 }, { spring: safe }]
+    - label: 물줄기 뒤를 살핀다
+      check: { base: 55, kind: physical, mods: [{ has: rope, add: 20 }] }
+      ok:
+        text: 물줄기 뒤에 사람 하나 앉을 만한 바위 턱이 있었다. 누군가 먼저 앉았던 자리에 낡은 주머니가 놓여 있다.
+        fx: [{ gain: random }, { wet: 40 }, { thirst: 20 }]
+      fail:
+        text: 이끼에 미끄러져 소로 떨어졌다. 수영은 할 줄 안다. 등으로 떨어지는 건 처음이다.
+        fx: [{ hp: -8 }, { wet: 80 }, { thirst: 20 }]
+    - label: 물을 길을 자리를 만들어 둔다
+      out:
+        text: 돌을 쌓아 물이 고이는 자리를 만들었다. 앞으로 이 섬에서 목말라 죽는 일은, 이 길을 걸을 힘이 있는 한, 없을 것이다.
+        fx: [{ res: { water: 3 } }, { mental: 6 }]
+
+- id: Z6
+  cat: Z
+  title: 물가의 원숭이들
+  prop: monkey
+  text: 폭포 아래 원숭이 무리가 목욕을 하고 있다. 서로 등을 긁어 준다. 한 마리가 나를 보더니 옆자리를 탁탁 쳤다.
+  tone: neutral
+  when: { today: [explore:falls, gather:falls] }
+  repeat: 10
+  choices:
+    - label: 옆에 앉아 등을 내준다
+      check: { base: 62, kind: luck, mods: [{ flag: monkeyDeal, add: 15 }] }
+      ok:
+        text: 작은 손이 등을 긁었다. 거기, 조금 왼쪽. 말하지 않았는데 왼쪽으로 갔다. 종을 넘은 이해였다.
+        fx: [{ mental: 14 }, { inc: monkeyDeal }, { wet: 50 }]
+      fail:
+        text: 등 대신 주머니를 긁었다. 정확히는 털어 갔다.
+        fx: [{ res: { food: -2 } }, { mental: -3 }]
+    - label: 멀리서 물만 긷는다
+      out:
+        text: 서로의 공간을 존중했다. 물 두 통과 평화를 얻었다.
+        fx: [{ res: { water: 2 } }]
+    - label: 먹을 것을 나눈다 (식량 1)
+      need: { res: { food: 1 } }
+      cost: { food: 1 }
+      out:
+        text: 열매 하나를 내밀자 열매 세 개가 돌아왔다. 이 무리는 이자 계산을 할 줄 안다.
+        fx: [{ res: { food: 2 } }, { inc: monkeyDeal }, { mental: 4 }]
+
+- id: Z7
+  cat: Z
+  title: 불어난 물
+  text: 상류에서 우르릉 소리가 났다. 물빛이 흙색으로 바뀌고, 발목이던 물이 무릎이 됐다.
+  tone: bad
+  when: { today: [gather:falls, explore:falls], any: [{ weather: [rain, storm] }, { season: rainy }] }
+  repeat: 6
+  choices:
+    - label: 바위로 뛰어오른다
+      check: { base: 56, kind: physical, mods: [{ has: rope, add: 18 }, { has: boots, add: 10 }] }
+      ok:
+        text: 아슬아슬하게 올라섰다. 방금까지 서 있던 자리로 나무 한 그루가 통째로 지나갔다.
+        fx: [{ wet: 45 }, { mental: -3 }]
+      fail:
+        text: 물에 쓸려 스무 걸음을 내려갔다. 걸음이 아니었지만.
+        fx: [{ wet: 90 }, { warm: -20 }, { hp: -12 }, { status: injury }]
+    - label: 로프를 나무에 걸고 버틴다
+      need: { has: rope }
+      out:
+        text: 로프 하나에 매달려 물이 지나가길 기다렸다. 로프와 나 사이에 우정이 생겼다.
+        fx: [{ wet: 70 }, { warm: -10 }, { found: rope }]
+    - label: 짐을 버리고 달린다
+      out:
+        text: 물통도 열매도 버리고 달렸다. 뒤돌아보니 전부 바다로 가고 있었다. 나만 빼고.
+        fx: [{ wet: 40 }, { res: { water: -3, food: -2 } }]
+
+# ── 대나무숲 ──
+- id: Z8
+  cat: Z
+  title: 우는 숲
+  text: 바람이 불자 대나무들이 서로 몸을 부딪쳐 운다. 딱, 따악, 끼이익. 누군가 숲 저편에서 문을 여닫는 소리 같다.
+  tone: neutral
+  when: { today: [explore:bamboo] }
+  choices:
+    - label: 소리를 따라 들어간다
+      check: { base: 55, kind: luck, mods: [{ has: compass, add: 20 }] }
+      ok:
+        text: 소리가 나던 곳에는 누군가 매달아 놓은 대나무 풍경이 있었다. 오래된 매듭. 이 섬에 먼저 살던 사람의 솜씨다.
+        fx: [{ mental: 6 }, { mat: bamboo, count: 2 }, { res: { materials: 2 } }]
+      fail:
+        text: 사방이 똑같은 푸른 기둥이다. 같은 돌을 네 번 지나쳤다. 다섯 번째에 주저앉았다.
+        fx: [{ hp: -5 }, { mental: -4 }]
+    - label: 죽은 대를 골라 모은다
+      out:
+        text: 마른 대는 가볍고 곧다. 어깨에 메고 나오니 창병이 된 것 같다.
+        fx: [{ mat: bamboo, count: 2 }, { res: { wood: 1 } }]
+    - label: 누워서 하늘을 본다
+      out:
+        text: 푸른 우물 바닥에 누운 것 같았다. 동그란 하늘로 구름이 하나 지나갔다.
+        fx: [{ mental: 9 }, { hp: 2 }]
+
+- id: Z9
+  cat: Z
+  prop: snake
+  title: 대나무와 같은 색
+  text: 대나무 하나를 잡으려다 멈췄다. 마디가 움직였다. 대나무에는 혀가 없다.
+  tone: bad
+  when: { today: [gather:bamboo, explore:bamboo] }
+  repeat: 6
+  choices:
+    - label: 막대로 걷어 낸다
+      check: { base: 60, kind: physical, mods: [{ hasAny: [spear, axe], add: 15 }, { has: boots, add: 8 }] }
+      ok:
+        text: 긴 막대로 살살 걸어 옆 나무에 옮겨 주었다. 뱀이 혀를 날름거렸다. 고맙다는 말은 아닌 것 같다.
+        fx: [{ mental: 3 }]
+      fail:
+        text: 팔목에 두 개의 점. 작고 정확한 점.
+        fx: [{ status: poisoning }, { hp: -8 }]
+    - label: 잡아서 저녁거리로
+      need: { has: knife }
+      check: { base: 52, kind: physical }
+      ok:
+        text: 머리 바로 뒤를 눌렀다. 구우면 닭고기 맛이 난다는 말은 사실이었다. 조금 질긴 닭.
+        fx: [{ res: { food: 2 } }, { found: knife }]
+      fail:
+        text: 뱀이 나보다 먼저 저녁거리를 골랐다.
+        fx: [{ status: poisoning }, { hp: -10 }]
+    - label: 자리를 양보한다
+      out:
+        text: 오늘 이 대나무는 저쪽 것이다. 대나무는 많고 손목은 두 개다.
+        fx: [{ mental: -2 }]
+
+- id: Z10
+  cat: Z
+  title: 하룻밤에 솟은 것
+  text: 어제 비운 자리에 죽순이 무릎까지 올라와 있다. 귀를 대면 자라는 소리가 들린다. 농담이 아니다. 뚜둑, 하고 들린다.
+  tone: good
+  when: { today: [gather:bamboo, explore:bamboo], flagMin: { dryDays: 0 }, season: [rainy, mild] }
+  repeat: 8
+  choices:
+    - label: 전부 캔다
+      out:
+        text: 품에 다 안기지 않을 만큼 캤다. 내일도 솟을까. 모레의 일은 모레의 대나무가 안다.
+        fx: [{ res: { food: 5 } }]
+    - label: 절반은 남겨 둔다
+      out:
+        text: 절반을 남겼다. 며칠 뒤 그 자리는 새 대나무로 빽빽해졌다. 숲에 예금을 들었다.
+        fx: [{ res: { food: 2 } }, { mat: bamboo, count: 2 }, { mental: 3 }]
+
+- id: Z11
+  cat: Z
+  title: 대숲의 은인
+  prop: hermit
+  text: 대나무를 쪼개는 소리가 난다. 바구니를 엮던 노인이 고개를 들었다. 놀라지도 않는다. "칼은 결을 따라 넣어야지. 자네, 손 줘 보게."
+  tone: good
+  when: { today: [gather:bamboo, explore:bamboo], dayMin: 9, noFlag: hermitMet }
+  fx: [{ flag: hermitMet }]
+  choices:
+    - label: 엮는 법을 배운다
+      out:
+        text: 반나절을 배웠다. 손끝이 열 군데 베였고, 바구니 비슷한 것이 하나 나왔다. 노인은 그걸 보고 웃지 않으려 애썼다.
+        fx: [{ gain: fish_trap }, { mental: 8 }]
+    - label: 조개 목걸이를 선물한다
+      need: { has: necklace }
+      out:
+        text: 노인이 목걸이를 오래 만지작거렸다. "손녀가 이런 걸 좋아했지." 다음 날 아침, 노인은 우리 캠프에 와 있었다. 짐을 들고.
+        fx: [{ lose: necklace }, { join: hermit }, { found: necklace }, { mental: 12 }]
+    - label: 섬을 나가는 길을 묻는다
+      out:
+        text: 노인이 새들이 날아가는 쪽을 가리켰다. "저쪽에 사람 사는 섬이 있어. 나는 거기서 도망쳐 왔지. 좋은 곳이야. 나한테만 나빴어."
+        fx: [{ flag: birdWay }, { mental: 5 }]
+
+# ── 등대 곶 ──
+- id: Z12
+  cat: Z
+  prop: lamp
+  scene: lighthouse
+  title: 불 꺼진 등대
+  text: 곶 끝에 등대가 서 있다. 칠은 벗겨지고 문은 녹슬었지만, 무너지지는 않았다. 안으로 들어서자 나선 계단이 어둠 속으로 감겨 올라간다. 책상 위에 일지가 펼쳐져 있다. 마지막 장. '오늘로 무인화. 불은 저절로 켜질 것이라 한다.'
+  tone: good
+  priority: true
+  when: { today: [explore:lighthouse], noArc: light, noFlag: lightOn }
+  choices:
+    - label: 다시 켤 수 있을까 살펴본다
+      out:
+        text: 저절로 켜진다던 불은 꺼진 지 오래다. 계단은 중간이 무너졌고, 렌즈는 소금에 덮였고, 톱니는 녹으로 붙었다. 하나씩이라면, 고칠 수 있을지도 모른다.
+        fx: [{ arc: light, days: 0 }, { mental: 10 }]
+    - label: 오늘 밤 잘 만한 곳인지 본다
+      out:
+        text: 벽은 두껍고 바닥은 말랐다. 등대지기의 침대가 아직 있다. 폭풍이 오면 여기로 오면 되겠다.
+        fx: [{ arc: light, days: 0 }, { mental: 6 }, { res: { materials: 2 } }]
+
+- id: Z13
+  cat: Z
+  scene: lighthouse
+  title: 등대지기의 편지
+  text: 침대 밑에서 편지 묶음이 나왔다. 전부 같은 사람에게 쓴 것이고, 전부 부치지 않았다. 마지막 편지의 날짜는 마지막 일지보다 하루 늦다.
+  tone: neutral
+  when: { today: [gather:lighthouse, explore:lighthouse] }
+  choices:
+    - label: 읽는다
+      out:
+        text: '"불을 끄고 나면 무엇으로 나를 찾아올래요." 마지막 줄이었다. 봉투 안에 마른 꽃 하나와 금화 세 닢이 있었다.'
+        fx: [{ mental: -3 }, { res: { gold: 3 } }, { flag: keeperLetter }]
+    - label: 읽지 않고 품에 넣는다
+      out:
+        text: 육지에 닿으면 부쳐 주기로 했다. 내가 나가야 할 이유가 하나 늘었다.
+        fx: [{ mental: 10 }, { flag: keeperLetter }]
+    - label: 제자리에 둔다
+      out:
+        text: 남의 슬픔은 무거워서 다섯 칸에 들어가지 않는다.
+        fx: [{ mental: 2 }]
+
+- id: Z14
+  cat: Z
+  scene: lighthouse
+  title: 곶에 부딪힌 새
+  text: 등대 벽 아래 새 한 마리가 쓰러져 있다. 다리에 고리가 끼워져 있다. 고리에는 숫자와 전화번호. 누군가 이 새를 기다리고 있다.
+  tone: neutral
+  when: { today: [gather:lighthouse, explore:lighthouse], dayMin: 7 }
+  choices:
+    - label: 돌봐서 날려 보낸다 (물 1, 식량 1)
+      need: { res: { water: 1, food: 1 } }
+      cost: { water: 1, food: 1 }
+      out:
+        text: 다리에 쪽지를 묶어 날렸다. '사람 있음.' 새가 수평선을 넘어갔다. 우편은 느리지만, 가고 있다.
+        fx: [{ inc: rescueLead }, { mental: 8 }, { flag: ringBird }, { moment: 다리에 고리를 단 새에게 쪽지를 묶어 보냈다 }]
+    - label: 고리를 떼어 간직한다
+      out:
+        text: 번호를 외웠다. 전화기가 생기면 제일 먼저 걸어 볼 번호가 두 개가 됐다.
+        fx: [{ mental: 3 }]
+    - label: 저녁거리로 삼는다
+      out:
+        text: 고리가 이에 씹혔다. 전화번호 맛이 났다.
+        fx: [{ res: { food: 2 } }, { mental: -8 }]
+
+- id: Z15
+  cat: Z
+  scene: lighthouse
+  prop: whale
+  title: 곶 앞을 지나는 고래
+  text: 바다가 부풀더니 등이 솟았다. 하나, 둘, 새끼까지 셋. 물기둥이 저녁 해를 받아 금빛으로 흩어진다.
+  tone: good
+  when: { today: [at:lighthouse] }
+  repeat: 12
+  choices:
+    - label: 소리 없이 지켜본다
+      out:
+        text: 고래의 눈이 이쪽을 봤다. 저 눈으로 보면 나도 이 섬의 짐승 중 하나일 것이다. 나쁘지 않은 기분이었다.
+        fx: [{ mental: 14 }]
+    - label: 지나가는 방향을 적어 둔다
+      out:
+        text: 고래들은 남쪽 해류를 탔다. 크고 느린 강이 바다 밑에 흐른다. 배를 띄운다면 저 등을 따라가면 된다.
+        fx: [{ flag: currentKnown }, { mental: 6 }]
+
+- id: Z16
+  cat: Z
+  scene: lighthouse
+  title: 등대 문의 빗장
+  text: 어젯밤에는 열려 있던 안쪽 문이 잠겨 있다. 문 너머에서 무언가 바닥을 긁는다.
+  tone: bad
+  when: { today: [gather:lighthouse], dayMin: 8 }
+  choices:
+    - label: 문을 부순다
+      check: { base: 52, kind: physical, mods: [{ has: axe, add: 25 }] }
+      ok:
+        text: 바람에 닫힌 문이었다. 긁는 소리의 주인은 커다란 야자게. 놈이 지키던 구석에 공구 상자가 있었다.
+        fx: [{ mat: scrap, count: 3 }, { res: { food: 2 } }]
+      fail:
+        text: 어깨가 먼저 부서질 뻔했다. 문은 사십 년을 버틴 문이었다.
+        fx: [{ hp: -7 }]
+    - label: 먹이로 꾀어낸다 (식량 1)
+      need: { res: { food: 1 } }
+      cost: { food: 1 }
+      out:
+        text: 문틈으로 열매를 밀어 넣자 집게발 하나가 나와 문고리를 돌렸다. 똑똑한 게다. 공구 상자와 열매를 바꿨다.
+        fx: [{ mat: scrap, count: 3 }, { mental: 6 }]
+    - label: 모른 척한다
+      out:
+        text: 위층에서 일했다. 긁는 소리는 저녁까지 계속됐다. 나중에는 조금 정이 들었다.
+        fx: [{ mental: -2 }]
+
+# ── 동굴의 주인 ──
+- id: Z17
+  cat: Z
+  scene: cave
+  title: 동굴이 집이 된 날
+  text: 돌아와 불씨를 살피고, 말린 생선을 걸고, 늘 앉던 바위에 앉았다. 그러다 깨달았다. '돌아와'라고 생각했다. 나는 동굴을 집이라고 부르고 있다.
+  tone: good
+  time: morning
+  priority: true
+  repeat: 5
+  when: { flagMin: { slept_cave: 7 }, peopleMax: 1, dayMin: 22, noArc: home }
+  choices:
+    - label: 여기서 살아 보자
+      out:
+        text: 벽의 빗금 옆에 내 빗금을 긋기 시작했다. 사흘 뒤면 보급선이 앞바다를 지난다. 그때 확실히 하자.
+        fx: [{ flag: caveHome }, { arc: home, days: 3 }, { mental: 12 }]
+    - label: 아니다. 나는 돌아갈 사람이다
+      out:
+        text: 빗금을 긋던 손을 멈췄다. 저 수평선 너머에 아직 내 자리가 있다. 있을 것이다.
+        fx: [{ mental: 5 }]
+
+# ── 갈림길 ──
+- id: Z18
+  cat: Z
+  scene: camp
+  title: 떠날 것인가, 남을 것인가
+  text: 모닥불 앞에서 그 이야기가 나왔다. 집이 생기고, 불이 있고, 먹을 것이 있다. 이쯤에서 정해야 한다. 우리는 이 섬을 나가려는 사람들인가, 이 섬에 살려는 사람들인가.
+  tone: neutral
+  priority: true
+  repeat: 11
+  when: { dayMin: 14, facility: hut, noArc: [heli, ship, village, home, star, raid, diner] }
+  choices:
+    - label: 떠날 준비에 힘을 모은다
+      out:
+        text: 수평선 쪽으로 자리를 옮겨 앉았다. 앞으로는 저쪽을 보며 밥을 먹기로 했다. 신호와 배, 거기에 먼저 손을 보탠다.
+        fx: [{ path: escape }, { mental: 5 }]
+    - label: 살 만한 곳으로 만들어 간다
+      out:
+        text: 땅을 골랐다. 여기는 밭, 저기는 창고, 저쪽은 나중에. '나중에'라는 말이 섬에서 처음 나왔다.
+        fx: [{ path: settle }, { allMental: 6 }, { trust: 3 }]
+    - label: 아직은 둘 다
+      out:
+        text: 한 손으로는 벽을 세우고 한 손으로는 수평선에 손을 흔들기로 했다. 바쁘겠지만, 손이 두 개인 건 그런 이유일 것이다.
+        fx: [{ path: none }, { mental: 3 }]

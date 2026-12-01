@@ -1,0 +1,420 @@
+# M. 먹고 사는 일: 불과 냄비, 라면과 생일, 그리고 식당
+
+- id: M1
+  cat: M
+  prop: pot
+  scene: camp
+  title: 라면 냄새
+  text: 물이 끓고 스프를 털어 넣는 순간, 섬 전체가 조용해졌다. 덤불이 흔들린다. 하나, 둘, 셋. 원숭이들이 냄새를 맡고 왔다.
+  tone: neutral
+  when: { today: [cook:ramen, cook:ramen_sea, cook:ramen_rice] }
+  repeat: 6
+  choices:
+    - label: 한 젓가락씩 나눠 준다
+      out:
+        text: 원숭이가 면을 후루룩 빨아들였다. 그리고 나를 다시 봤다. 존경의 눈이었다.
+        fx: [{ hunger: -8 }, { inc: monkeyDeal }, { mental: 5 }, { found: ramen }]
+    - label: 냄비를 끌어안고 먹는다
+      check: { base: 60, kind: physical }
+      ok:
+        text: 뜨거운 냄비를 안고 등을 돌렸다. 배는 데었지만 국물은 지켰다.
+        fx: [{ mental: 4 }, { hp: -2 }]
+      fail:
+        text: 한 놈이 시선을 끌고 한 놈이 냄비를 엎었다. 완벽한 작전이었다. 모래 맛 라면을 먹었다.
+        fx: [{ hunger: -20 }, { mental: -6 }]
+    - label: 고추장을 듬뿍 푼 한 젓가락을 던져 준다
+      need: { has: gochujang }
+      use: gochujang
+      out:
+        text: 원숭이가 먹고, 멈추고, 펄쩍 뛰고, 물가로 달려갔다. 그리고 울면서 다시 왔다. 손을 내밀며.
+        fx: [{ inc: monkeyDeal }, { mental: 8 }, { found: gochujang }]
+
+- id: M2
+  cat: M
+  scene: camp
+  title: 생일
+  text: 날짜를 세다 알았다. 오늘이 내 생일이다. 아무도 모른다. 파도도 모르는 것 같다.
+  tone: neutral
+  when: { dayMin: 8, chance: 0.25 }
+  choices:
+    - label: 조개를 넣고 미역국을 끓인다
+      need: { res: { food: 1, water: 1 }, fire: true, hasAny: [pot, clay_pot] }
+      cost: { food: 1, water: 1 }
+      out:
+        text: 바위에서 뜯은 것이 미역인지는 확실하지 않다. 국물을 마시자 부엌에 서 있던 등이 떠올랐다. 미역이 맞는 것 같다.
+        fx: [{ mental: 20 }, { warm: 22 }, { hunger: 30 }, { moment: 섬에서 끓인 생일 미역국 }]
+    - label: 동료들에게 말한다
+      need: { people: 2 }
+      out:
+        text: 다들 잠깐 사라졌다가 돌아왔다. 코코넛 껍질에 꽃을 꽂고 나뭇가지 초를 세워서. 노래는 음정이 다 달랐다.
+        fx: [{ allMental: 12 }, { trust: 8 }, { moment: 코코넛 케이크로 생일을 축하받았다 }]
+    - label: 컵라면 하나를 나에게 선물한다
+      need: { res: { ramen: 1 } }
+      cost: { ramen: 1 }
+      out:
+        text: 뚜껑에 나뭇가지를 꽂고 후 불었다. 소원은 비밀이다. 다들 아는 그 소원이다.
+        fx: [{ mental: 16 }, { hunger: 35 }]
+    - label: 그냥 지나간다
+      out:
+        text: 한 살 더 먹었다. 오늘 먹은 것 중 제일 배부른 것이었다.
+        fx: [{ mental: -5 }]
+
+- id: M3
+  cat: M
+  scene: camp
+  title: 날것의 유혹
+  text: 배가 고프다. 잡아 온 것이 눈앞에 있고 불은 없다. 육지에서는 이걸 회라고 부르고 돈을 받는다.
+  tone: neutral
+  when: { res: { food: 1 }, fire: false, noFacility: [smoker, stove], dayMin: 2 }
+  repeat: 5
+  choices:
+    - label: 회로 먹는다
+      check: { base: 58, kind: luck, mods: [{ has: knife, add: 12 }, { has: salt, add: 12 }, { job: chef, add: 15 }] }
+      ok:
+        text: 혀에 닿자 바다가 열렸다. 간장이 있었다면 눈물이 났을 것이다.
+        fx: [{ res: { food: -1 } }, { hunger: 34 }, { mental: 6 }]
+      fail:
+        text: 맛은 있었다. 세 시간 뒤, 배 속에서 물고기가 다시 헤엄치기 시작했다.
+        fx: [{ res: { food: -1 } }, { hunger: 20 }, { status: poisoning }]
+    - label: 햇볕에 말려 둔다
+      need: { weather: [sunny, hot] }
+      out:
+        text: 바위에 널었다. 저녁에는 육포 비슷한 것이 됐다. 씹는 데 저녁이 다 갔다.
+        fx: [{ hunger: 16 }, { res: { food: 1 } }]
+    - label: 참는다
+      out:
+        text: 참았다. 배 속에서 항의가 있었지만 병원이 없는 섬에서는 겁이 곧 지혜다.
+        fx: [{ mental: -2 }]
+
+- id: M4
+  cat: M
+  scene: camp
+  title: 커피 한 잔의 사치
+  text: 아침 안개 사이로 해가 올라온다. 주머니 속에서 노란 봉지가 바스락거렸다. 믹스커피. 오늘이 그날인가.
+  tone: good
+  time: morning
+  when: { has: coffee, fire: true, res: { water: 1 } }
+  repeat: 6
+  choices:
+    - label: 한 봉지 탄다 (물 1)
+      use: coffee
+      cost: { water: 1 }
+      out:
+        text: 봉지를 접어 저었다. 한 모금에 사무실과 지하철과 월요일이 한꺼번에 지나갔다. 조금 그리웠다. 아주 조금.
+        fx: [{ mental: 12 }, { warm: 14 }, { actions: 0.5 }, { found: coffee }]
+    - label: 다 같이 나눠 마신다 (물 1)
+      need: { people: 2 }
+      use: coffee
+      cost: { water: 1 }
+      out:
+        text: 한 잔을 돌려 마셨다. 한 사람에 두 모금. 마지막 사람이 컵 바닥을 핥았고, 아무도 웃지 않았다. 다 이해했다.
+        fx: [{ allMental: 7 }, { trust: 6 }, { found: coffee }]
+    - label: 아낀다
+      out:
+        text: 봉지를 도로 넣었다. 냄새만 맡았다. 냄새는 줄지 않는다.
+        fx: [{ mental: 2 }]
+
+- id: M5
+  cat: M
+  scene: camp
+  title: 요리 대결
+  text: '{actor}이(가) 국자를 들고 나섰다. "솔직히 말하면 제가 더 잘합니다." 캠프에 긴장이 흘렀다.'
+  tone: good
+  actor: any
+  when: { people: 2, dishesMin: 2, res: { food: 2 }, fire: true }
+  repeat: 9
+  choices:
+    - label: 받아들인다 (식량 2)
+      cost: { food: 2 }
+      check: { base: 45, kind: normal, mods: [{ job: chef, add: 30 }, { dishesMin: 5, add: 15 }, { has: gochujang, add: 10 }] }
+      ok:
+        text: 심사 위원 전원이 내 접시를 먼저 비웠다. {actor}은(는) 레시피를 물었고, 나는 비밀이라고 했다. 소금이다.
+        fx: [{ allMental: 8 }, { hunger: 24 }, { leadership: 5 }, { actorTrust: 5 }]
+      fail:
+        text: 완패했다. {actor}의 국은 바다를 담았고, 내 국은 바닷물을 담았다.
+        fx: [{ allMental: 9 }, { hunger: 22 }, { actorTrust: 10 }]
+    - label: 같이 만들자고 한다 (식량 2)
+      cost: { food: 2 }
+      out:
+        text: 둘이 나란히 불 앞에 섰다. 간을 보다가 반을 먹었다. 나머지 반으로도 충분했다.
+        fx: [{ allMental: 8 }, { hunger: 22 }, { trust: 8 }]
+    - label: 오늘은 배급제라고 한다
+      out:
+        text: 국자가 천천히 내려갔다. 맞는 말이었지만 재미없는 말이었다.
+        fx: [{ actorTrust: -5 }, { compMental: -3 }]
+
+- id: M6
+  cat: M
+  scene: camp
+  title: 냄비가 샌다
+  text: 물을 붓는데 바닥에서 치익 소리가 난다. 냄비에 실금이 갔다. 섬에서 냄비가 샌다는 건, 지붕이 새는 것과 같은 급의 재난이다.
+  tone: bad
+  when: { has: pot, dishesMin: 3, dayMin: 9 }
+  choices:
+    - label: 청테이프로 막는다
+      need: { has: duct_tape }
+      use: duct_tape
+      out:
+        text: 청테이프가 불을 만나 기묘한 냄새를 냈다. 물은 새지 않았다. 건강에는 안 좋을 것 같다.
+        fx: [{ found: duct_tape }, { mental: 2 }]
+    - label: 찰흙을 발라 굽는다
+      need: { mat: { clay: 1 } }
+      out:
+        text: 금 간 자리에 찰흙을 바르고 천천히 구웠다. 쇠와 흙이 한 몸이 됐다. 조금 못생겨졌지만 새것보다 믿음직하다.
+        fx: [{ mat: clay, count: -1 }, { mental: 5 }]
+    - label: 송진으로 메운다
+      need: { mat: { resin: 1 } }
+      out:
+        text: 끓일 때마다 솔향이 났다. 모든 요리가 조금씩 숲 맛이 됐다.
+        fx: [{ mat: resin, count: -1 }, { mental: 3 }]
+    - label: 두드려서 좁힌다
+      check: { base: 45, kind: physical }
+      ok:
+        text: 돌로 살살 두드렸다. 금이 다물렸다. 손목시계 장인이 된 기분이다.
+        fx: [{ mental: 4 }]
+      fail:
+        text: 마지막 한 번이 과했다. 냄비가 둘이 됐다. 둘 다 냄비가 아니다.
+        fx: [{ lose: pot }, { mental: -10 }, { mat: scrap, count: 2 }]
+
+- id: M7
+  cat: M
+  scene: camp
+  title: 몰래 먹은 밤
+  text: '"어젯밤에 무슨 냄새 나지 않았어요?" {actor}의 말에 다들 고개를 들었다. 내 손톱 밑에는 아직 스프 가루가 남아 있다.'
+  tone: bad
+  actor: any
+  when: { people: 2, flag: secretMeal }
+  repeat: 6
+  weight: 5
+  choices:
+    - label: 사실대로 말하고 사과한다
+      out:
+        text: 긴 침묵 끝에 누군가 말했다. "다음엔 국물이라도." 용서 같기도 하고 주문 같기도 했다.
+        fx: [{ unflag: secretMeal }, { trust: 2 }, { leadership: 2 }, { mental: -3 }]
+    - label: 원숭이 탓을 한다
+      check: { base: 40, kind: social }
+      ok:
+        text: 다들 덤불 쪽을 노려봤다. 원숭이가 억울한 얼굴로 나를 봤다. 저 눈을 오래 기억할 것 같다.
+        fx: [{ unflag: secretMeal }, { mental: -4 }]
+      fail:
+        text: 원숭이가 빈 컵라면 용기를 들고 나타났다. 내 이름이 적혀 있었다. 왜 이름을 적었을까.
+        fx: [{ unflag: secretMeal }, { trust: -12 }, { leadership: -6 }]
+    - label: 남은 라면을 전부 내놓는다
+      need: { res: { ramen: 2 } }
+      cost: { ramen: 2 }
+      out:
+        text: 남은 것을 모두의 것으로 했다. 그날 저녁 국물은 짰다. 누가 울었던 것 같다.
+        fx: [{ unflag: secretMeal }, { trust: 10 }, { leadership: 5 }, { hunger: 20 }]
+
+- id: M8
+  cat: M
+  scene: camp
+  title: 멧돼지의 방문
+  prop: boar
+  text: 식량 더미가 들썩인다. 엄니가 먼저 보이고, 그다음 덩치가 보였다. 냄새를 따라온 손님이다. 예의는 없다.
+  tone: bad
+  when: { res: { food: 5 }, noFacility: fence, bed: camp, dayMin: 6 }
+  repeat: 7
+  choices:
+    - label: 창으로 막아선다
+      need: { has: spear }
+      check: { base: 58, kind: physical, mods: [{ has: hide_vest, add: 12 }, { people: 3, add: 10 }] }
+      ok:
+        text: 창끝이 정확히 들어갔다. 섬이 조용해졌다. 고기와 가죽. 미안하다고, 그리고 잘 먹겠다고 말했다.
+        fx: [{ res: { food: 6 } }, { mat: hide, count: 2 }, { mental: 6 }, { found: spear }, { if: { has: hide_vest }, fx: [{ found: hide_vest }] }, { moment: 창 한 자루로 멧돼지를 잡았다 }]
+      fail:
+        text: 창이 부러졌다. 멧돼지가 부러진 창과 나를 번갈아 봤다. 나를 골랐다.
+        fx: [{ status: injury }, { hp: -12 }, { res: { food: -3 } }, { lose: spear }]
+    - label: 폭죽을 터뜨린다
+      need: { has: firework }
+      use: firework
+      out:
+        text: 밤하늘에 국화꽃이 피었다. 멧돼지는 태어나서 가장 빨리 달렸다. 우리는 잠깐 하늘을 봤다. 예뻤다.
+        fx: [{ mental: 10 }, { found: firework }]
+    - label: 횃불을 휘두른다
+      need: { hasAny: [torch, lighter] }
+      check: { base: 65, kind: physical, mods: [{ has: torch, add: 15 }] }
+      ok:
+        text: 불꽃이 코앞을 스치자 멧돼지가 물러섰다. 물러서면서도 감자 비슷한 걸 하나 물고 갔다.
+        fx: [{ res: { food: -1 } }, { if: { has: torch }, fx: [{ found: torch }] }]
+      fail:
+        text: 멧돼지는 불을 무서워하지 않는 개체였다. 세상에는 개성이 있다.
+        fx: [{ res: { food: -4 } }, { hp: -6 }]
+    - label: 식량을 한쪽에 던져 유인한다 (식량 2)
+      need: { res: { food: 2 } }
+      cost: { food: 2 }
+      out:
+        text: 통행세를 냈다. 멧돼지는 영수증 없이 돌아갔다.
+        fx: [{ mental: -2 }]
+    - label: 숨어서 지켜본다
+      out:
+        text: 나무 뒤에서 우리의 일주일이 사라지는 소리를 들었다. 아주 맛있게 먹었다.
+        fx: [{ res: { food: -5 } }, { mental: -6 }]
+
+- id: M9
+  cat: M
+  scene: camp
+  title: 덫에 걸린 것
+  text: 올무가 팽팽하게 당겨져 있다. 파닥이는 소리. 다가가 보니 무지갯빛 깃털의 새 한 마리가 나를 올려다본다.
+  tone: neutral
+  time: morning
+  when: { has: snare }
+  repeat: 8
+  choices:
+    - label: 잡아서 저녁으로 삼는다
+      out:
+        text: 깃털을 뽑는 동안 아무 생각도 하지 않으려 했다. 고기는 질기고 고소했다.
+        fx: [{ res: { food: 3 } }, { mental: -2 }, { found: snare }]
+    - label: 풀어 준다
+      out:
+        text: 매듭을 풀자 새가 머리 위를 한 바퀴 돌고 북동쪽으로 날아갔다. 언제나 같은 쪽이다. 저기에 무언가 있다.
+        fx: [{ mental: 8 }, { flag: birdWay }]
+    - label: 길들여 본다
+      check: { base: 40, kind: luck, mods: [{ pet: cat, add: -25 }, { has: fish_trap, add: 15 }] }
+      ok:
+        text: 사흘을 먹이를 줬더니 어깨에 앉았다. 비가 오기 전이면 꼭 먼저 운다. 일기 예보관이 생겼다.
+        fx: [{ mental: 12 }, { res: { food: -1 } }, { flag: weatherBird }, { if: { has: fish_trap }, fx: [{ found: fish_trap }] }]
+      fail:
+        text: 손가락을 물고 날아갔다. 피 맛을 본 새가 됐다.
+        fx: [{ hp: -2 }]
+
+- id: M10
+  cat: M
+  scene: camp
+  title: 찬장의 개미
+  text: 식량 자루에서 까만 줄이 흘러나와 숲까지 이어진다. 개미들이 조직적으로 이사를 하고 있다. 우리 식량과 함께.
+  tone: bad
+  when: { res: { food: 4 }, noFacility: [storehouse], season: [mild, dry] }
+  repeat: 9
+  choices:
+    - label: 자루를 물 위에 띄워 둔다
+      need: { hasAny: [pot, water_jug, clay_pot] }
+      out:
+        text: 그릇에 물을 채우고 가운데 자루를 놓았다. 개미들이 해자 앞에서 회의를 열었다.
+        fx: [{ mental: 4 }]
+    - label: 꿀풀을 놓아 꾀어낸다
+      need: { zone: jungle }
+      check: { base: 60, kind: luck }
+      ok:
+        text: 개미 행렬이 방향을 틀었다. 이사는 계속된다. 우리 집만 빼고.
+        fx: [{ mental: 3 }]
+      fail:
+        text: 꿀풀을 따라 다른 개미 떼가 왔다. 두 왕국이 우리 식량 위에서 만났다.
+        fx: [{ res: { food: -3 } }]
+    - label: 개미째 털어 먹는다
+      out:
+        text: 톡톡 터지며 신맛이 났다. 단백질이라고 생각하면 단백질이다.
+        fx: [{ res: { food: -1 } }, { hunger: 10 }, { mental: -4 }]
+
+- id: M11
+  cat: M
+  scene: camp
+  title: 그리운 맛
+  text: 누군가 말했다. "떡볶이." 침묵. "순대." 긴 침묵. "튀김은 국물에." 누군가 벌떡 일어나 바다 쪽으로 걸어갔다.
+  tone: neutral
+  when: { people: 2, dayMin: 10 }
+  choices:
+    - label: 있는 걸로 비슷하게 만들어 본다 (식량 2)
+      need: { res: { food: 2 }, fire: true }
+      cost: { food: 2 }
+      check: { base: 50, kind: normal, mods: [{ has: gochujang, add: 35 }, { job: chef, add: 20 }] }
+      ok:
+        text: 죽순을 썰어 떡이라고 우겼다. 한 입 먹고 다들 눈을 감았다. 눈을 감으면, 비슷했다.
+        fx: [{ allMental: 14 }, { trust: 6 }, { hunger: 22 }]
+      fail:
+        text: 떡볶이와 닮은 점은 빨갛다는 것뿐이었다. 왜 빨간지는 알 수 없었다.
+        fx: [{ allMental: 3 }, { hunger: 14 }]
+    - label: 돌아가면 먹을 것을 순서대로 정한다
+      out:
+        text: 일 번 떡볶이, 이 번 냉면, 삼 번에서 다툼이 났다. 돌아가야 할 이유가 서른두 개 생겼다.
+        fx: [{ allMental: 8 }]
+    - label: 금지어로 정한다
+      out:
+        text: 그날부터 '떡'으로 시작하는 말은 하지 않기로 했다. 꿈에서는 다들 어겼다.
+        fx: [{ compMental: -3 }, { leadership: 1 }]
+
+# ── 식당 ──
+- id: M20
+  cat: M
+  scene: camp
+  title: 간판을 걸까
+  text: 저녁을 먹고 배를 두드리며 누웠다. 하늘에 대고 말이 먼저 나왔다. "이 정도면… 돈 받아도 되겠는데." 농담이었는데, 웃음이 나오지 않았다. 진심이었다.
+  tone: good
+  priority: true
+  repeat: 6
+  when: { dishesMin: 6, facility: [stove, hut], dayMin: 18, noArc: diner }
+  choices:
+    - label: 열자. 이 섬에 식당을
+      out:
+        text: 바람이 좋은 철이면 요트들이 앞바다를 지난다고 했다. 닷새 뒤. 그때까지 간판과 식탁과 메뉴를 마련하기로 했다.
+        fx: [{ arc: diner, days: 5 }, { allMental: 10 }, { leadership: 3 }]
+    - label: 아직은 우리 먹기도 바쁘다
+      out:
+        text: 웃고 넘겼다. 하지만 그날 밤 꿈에 간판이 나왔다. 글씨체까지 정해져 있었다.
+        fx: [{ mental: 4 }]
+
+- id: M21
+  cat: M
+  prop: ship
+  scene: beach
+  title: 첫 손님
+  text: 하얀 요트가 닻을 내렸다. 선글라스를 낀 노부부가 모래를 밟고 걸어온다. "간판을 보고 왔는데, 정말로 영업하시나요?"
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 제일 자신 있는 것을 낸다
+      check:
+        base: 38
+        kind: normal
+        mods:
+          - { job: chef, add: 18 }
+          - { dishesMin: 8, add: 12 }
+          - { prep: diner.stock, add: 14 }
+          - { prep: diner.tables, add: 10 }
+          - { prep: diner.menu, add: 8 }
+          - { prep: diner.sign, add: 6 }
+          - { has: gochujang, add: 8 }
+      ok:
+        text: 노부부는 말없이 그릇을 비웠다. 할머니가 숟가락을 내려놓고 말했다. "여기는 별이 몇 개예요?" 밤하늘을 가리켰다. 저거 전부요.
+        fx: [{ ending: diner }]
+      fail:
+        text: 할아버지가 조심스럽게 물었다. "혹시… 구조가 필요하신 건 아닌가요?" 필요하다고 했다. 요리로는 못 이긴 하루였다.
+        fx: [{ chain: M22, delay: 0 }]
+    - label: 라면을 끓여 낸다 (컵라면 2, 물 2)
+      need: { res: { ramen: 2, water: 2 } }
+      cost: { ramen: 2, water: 2 }
+      out:
+        text: 섬에서 먹는 라면이 세상에서 제일 맛있다는 걸, 요트를 타는 사람들도 처음 알았다. 할아버지는 국물까지 마시고 명함을 두고 갔다. 유명한 평론가였다.
+        fx: [{ found: ramen }, { moment: 첫 손님에게 낸 라면이 평론가를 울렸다 }, { ending: diner }]
+    - label: 태워 달라고 한다
+      out:
+        text: 노부부는 놀라지 않았다. "그럴 줄 알았어요. 짐은 그게 다예요?" 간판을 내려 품에 안고 탔다.
+        fx: [{ ending: rescue }]
+
+- id: M22
+  cat: M
+  prop: ship
+  scene: beach
+  title: 요트 위의 빈자리
+  text: 노부부가 요트를 가리켰다. 자리는 넉넉하다. 파도는 잔잔하다. 식당은 하루 만에 폐업할 수도 있고, 하루 더 열 수도 있다.
+  tone: good
+  time: morning
+  trigger: true
+  choices:
+    - label: 함께 탄다
+      out:
+        text: 화덕에 물을 부어 불을 껐다. 마지막 김이 오래 올랐다. 다음에 오는 조난자를 위해 메뉴판은 두고 왔다.
+        fx: [{ ending: rescue }]
+    - label: 한 접시만 더 드시고 가라고 한다
+      check: { base: 55, kind: social, mods: [{ job: chef, add: 15 }, { prep: diner.stock, add: 10 }] }
+      ok:
+        text: 두 번째 접시는 달랐다. 긴장이 빠지고 바다가 들어갔다. 할머니가 빙긋 웃었다. "내년에도 열려 있을까요?" 열려 있을 것이다.
+        fx: [{ ending: diner }]
+      fail:
+        text: 할머니가 손을 잡았다. "맛은 괜찮았어요. 그런데 손이 너무 말랐어요." 그 말에 다리가 풀렸다. 요트에 올랐다.
+        fx: [{ ending: rescue }]
+    - label: 손을 흔들어 보낸다
+      out:
+        text: 요트가 멀어졌다. 간판을 떼지는 않았다. 언젠가 또 누군가 볼 것이다.
+        fx: [{ endArc: diner }, { res: { food: 4, water: 4 } }, { gain: random }]

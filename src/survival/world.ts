@@ -8,7 +8,7 @@ import type { Weather, ZoneId } from '../content/types';
 import { type CompanionJob, ZONE_EMOJI, ZONE_NAMES, type RunState } from './state';
 
 export type PlaceId = 'camp' | ZoneId;
-export const PLACE_IDS: PlaceId[] = ['camp', 'beach', 'palm', 'jungle', 'cave', 'peak', 'wreck'];
+export const PLACE_IDS: PlaceId[] = ['camp', 'beach', 'palm', 'jungle', 'cave', 'peak', 'wreck', 'mangrove', 'falls', 'bamboo', 'lighthouse'];
 
 export const PLACE_NAMES: Record<PlaceId, string> = { camp: '캠프', ...ZONE_NAMES };
 export const PLACE_EMOJI: Record<PlaceId, string> = { camp: '🏕️', ...ZONE_EMOJI };
@@ -22,12 +22,16 @@ export const PLACE_TO: Record<PlaceId, string> = {
   cave: '동굴로',
   peak: '산 정상으로',
   wreck: '난파선으로',
+  mangrove: '맹그로브 숲으로',
+  falls: '폭포로',
+  bamboo: '대나무숲으로',
+  lighthouse: '등대 곶으로',
 };
 
 /** 일을 맡긴 동료가 낮 동안 가 있는 곳 (지도에 표시) */
 export function jobPlace(s: RunState, job: CompanionJob): PlaceId | null {
   if (job === 'water') return s.zones.palm.found ? 'palm' : 'beach';
-  if (job === 'food') return 'beach';
+  if (job === 'food') return s.zones.mangrove?.found ? 'mangrove' : 'beach';
   if (job === 'wood') return s.zones.jungle.found ? 'jungle' : s.zones.palm.found ? 'palm' : 'beach';
   return null;
 }
@@ -49,6 +53,16 @@ export const ITEM_USE_AT: Record<string, [PlaceId[], string]> = {
   smartphone: [['peak'], '섬에서 가장 높은 곳이라면 신호가 뜰지도'],
   encyclopedia: [['jungle'], '먹을 수 있는 열매를 구별한다'],
   rope: [['palm', 'peak'], '야자나무를 안전하게 타고, 산 정상 길 내기가 쉬워진다'],
+  snorkel: [['beach', 'wreck'], '얕은 바다에 잠수해 성게·전복을 줍는다'],
+  net: [['camp'], '저녁마다 물가에 쳐 두면 밤사이 물고기가 든다'],
+  fish_trap: [['camp'], '갯골에 담가 두면 밤사이 물고기가 든다'],
+  snare: [['camp'], '짐승 길목에 놓으면 밤사이 새나 들쥐가 걸린다'],
+  binoculars: [['peak', 'lighthouse'], '수평선을 더 멀리 살핀다 (신호 +1 더)'],
+  compass: [['jungle', 'peak'], '안개 속에서도 길을 잃지 않는다'],
+  boots: [['jungle', 'peak'], '숲길·바윗길을 빠르게 걷는다'],
+  burner: [['camp', 'beach', 'cave', 'falls'], '비가 와도 어디서든 불을 쓴다 (요리)'],
+  spear: [['beach', 'jungle'], '얕은 물의 물고기를 찌르고, 짐승을 막는다'],
+  torch: [['cave'], '동굴을 밝히고 짐승을 쫓는다'],
 };
 
 /** 행동 화면에 보여 주는 한 줄 묘사 */
@@ -60,9 +74,13 @@ export const PLACE_DESC: Record<PlaceId, string> = {
   cave: '서늘한 바위굴. 물방울 소리가 울리고, 안쪽은 칠흑이다.',
   peak: '섬에서 가장 높은 바위 언덕. 수평선이 한눈에 보인다.',
   wreck: '갯바위에 걸린 녹슨 배. 썰물 때는 걸어서, 밀물 때는 헤엄쳐 간다.',
+  mangrove: '뿌리가 거미 다리처럼 얽힌 갯벌 숲. 진흙 속에 먹을 것이 많고, 진흙은 구워 쓸 수도 있다.',
+  falls: '바위벽을 타고 물이 쏟아진다. 마르지 않는 단물, 그리고 등골이 서늘한 물안개.',
+  bamboo: '바람이 불 때마다 서로 부딪쳐 우는 푸른 장대들. 곧고 가볍고 질기다.',
+  lighthouse: '곶 끝에 불 꺼진 등대가 서 있다. 문은 녹슬었지만 벽은 아직 바람을 막는다.',
 };
 
-export type Terrain ='sand' | 'forest' | 'rock' | 'climb' | 'surf';
+export type Terrain = 'sand' | 'forest' | 'rock' | 'climb' | 'surf';
 
 export interface Trail {
   a: PlaceId;
@@ -81,6 +99,13 @@ export const TRAILS: Trail[] = [
   { a: 'jungle', b: 'cave', min: 40, terrain: 'forest' },
   { a: 'jungle', b: 'peak', min: 75, terrain: 'climb' },
   { a: 'cave', b: 'peak', min: 50, terrain: 'rock' },
+  { a: 'palm', b: 'mangrove', min: 30, terrain: 'sand' },
+  { a: 'mangrove', b: 'jungle', min: 45, terrain: 'forest' },
+  { a: 'jungle', b: 'falls', min: 30, terrain: 'forest' },
+  { a: 'falls', b: 'peak', min: 60, terrain: 'climb' },
+  { a: 'cave', b: 'bamboo', min: 35, terrain: 'forest' },
+  { a: 'bamboo', b: 'peak', min: 45, terrain: 'rock' },
+  { a: 'palm', b: 'lighthouse', min: 60, terrain: 'rock' },
 ];
 
 /**
@@ -95,6 +120,10 @@ export const PLACE_POS: Record<PlaceId, [number, number]> = {
   jungle: [0.63, 0.44],
   cave: [0.86, 0.54],
   peak: [0.71, 0.18],
+  mangrove: [0.69, 0.74],
+  falls: [0.54, 0.27],
+  bamboo: [0.87, 0.31],
+  lighthouse: [0.33, 0.36],
 };
 
 export function placePos(p: PlaceId, layout: number): [number, number] {
@@ -154,7 +183,7 @@ export function isDark(min: number): boolean {
 // ─────────────── 길 찾기 ───────────────
 
 export function isKnown(s: RunState, p: PlaceId): boolean {
-  return p === 'camp' || s.zones[p].found;
+  return p === 'camp' || !!s.zones[p]?.found;
 }
 
 export function trailBetween(a: PlaceId, b: PlaceId): Trail | undefined {
@@ -174,7 +203,10 @@ export function walkFactor(s: RunState, terrain: Terrain, atMin: number): number
   if (w === 'fog') f *= terrain === 'sand' ? 1.1 : 1.35;
   if (w === 'hot') f *= terrain === 'climb' ? 1.25 : 1.1;
   const p = s.people[0];
+  if (w === 'fog' && s.items.some((it) => it.id === 'compass')) f /= terrain === 'sand' ? 1.05 : 1.2;
+  if (terrain !== 'sand' && terrain !== 'surf' && s.items.some((it) => it.id === 'boots')) f *= 0.8;
   if (p.statuses.some((st) => st.id === 'injury')) f *= 1.4;
+  if (p.statuses.some((st) => st.id === 'hypothermia')) f *= 1.25;
   if ((s.flags.sprain ?? -1) >= s.day) f *= 1.6;
   if (p.health < 30) f *= 1.25;
   if (p.thirst < 15 || p.hunger < 15) f *= 1.15;
@@ -231,10 +263,10 @@ export const WEATHER_SHIFTS: Record<Weather, [Weather, number, number, number, s
 export const WEATHER_HINT: Record<Weather, string> = {
   sunny: '해가 쨍하다. 손거울 신호가 잘 보인다.',
   cloudy: '선선하다. 일하기 좋은 날.',
-  rain: '길이 미끄럽다 (숲길 +25%). 목은 덜 마르고, 빗물받이가 찬다.',
-  storm: '비바람 속 이동은 1.5배, 갯바위 길은 위험하다. 채집량 반토막.',
+  rain: '길이 미끄럽다 (숲길 +25%). 밖에서 일하면 옷이 젖어 체온이 떨어진다. 목은 덜 마르고, 빗물받이가 찬다.',
+  storm: '비바람 속 이동은 1.5배, 갯바위 길은 위험하다. 흠뻑 젖고 밤이 매섭게 춥다 — 지붕이 없으면 동굴이라도 찾자.',
   hot: '땡볕. 목이 1.6배 빨리 마른다. 한낮에 힘든 일을 하면 쓰러질 수 있다.',
-  fog: '앞이 안 보인다. 숲길 +35%, 탐험이 어렵고 신호는 소용없다.',
+  fog: '앞이 안 보인다. 숲길 +35%, 탐험이 어렵고 신호는 소용없다. 축축한 밤이라 으슬으슬하다.',
 };
 
 export function tideName(day: number, min: number): { name: string; low: boolean; high: boolean } {

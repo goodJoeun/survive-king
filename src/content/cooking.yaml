@@ -1,0 +1,245 @@
+# 요리: 불이 있으면 챙겨 온 것과 섬에서 얻은 것으로 끼니를 만든다 (src/survival/cook.ts)
+# cost 는 한 사람 몫(일행 수만큼 든다), mats·use 는 한 번에. 땔감은 끼니마다 1 (버너·화덕이면 들지 않는다).
+# pot: 냄비가 있어야 한다 / need: 안 맞으면 메뉴에 나오지 않는다 / solo: 동료가 있을 때 혼자 몰래 먹을 수 있다
+# hunger·thirst·mental·warmth·hp 는 한 사람이 얻는 값. 저녁(17시 이후)에 warmth 15 이상을 먹으면 그날 밤이 조금 따뜻하다.
+# text: 차례로 돌려 쓰는 문장. {n} 은 사람 수
+
+- id: ramen
+  name: 컵라면 끓여 먹기
+  emoji: "🍜"
+  desc: 챙겨 온 라면에 끓는 물. 생으로 부숴 먹는 것과는 다른 음식이다
+  pot: true
+  minutes: 25
+  cost: { ramen: 1, water: 1 }
+  hunger: 52
+  thirst: 8
+  mental: 11
+  warmth: 30
+  trust: 2
+  solo: true
+  text:
+    - 냄비에 물을 올리고 기다렸다. 세상에서 가장 긴 삼 분. 뚜껑을 여는 순간 섬이 잠깐 편의점 앞이 됐다.
+    - 면발을 후후 불었다. 국물까지 마시고 나서야 바다가 보였다.
+    - 김 서린 얼굴로 한 젓가락. 나뭇가지 젓가락인데도 맛은 그 맛이었다.
+
+- id: ramen_sea
+  name: 해물라면
+  emoji: "🦀"
+  desc: 조개와 게를 넣고 푹 끓인다. 국물이 달다
+  pot: true
+  minutes: 40
+  cost: { ramen: 1, food: 1, water: 1 }
+  hunger: 78
+  thirst: 8
+  mental: 15
+  warmth: 34
+  trust: 4
+  text:
+    - 조개가 입을 벌릴 때마다 국물이 깊어졌다. 이걸 먹으려고 조난당한 건가 잠깐 생각했다.
+    - 게 다리가 냄비 밖으로 인사했다. 육지에서 이만 원은 받을 라면이다.
+
+- id: ramen_rice
+  name: 라면에 밥 말기
+  emoji: "🍚"
+  desc: 라면 국물에 밥 한 덩이. 설명이 필요 없다
+  pot: true
+  minutes: 45
+  cost: { ramen: 1, rice: 1, water: 1 }
+  hunger: 88
+  thirst: 6
+  mental: 14
+  warmth: 34
+  trust: 4
+  text:
+    - 남은 국물에 밥을 말았다. 어떤 문명도 이보다 나은 마무리를 발명하지 못했다.
+
+- id: rice_pot
+  name: 냄비밥 짓기
+  emoji: "🍚"
+  desc: 쌀을 씻어 안친다. 바닥에 누룽지가 생긴다
+  pot: true
+  minutes: 40
+  cost: { rice: 1, water: 1 }
+  hunger: 60
+  mental: 7
+  warmth: 18
+  trust: 2
+  text:
+    - 뚜껑이 들썩이고 밥 냄새가 캠프를 채웠다. 누룽지는 공평하게 나눴다.
+    - 물은 손등까지. 할머니의 계량법은 무인도에서도 통했다.
+
+- id: bamboo_rice
+  name: 대통밥
+  emoji: "🎋"
+  desc: 대나무 마디에 쌀을 채워 불에 굽는다. 냄비가 없어도 된다
+  minutes: 50
+  cost: { rice: 1, water: 1 }
+  mats: { bamboo: 1 }
+  hunger: 64
+  mental: 11
+  warmth: 20
+  trust: 3
+  text:
+    - 대나무가 탁 하고 갈라지자 하얀 밥이 나왔다. 대나무 향이 밴 밥은 처음인데 오래 안 맛 같았다.
+
+- id: porridge
+  name: 흰죽 쑤기
+  emoji: "🥣"
+  desc: 아픈 배를 달래는 죽. 식중독이 빨리 낫는다
+  pot: true
+  minutes: 40
+  cost: { rice: 1, water: 1 }
+  need: { any: [{ status: poisoning }, { status: cold }, { status: infection }, { hpMax: 35 }] }
+  hunger: 45
+  thirst: 10
+  mental: 4
+  warmth: 24
+  hp: 8
+  cureCold: 0.2
+  soothe: true
+  text:
+    - 죽이 천천히 배 속으로 내려갔다. 아픈 날 엄마가 쑤어 주던 것과 같은 농도였다. 우연이다.
+
+- id: grill
+  name: 꼬치구이
+  emoji: "🍢"
+  desc: 나뭇가지에 꿰어 굽는다. 날것보다 든든하고 탈이 없다
+  minutes: 30
+  cost: { food: 1 }
+  hunger: 46
+  mental: 4
+  warmth: 12
+  trust: 1
+  text:
+    - 생선 기름이 불에 떨어져 치직 소리를 냈다. 껍질부터 먹었다.
+    - 겉은 타고 속은 덜 익었다. 다시 올렸다. 두 번째는 완벽했다.
+    - 조개를 불 가에 늘어놓았다. 하나씩 입을 벌릴 때마다 환호했다.
+
+- id: leaf_steam
+  name: 잎에 싸서 찌기
+  emoji: "🍃"
+  desc: 야자 섬유로 동여맨 잎 꾸러미를 잿불에 묻는다. 촉촉하다
+  minutes: 60
+  cost: { food: 1 }
+  mats: { fiber: 1 }
+  hunger: 54
+  mental: 6
+  warmth: 14
+  trust: 2
+  text:
+    - 잿불에서 꾸러미를 꺼내 풀자 김이 얼굴을 덮었다. 잎 향이 밴 속살은 포크 없이도 떨어졌다.
+
+- id: stew
+  name: 맑은 조개탕
+  emoji: "🥘"
+  desc: 바다에서 얻은 것을 물에 끓인다. 속이 풀린다
+  pot: true
+  minutes: 40
+  cost: { food: 1, water: 1 }
+  hunger: 46
+  thirst: 18
+  mental: 7
+  warmth: 30
+  cureCold: 0.15
+  trust: 2
+  text:
+    - 소금 간은 바다가 이미 해 놓았다. 한 모금에 어깨가 내려갔다.
+    - 뜨거운 국물이 목을 타고 내려가 발끝까지 갔다. 발가락이 몇 개인지 다시 알게 됐다.
+
+- id: gochujang_stew
+  name: 고추장찌개
+  emoji: "🌶️"
+  desc: 고추장 한 숟갈이면 무엇이든 찌개가 된다
+  pot: true
+  minutes: 40
+  cost: { food: 1, water: 1 }
+  use: gochujang
+  hunger: 60
+  thirst: 10
+  mental: 18
+  warmth: 38
+  cureCold: 0.25
+  trust: 5
+  text:
+    - 빨간 국물이 끓어오르자 다들 말이 없어졌다. 한 숟갈 뜨고, 이마의 땀을 닦고, 웃었다.
+    - 매운 김에 눈물이 났다. 매워서라고 해 두자.
+
+- id: herb_tea
+  name: 약초차
+  emoji: "🍵"
+  desc: 쓴 잎을 오래 달인다. 감기가 떨어질지도
+  pot: true
+  minutes: 30
+  cost: { water: 1 }
+  mats: { herb: 1 }
+  thirst: 24
+  mental: 3
+  warmth: 26
+  cureCold: 0.45
+  soothe: true
+  text:
+    - 썼다. 몸에 좋은 맛이었다. 그렇게 믿기로 하니 조금 나아졌다.
+    - 김을 코로 들이마시며 천천히 마셨다. 막혔던 코가 한쪽씩 뚫렸다.
+
+- id: coffee
+  name: 커피 한 잔
+  emoji: "☕"
+  desc: 믹스커피. 피로가 풀리고 잠이 달아난다
+  pot: true
+  minutes: 15
+  cost: { water: 1 }
+  use: coffee
+  thirst: 10
+  mental: 12
+  warmth: 20
+  ease: 120
+  trust: 2
+  text:
+    - 봉지 끝을 접어 저었다. 회사에서는 하루 다섯 잔을 마시면서도 맛을 몰랐다. 오늘 알았다.
+    - 파도를 보며 커피를 마셨다. 이 순간만 잘라 보면 휴양지다.
+
+- id: toddy
+  name: 뜨거운 위스키
+  emoji: "🥃"
+  desc: 끓인 물에 위스키 한 모금. 몸이 확 달아오른다
+  pot: true
+  minutes: 15
+  cost: { water: 1 }
+  use: whiskey
+  thirst: 4
+  mental: 10
+  warmth: 34
+  cureCold: 0.2
+  trust: 3
+  text:
+    - 목을 타고 불이 내려갔다. 내일 할 걱정을 오늘 안 하기로 했다.
+
+- id: coconut_stew
+  name: 코코넛 죽
+  emoji: "🥥"
+  desc: 코코넛 과육과 물을 냄비에 넣고 뭉근히. 달고 든든하다
+  pot: true
+  minutes: 45
+  cost: { food: 1, water: 1 }
+  need: { zone: palm, job: chef }
+  hunger: 64
+  thirst: 14
+  mental: 9
+  warmth: 24
+  trust: 3
+  text:
+    - 요리사의 손을 거치면 코코넛도 코스 요리가 된다. 이름은 아직 못 정했다.
+
+- id: feast
+  name: 게 잔치
+  emoji: "🦀"
+  desc: 아끼지 않고 전부 꺼내 다 같이 굽는다. 신뢰가 오른다
+  minutes: 75
+  cost: { food: 2 }
+  need: { people: 2 }
+  hunger: 66
+  mental: 16
+  warmth: 16
+  trust: 8
+  text:
+    - 모닥불 둘레에 게 껍데기가 산처럼 쌓였다. 누가 제일 많이 먹었는지는 껍데기가 안다.

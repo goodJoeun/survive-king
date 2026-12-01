@@ -5,33 +5,45 @@
  * - 해가 지면 캠프로 돌아가 저녁을 맞는다.
  */
 import { content } from '../content';
-import type { CheckDef, FacilityDef, FacilityId, Mod, RuleId, ZoneId } from '../content/types';
+import type { CheckDef, FacilityDef, FacilityId, MatId, Mod, RuleId, ZoneId } from '../content/types';
 import { WEATHERS } from '../content/types';
-import { checkDeath, startFieldEvent } from './engine';
+import { activeArcs, prepDef, syncArcs } from './arcs';
+import { checkDeath, endActions, startFieldEvent, startNow } from './engine';
+import { BED_PLACES, betterBed, canFire, fireBlock, hasFireSource, isWetWeather, nightForecast, warmTarget, wetRate } from './climate';
+import { cookFire, dishBlock, dishDesc, doCook, menu, potId } from './cook';
 import { CRAFT_MINUTES, craftBlock, doCraft, gatherFromDig, gatherFromSurvey, gatherFromTask, ingredientCount, INGREDIENT_IDS, taskMatHint } from './craft';
 import { addLine, fixJosa, pickLine } from './journal';
+import { EVIDENCE_NAME, expelInfo, leaderIsMe, leaderOf, leadershipOf, spyOf, votePasses } from './party';
 import {
   addStatus,
+  applyEffects,
   changeGauge,
+  changeLeadership,
   changeRes,
+  changeTrust,
   commit,
   computeChance,
   creditItem,
   type Ctx,
   cureStatus,
   evalCond,
+  expelCompanion,
   gainItem,
   makeCtx,
   markFound,
+  raiseSuspicion,
   rollCheck,
+  spyFlees,
   useItemCharge,
   verbalChance,
 } from './rules';
-import { BALANCE, type RunState, WEATHER_INFO, ZONE_NAMES, bal, companions, hasItem, player } from './state';
+import { BOAT_NAME, boatKind, voyageEstimate } from './voyage';
+import { BALANCE, type RunState, WEATHER_INFO, ZONE_NAMES, bal, clamp, companions, hasItem, player, seasonOf, warmthOf, wetOf } from './state';
 import {
   CURFEW,
   SUNSET,
   type PlaceId,
+  PLACE_IDS,
   PLACE_EMOJI,
   PLACE_NAMES,
   PLACE_TO,
@@ -61,7 +73,11 @@ export type ActionKind =
   | 'voyage'
   | 'consume'
   | 'craft'
-  | 'night';
+  | 'night'
+  | 'prep'
+  | 'people'
+  | 'cook'
+  | 'sleep';
 
 /** 0 가벼운 일, 1 보통, 2 힘든 일 — 배부름·수분이 이만큼 빨리 준다 */
 export type Effort = 0 | 1 | 2;
@@ -111,6 +127,10 @@ export interface ActionOption {
   stage?: number;
   /** 건설: 단계·조건 때문에 아직 못 짓는 시설 (화면에서 접어 둔다) */
   folded?: boolean;
+  /** 잠자리: 캠프보다 확실히 따뜻하다 */
+  better?: boolean;
+  /** 요리: 배부름·체온·멘탈을 합친 값 (추천 정렬용) */
+  score?: number;
 }
 
 export interface ActionGroup {
@@ -173,6 +193,7 @@ export function passTime(ctx: Ctx, minutes: number, effort: Effort): void {
       s.clock += 60;
     }
   }
+  bodyHeat(ctx, minutes, effort);
   s.clock += minutes;
   // 피로: 하루 여덟 시간 넘게 몸을 쓰면 체력과 멘탈이 깎인다 (힘든 일은 1.5배로 쌓인다)
   if (effort > 0) {
@@ -202,6 +223,35 @@ export function passTime(ctx: Ctx, minutes: number, effort: Effort): void {
   }
 }
 
+/** 비를 맞으면 젖고, 젖은 채 바람을 맞으면 체온이 떨어진다 */
+function bodyHeat(ctx: Ctx, minutes: number, effort: Effort): void {
+  const s = ctx.s;
+  const p = player(s);
+  const h = minutes / 60;
+  const wetBefore = wetOf(s);
+  const wetNow = clamp(wetBefore + wetRate(s, s.loc, effort) * h);
+  s.flags.wet = wetNow;
+  if (wetBefore < 50 && wetNow >= 50) ctx.notes.push('💧 옷이 흠뻑 젖었다. 말리지 않으면 체온이 떨어진다.');
+  const target = warmTarget(s, s.loc, effort);
+  const before = warmthOf(p);
+  const rate = target < before ? (wetNow > 40 ? 0.3 : 0.2) : 0.3;
+  const after = clamp(before + (target - before) * Math.min(1, rate * h));
+  p.warmth = after;
+  ctx.deltas.warmth = (ctx.deltas.warmth ?? 0) + Math.round(after) - Math.round(before);
+  if (before >= 25 && after < 25) ctx.notes.push('🥶 이가 딱딱 부딪친다. 불을 쬐거나 지붕 밑으로 들어가야 한다.');
+  // 몸이 얼어 가는 채로 버틴 시간만큼 깎인다
+  if (after < 18) {
+    s.flags.accC = (s.flags.accC ?? 0) + (after < 8 ? 3 : 1.5) * h * bal(s).chillHarm;
+    const n = Math.floor(s.flags.accC);
+    if (n > 0) {
+      s.flags.accC -= n;
+      changeGauge(ctx, p, 'health', -n);
+      ctx.notes.push(`🥶 추위에 몸이 굳는다 (체력 -${n}).`);
+    }
+    if (after < 8 && !p.statuses.some((x) => x.id === 'hypothermia')) addStatus(ctx, p, 'hypothermia');
+  } else if (after >= 45 && p.statuses.some((x) => x.id === 'hypothermia')) cureStatus(ctx, p, 'hypothermia');
+}
+
 // ─────────────── 탐험 판정 ───────────────
 
 export function exploreCheck(zone: ZoneId): CheckDef {
@@ -215,6 +265,11 @@ export function exploreCheck(zone: ZoneId): CheckDef {
     mods.push({ flag: 'shortcut', add: 10 });
   }
   if (zone === 'peak') mods.push({ has: 'rope', add: 12 });
+  if (zone === 'mangrove') mods.push({ hasAny: ['boots', 'knife'], add: 8 });
+  if (zone === 'bamboo') mods.push({ hasAny: ['axe', 'knife'], add: 10 });
+  if (zone === 'falls') mods.push({ weather: ['rain', 'storm'], add: -10 }, { has: 'rope', add: 10 });
+  if (zone === 'lighthouse') mods.push({ hasAny: ['binoculars', 'compass'], add: 10 }, { weather: ['storm'], add: -15 });
+  mods.push({ has: 'compass', add: 6 });
   if (zone === 'wreck') mods.push({ weather: ['storm', 'rain'], add: -15 });
   return { base: 75, kind: 'physical', mods };
 }
@@ -236,24 +291,12 @@ function stageOpen(s: RunState, f: FacilityDef): string | undefined {
     if (s.day < BALANCE.stage3Day) return `${BALANCE.stage3Day}일째부터 (갈림길)`;
     if (!s.facilities.includes('hut')) return '오두막 필요';
   }
-  if (f.path && s.path !== 'none' && s.path !== f.path) {
-    return s.path === 'escape' ? '이미 떠나기로 했다' : '이미 남기로 했다';
-  }
   return undefined;
-}
-
-function hasFireSource(s: RunState): boolean {
-  return (
-    hasItem(s, 'lighter') ||
-    hasItem(s, 'matches') ||
-    (hasItem(s, 'magnifier') && s.weather === 'sunny') ||
-    (s.flags.fireByHand ?? 0) > 0
-  );
 }
 
 function workBonus(s: RunState, f: FacilityId): number {
   let bonus = 0;
-  if (hasItem(s, 'axe') && ['hut', 'raft', 'signal_tower', 'storehouse', 'town_hall', 'smoker'].includes(f)) bonus++;
+  if (hasItem(s, 'axe') && ['hut', 'raft', 'signal_tower', 'storehouse', 'town_hall', 'smoker', 'fence', 'bed', 'lean_to'].includes(f)) bonus++;
   const helpers = companions(s).filter((m) => m.trait !== 'lazy' || s.rules.includes('work'));
   if (helpers.some((m) => m.trait === 'diligent')) bonus++;
   else if (helpers.length >= 2) bonus++;
@@ -277,7 +320,7 @@ interface TaskDef {
   run: (ctx: Ctx, add: (k: string, v: number) => void, amt: (a: number, b: number) => number, left: number) => string;
 }
 
-const noLight = (s: RunState) => !hasItem(s, 'flashlight') && !hasItem(s, 'lighter') && !hasItem(s, 'matches');
+const noLight = (s: RunState) => !['flashlight', 'lighter', 'matches', 'torch'].some((id) => hasItem(s, id));
 
 const TASKS: TaskDef[] = [
   // 해변
@@ -472,9 +515,10 @@ const TASKS: TaskDef[] = [
     effort: 0,
     run: (ctx, add, _amt, left) => {
       const s = ctx.s;
-      const vessel = hasItem(s, 'pot') ? 'pot' : hasItem(s, 'water_jug') ? 'water_jug' : undefined;
+      const vessel = ['pot', 'water_jug', 'clay_pot', 'bamboo_flask'].find((id) => hasItem(s, id));
       add('water', Math.round((1 + (vessel ? 1 : 0)) * left));
       if (vessel) creditItem(ctx, vessel);
+      if (vessel === 'bamboo_flask') markFound(ctx, vessel);
       return '종유석 끝에서 떨어지는 물방울을 받았다. 똑, 똑. 동굴 안은 시원하다.';
     },
   },
@@ -502,8 +546,14 @@ const TASKS: TaskDef[] = [
     effort: 0,
     run: (ctx) => {
       const s = ctx.s;
-      s.flags.signal = (s.flags.signal ?? 0) + 1;
+      const far = hasItem(s, 'binoculars');
+      if (far) markFound(ctx, 'binoculars');
+      s.flags.signal = (s.flags.signal ?? 0) + (far ? 2 : 1);
       changeGauge(ctx, player(s), 'mental', 3);
+      if (far && ctx.rng.chance(0.2) && !s.flags.laneKnown) {
+        s.flags.laneKnown = 1;
+        ctx.notes.push('🧭 쌍안경 끝에 같은 방향으로 가는 배가 걸렸다. 큰 배들은 섬의 북쪽을 지난다.');
+      }
       if (ctx.rng.chance(0.05) && !s.chains.some((c) => c.id === 'D1')) {
         ctx.notes.push('수평선 끝에 연기 한 줄기가 보였다. 배일까?');
       }
@@ -554,7 +604,226 @@ const TASKS: TaskDef[] = [
       return '화물칸을 뒤졌지만 쓸 만한 건 판자 몇 장뿐이었다.';
     },
   },
+  // 얕은 바다 (물안경)
+  {
+    id: 'dive',
+    place: 'beach',
+    label: '얕은 바다 잠수',
+    emoji: '🤿',
+    desc: '식량 많이, 가끔 물건. 온몸이 젖는다',
+    minutes: 120,
+    effort: 2,
+    show: (s) => hasItem(s, 'snorkel'),
+    block: (s) => (s.weather === 'storm' ? '폭풍 치는 바다에는 들어갈 수 없다' : (s.flags.shark ?? -1) >= s.day ? '상어가 돈다' : undefined),
+    run: (ctx, add, amt) => {
+      const s = ctx.s;
+      creditItem(ctx, 'snorkel');
+      add('food', amt(2, 4));
+      s.flags.wet = Math.min(100, wetOf(s) + 70);
+      changeGauge(ctx, player(s), 'warmth', isWetWeather(s.weather) ? -18 : -8);
+      if (ctx.rng.chance(0.12)) {
+        gainItem(ctx, 'wreck');
+        markFound(ctx, 'snorkel');
+        return '바위 틈에서 성게를 따다가, 모래에 반쯤 묻힌 것을 보았다. 숨이 찰 때까지 당겼다.';
+      }
+      return '숨을 참고 바위 밑을 더듬었다. 전복, 성게, 그리고 나를 본 문어의 놀란 얼굴.';
+    },
+  },
+  {
+    id: 'spearfish',
+    place: 'beach',
+    label: '작살질',
+    emoji: '🔱',
+    desc: '식량. 물이 얕을수록 잘 맞는다',
+    minutes: 90,
+    effort: 1,
+    show: (s) => hasItem(s, 'spear'),
+    run: (ctx, add, amt) => {
+      const low = tideName(ctx.s.day, ctx.s.clock).low;
+      creditItem(ctx, 'spear');
+      add('food', amt(0, 2) + (low ? 1 : 0));
+      return low ? '물이 빠진 웅덩이에 갇힌 물고기를 하나씩 찔렀다. 조금 미안했다.' : '허리까지 들어가 물고기보다 조용해지려고 애썼다. 몇 번은 성공했다.';
+    },
+  },
+  // 맹그로브
+  {
+    id: 'mudcrab',
+    place: 'mangrove',
+    label: '진흙게·조개 캐기',
+    emoji: '🦀',
+    desc: '식량 넉넉. 무릎까지 빠지는 진흙이라 조금 젖는다',
+    minutes: 120,
+    effort: 1,
+    run: (ctx, add, amt) => {
+      const s = ctx.s;
+      add('food', amt(1, 3));
+      s.flags.wet = Math.min(100, wetOf(s) + 18);
+      if (!hasItem(s, 'boots') && ctx.rng.chance(0.1)) {
+        changeGauge(ctx, player(s), 'health', -5);
+        ctx.notes.push('진흙 속 뿌리에 발바닥을 찔렸다. (등산화가 있으면 안전하다)');
+      }
+      return '뿌리 사이 진흙에 팔을 넣었다. 먼저 무는 쪽이 게, 먼저 놀라는 쪽이 나였다.';
+    },
+  },
+  {
+    id: 'claydig',
+    place: 'mangrove',
+    label: '찰흙 파기',
+    emoji: '🟤',
+    desc: '찰흙. 그릇과 화덕의 재료',
+    minutes: 90,
+    effort: 1,
+    run: (ctx) => {
+      gainMats(ctx, 'clay', ctx.rng.int(1, 2) + (hasItem(ctx.s, 'shovel') ? 1 : 0));
+      return '물길 옆 회색 진흙을 떴다. 주무르니 손자국이 그대로 남는다. 좋은 흙이다.';
+    },
+  },
+  // 폭포
+  {
+    id: 'fallwater',
+    place: 'falls',
+    label: '단물 긷기',
+    emoji: '💧',
+    desc: '물 1, 냄비·물통 같은 그릇이 있으면 더. 마르지 않는다. 물안개에 젖는다',
+    minutes: 60,
+    effort: 1,
+    run: (ctx, add) => {
+      const s = ctx.s;
+      // 물은 마르지 않지만, 담아 올 그릇이 없으면 손바닥만큼이다. 무더위에는 물줄기도 가늘어진다
+      const vessel = hasItem(s, 'water_jug') ? 2 : ['pot', 'clay_pot', 'bamboo_flask', 'thermos'].some((id) => hasItem(s, id)) ? 1 : 0;
+      if (hasItem(s, 'bamboo_flask')) markFound(ctx, 'bamboo_flask');
+      const dry = seasonOf(s) === 'dry' && (s.flags.dryDays ?? 0) >= 4 ? 1 : 0;
+      add('water', Math.max(1, 1 + vessel - dry));
+      s.flags.wet = Math.min(100, wetOf(s) + 12);
+      return '바위를 타고 떨어지는 물을 받았다. 차갑고 달다. 이 섬에서 제일 정직한 물이다.';
+    },
+  },
+  {
+    id: 'wash',
+    place: 'falls',
+    label: '몸 씻기',
+    emoji: '🚿',
+    desc: '멘탈 +8. 더운 날이면 몸이 식고, 추운 날이면 떨린다',
+    minutes: 45,
+    effort: 0,
+    block: (s) => (s.today.includes('wash') ? '오늘은 이미 씻었다' : undefined),
+    run: (ctx) => {
+      const s = ctx.s;
+      s.today.push('wash');
+      s.flags.wet = Math.min(100, wetOf(s) + 55);
+      const hot = s.weather === 'hot' || s.weather === 'sunny';
+      changeGauge(ctx, player(s), 'mental', hot ? 10 : 6);
+      changeGauge(ctx, player(s), 'warmth', hot ? -6 : -20);
+      if (hot) cureStatus(ctx, player(s), 'heatstroke');
+      return hot ? '물줄기 아래 서서 비명을 질렀다. 즐거운 비명이었다. 묵은 때와 묵은 걱정이 같이 흘러갔다.' : '씻기는 씻었다. 이가 부딪치는 소리가 폭포 소리보다 컸다.';
+    },
+  },
+  {
+    id: 'streamfish',
+    place: 'falls',
+    label: '소(沼)에서 물고기 몰기',
+    emoji: '🐟',
+    desc: '식량. 물이 차서 젖는다',
+    minutes: 90,
+    effort: 1,
+    run: (ctx, add, amt) => {
+      const s = ctx.s;
+      if (hasItem(s, 'net')) markFound(ctx, 'net');
+      add('food', amt(0, 2) + (hasItem(s, 'net') || hasItem(s, 'spear') ? 1 : 0));
+      s.flags.wet = Math.min(100, wetOf(s) + 35);
+      return '돌로 물길을 막고 물고기를 구석으로 몰았다. 민물고기는 바닷고기보다 눈치가 빠르다.';
+    },
+  },
+  // 대나무숲
+  {
+    id: 'culm',
+    place: 'bamboo',
+    label: '대나무 베기',
+    emoji: '🎋',
+    desc: '대나무, 땔감·자재 조금. 날붙이가 있으면 더',
+    minutes: 120,
+    effort: 2,
+    run: (ctx, add, amt, left) => {
+      const s = ctx.s;
+      const blade = hasItem(s, 'axe') || hasItem(s, 'knife');
+      gainMats(ctx, 'bamboo', Math.max(1, Math.round((blade ? ctx.rng.int(2, 3) : 1) * Math.max(0.5, left))));
+      add('wood', amt(0, 1) + (hasItem(s, 'axe') ? 1 : 0));
+      add('materials', blade ? amt(0, 2) : amt(0, 1));
+      return blade ? '마디 위를 비스듬히 쳤다. 푸른 장대가 우수수 소리를 내며 누웠다.' : '쓰러진 마른 대만 골라 주웠다. 산 대나무는 맨손을 비웃는다.';
+    },
+  },
+  {
+    id: 'shoots',
+    place: 'bamboo',
+    label: '죽순 캐기',
+    emoji: '🌱',
+    desc: '식량. 비 온 뒤에 더 많이 솟는다',
+    minutes: 90,
+    effort: 1,
+    run: (ctx, add, amt) => {
+      const s = ctx.s;
+      const afterRain = (s.flags.dryDays ?? 0) <= 1;
+      add('food', amt(0, 2) + (afterRain ? 1 : 0) + (hasItem(s, 'shovel') ? 1 : 0));
+      return afterRain ? '비를 먹고 밤새 한 뼘씩 자란 죽순이 낙엽을 밀어 올리고 있다.' : '낙엽을 헤쳐 죽순 끝을 찾았다. 질기지만 씹을수록 달다.';
+    },
+  },
+  {
+    id: 'tap',
+    place: 'bamboo',
+    label: '송진 긁기',
+    emoji: '🫙',
+    desc: '송진. 방수와 불붙이기, 등대 기름에 쓴다',
+    minutes: 75,
+    effort: 1,
+    run: (ctx) => {
+      gainMats(ctx, 'resin', ctx.rng.int(1, 2));
+      return '숲 가장자리 소나무의 상처에서 굳은 송진을 긁었다. 손가락이 하루 종일 붙었다 떨어졌다.';
+    },
+  },
+  // 등대 곶
+  {
+    id: 'rockpool',
+    place: 'lighthouse',
+    label: '조수 웅덩이 뒤지기',
+    emoji: '🐚',
+    desc: '식량·조개껍데기. 썰물 때 더',
+    minutes: 90,
+    effort: 1,
+    run: (ctx, add, amt) => {
+      const low = tideName(ctx.s.day, ctx.s.clock).low;
+      add('food', amt(0, 2) + (low ? 1 : 0));
+      gainMats(ctx, 'shell', ctx.rng.int(0, 1) + (low ? 1 : 0));
+      return '웅덩이마다 작은 바다가 갇혀 있다. 성게와 거북손, 그리고 나를 노려보는 작은 게.';
+    },
+  },
+  {
+    id: 'logbook',
+    place: 'lighthouse',
+    label: '등대지기의 일지 읽기',
+    emoji: '📖',
+    desc: '배가 지나는 길과 시간을 알아낸다. 신호 +1, 멘탈 회복',
+    minutes: 60,
+    effort: 0,
+    block: (s) => ((s.flags.laneKnown ?? 0) > 0 ? '이미 다 읽었다' : undefined),
+    run: (ctx) => {
+      const s = ctx.s;
+      s.flags.logPages = (s.flags.logPages ?? 0) + 1;
+      s.flags.signal = (s.flags.signal ?? 0) + 1;
+      changeGauge(ctx, player(s), 'mental', 4);
+      if (s.flags.logPages >= 2) {
+        s.flags.laneKnown = 1;
+        ctx.notes.push('🧭 뱃길을 알아냈다: 큰 배들은 섬의 북쪽, 사흘에 한 번 새벽에 지난다. 배를 띄운다면 그쪽이다.');
+        s.moments.push({ day: s.day, text: '등대지기의 일지에서 뱃길을 알아냈다', good: true });
+        return '마지막 장에 지도가 접혀 있었다. 손글씨로 그은 선 하나가 섬의 북쪽을 지나간다.';
+      }
+      return '눅눅한 일지에 날짜와 배 이름이 빼곡하다. "오늘도 아무도 들르지 않음." 그 줄만 이천 번쯤 있다.';
+    },
+  },
 ];
+
+function gainMats(ctx: Ctx, id: MatId, n: number): void {
+  if (n > 0) applyEffects(ctx, [{ mat: id, count: n }]);
+}
 
 const TASK_MAP = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 
@@ -588,7 +857,103 @@ function helperLabor(s: RunState): number {
 // ─────────────── 목록 ───────────────
 
 function opt(o: Omit<ActionOption, 'effort'> & { effort?: Effort }): ActionOption {
-  return { effort: 1, ...o };
+  return { effort: 1, ...o, label: fixJosa(o.label), desc: o.desc && fixJosa(o.desc), disabled: o.disabled && fixJosa(o.disabled) };
+}
+
+const COST_NAME: Record<string, string> = { water: '물', food: '식량', ramen: '컵라면', rice: '쌀', wood: '땔감', materials: '자재', gold: '금화' };
+function costText(cost: Partial<Record<string, number>> | undefined): string {
+  return Object.entries(cost ?? {}).map(([k, v]) => `${COST_NAME[k] ?? k} ${v}`).join(', ');
+}
+
+/** 사람들: 이야기하고, 의심하고, 내보내거나, 떠난다 */
+function peopleOptions(s: RunState): ActionOption[] {
+  const out: ActionOption[] = [];
+  const mates = companions(s);
+  if (!mates.length) return out;
+  for (const m of mates) {
+    out.push(
+      opt({
+        kind: 'people',
+        arg: `talk:${m.id}`,
+        emoji: '🗣️',
+        label: `${m.name}와(과) 단둘이 이야기`,
+        desc: '신뢰 +7, 리더십 +1. 어떤 사람인지 조금 알게 된다',
+        minutes: 45,
+        effort: 0,
+        disabled: s.today.includes(`talk:${m.id}`) ? '오늘은 이미 이야기했다' : undefined,
+      }),
+    );
+    if (s.day >= 4 && !m.cleared && (!m.spy || m.spy === 'hidden')) {
+      out.push(
+        opt({
+          kind: 'people',
+          arg: `watch:${m.id}`,
+          emoji: '👀',
+          label: `${m.name}의 뒤를 밟는다`,
+          desc: `무엇을 하고 다니는지 몰래 본다. 들키면 신뢰를 잃는다${m.suspect ? ' · 이미 수상한 구석이 있다' : ''}`,
+          minutes: 90,
+          effort: 1,
+          disabled: s.today.includes('watch') ? '오늘은 더 따라다니면 들킨다' : undefined,
+        }),
+      );
+    }
+  }
+  if (s.people.length >= 3) {
+    for (const m of mates) {
+      if (m.spy === 'turned') continue;
+      const info = expelInfo(s, m);
+      const moods = info.voters.map((v) => `${v.person.name} ${v.mood}`).join(' · ');
+      out.push(
+        opt({
+          kind: 'people',
+          arg: `expel:${m.id}`,
+          emoji: '🚪',
+          label: `추방 회의: ${m.name}`,
+          desc: `명분: ${EVIDENCE_NAME[info.evidence]} · 필요한 리더십 ${info.need}${info.block ? '' : ` · ${moods}`}`,
+          minutes: 60,
+          effort: 0,
+          odds: info.block ? undefined : { chance: info.chance, verbal: verbalChance(info.chance) },
+          confirm: info.evidence === 'none' ? '명분 없는 추방이다. 남은 사람들이 나를 두려워하게 된다.' : '투표에 부친다. 부결되면 리더십과 신뢰를 크게 잃는다.',
+          disabled: info.block ?? ((s.flags.expelAt ?? -9) >= s.day - 1 ? '어제오늘은 다들 회의에 지쳤다' : undefined),
+        }),
+      );
+    }
+  }
+  if (!leaderIsMe(s)) {
+    const lead = leadershipOf(s);
+    out.push(
+      opt({
+        kind: 'people',
+        arg: 'campaign',
+        emoji: '🚩',
+        label: '리더 자리를 되찾는다',
+        desc: `지금 무리는 ${leaderOf(s).name}이(가) 이끈다. 다시 투표하자고 한다`,
+        minutes: 60,
+        effort: 0,
+        disabled:
+          lead < BALANCE.campaignNeed
+            ? `리더십 ${BALANCE.campaignNeed} 필요 (지금 ${Math.round(lead)})`
+            : (s.flags.campaignAt ?? -9) > s.day - 3
+              ? '며칠은 지나야 다시 말을 꺼낼 수 있다'
+              : undefined,
+      }),
+    );
+  }
+  if (spyOf(s, ['known', 'exposed']) || s.arcs?.raid) {
+    out.push(
+      opt({
+        kind: 'people',
+        arg: 'leave',
+        emoji: '🌙',
+        label: '오늘 밤 몰래 떠날 채비',
+        desc: '저녁에 캠프를 버리고 떠날지 고른다. 시설과 다 들 수 없는 물자는 두고 가야 한다',
+        minutes: 45,
+        effort: 0,
+        disabled: s.eveningQueue.includes('S8') || s.chains.some((c) => c.id === 'S8') ? '이미 짐을 싸 두었다' : undefined,
+      }),
+    );
+  }
+  return out;
 }
 
 export function listActions(s: RunState): ActionGroup[] {
@@ -645,21 +1010,21 @@ export function listActions(s: RunState): ActionGroup[] {
       );
     }
     if (hasItem(s, 'shovel')) local.push(opt({ kind: 'dig', emoji: '⛏️', label: '모래 파기', desc: '무작위 발견물', minutes: 90, effort: 2 }));
-    if (s.facilities.includes('raft') || (s.flags.boat ?? 0) > 0) {
-      const need = s.people.length * 3;
+    const boat = boatKind(s);
+    if (boat) {
+      const need = s.people.length * BALANCE.seaLegs;
       const supplied = s.res.water >= need && s.res.food + s.res.ramen >= need;
+      const chance = voyageEstimate(s);
       local.push(
         opt({
           kind: 'voyage',
           emoji: '⛵',
-          label: s.facilities.includes('raft') ? '뗏목 출항' : '보트 출항',
-          desc: `물·식량 각 ${need} 이상 권장${supplied ? ' (충분)' : ' (부족!)'}`,
-          odds: (() => {
-            const { chance } = computeChance(ctx, voyageCheck(s));
-            return { chance, verbal: verbalChance(chance) };
-          })(),
-          confirm: '출항하면 돌아올 수 없다. 이 판의 결말이 정해진다.',
+          label: `${BOAT_NAME[boat]} 출항일 잡기 (내일 새벽)`,
+          desc: `물·식량 각 ${need} 이상 권장${supplied ? ' (충분)' : ' (부족!)'} · 준비 ${s.arcs?.voyage?.done.length ?? 0}/${content.arcMap.voyage.prep.length}`,
+          odds: { chance, verbal: verbalChance(chance) },
+          confirm: '오늘 밤이 섬에서의 마지막 밤이 된다. 바다에서는 며칠을 버텨야 한다.',
           minutes: 30,
+          disabled: s.chains.some((c) => c.id === 'V1') ? '내일 새벽 떠나기로 했다' : voyageBlock(s),
         }),
       );
     }
@@ -713,6 +1078,58 @@ export function listActions(s: RunState): ActionGroup[] {
     }),
   );
 
+  if (canFire(s, here) && (wetOf(s) >= 15 || warmthOf(p) < 70)) {
+    body.push(
+      opt({
+        kind: 'rest',
+        arg: 'fire',
+        emoji: '🔥',
+        label: '불 쬐며 몸 말리기',
+        desc: `땔감 1 → 옷이 마르고 체온 +32 (지금 체온 ${Math.round(warmthOf(p))}${wetOf(s) >= 15 ? `, 젖음 ${Math.round(wetOf(s))}` : ''})`,
+        minutes: 45,
+        effort: 0,
+      }),
+    );
+  }
+
+  // 요리: 불이 있으면 어디서든
+  const cooking = cookOptions(ctx);
+  if (cooking.length) {
+    const fire = cookFire(s);
+    groups.push({
+      kind: 'cook',
+      label: '요리',
+      emoji: '🍳',
+      note: 'block' in fire ? `🍳 ${fire.block}. 라면도 쌀도 불이 있어야 제맛이 난다.` : `🍳 ${{ fire: '모닥불', stove: '화덕', burner: '버너' }[fire.kind]}로 해 먹는다${potId(s) ? '' : ' (냄비가 없어 구이와 찜만)'}. 저녁에 먹은 뜨거운 음식은 밤까지 몸을 데운다. 해 본 요리 ${s.dishes?.length ?? 0}가지.`,
+      options: cooking,
+    });
+  }
+
+  // 잠자리: 이곳에서 밤을 보낸다
+  if (BED_PLACES.includes(here) && (s.clock >= 16 * 60 || isWetWeather(s.weather))) {
+    const f = nightForecast(s, here);
+    const at = nightForecast(s, 'camp');
+    const why = fireBlock(s, here);
+    groups.push({
+      kind: 'sleep',
+      label: '잠자리',
+      emoji: '🌙',
+      note: `🌙 오늘 밤 여기서 자면 온기 ${f.warm} (${f.word}), 캠프(${at.bed.name})로 돌아가면 ${at.warm} (${at.word}).`,
+      options: [
+        opt({
+          kind: 'sleep',
+          arg: here,
+          emoji: '🌙',
+          label: `${f.bed.name}에서 밤을 보낸다`,
+          desc: `${f.fire ? '땔감 1로 불을 피운다' : `불 없이 잔다 (${why ?? ''})`}. 내일은 여기서 시작한다. 캠프를 비우면 식량을 털릴 수 있다`,
+          minutes: 10,
+          effort: 0,
+          better: betterBed(s, here),
+        }),
+      ],
+    });
+  }
+
   // 캠프 일
   if (here === 'camp') {
     const camp: ActionOption[] = [];
@@ -745,8 +1162,9 @@ export function listActions(s: RunState): ActionGroup[] {
         }),
       );
     }
-    if (hasItem(s, 'pot') && (hasItem(s, 'lighter') || hasItem(s, 'matches') || s.facilities.includes('campfire'))) {
-      camp.push(opt({ kind: 'distill', emoji: '⚗️', label: '바닷물 끓여 증류', desc: `땔감 1 → 물 ${bal(s).distillWater}`, minutes: 60, effort: 0, disabled: s.res.wood < 1 ? '땔감 부족' : undefined }));
+    if (potId(s) && (hasFireSource(s) || s.facilities.includes('campfire') || s.facilities.includes('stove'))) {
+      const noFire = isWetWeather(s.weather) ? fireBlock(s, 'camp') : undefined;
+      camp.push(opt({ kind: 'distill', emoji: '⚗️', label: '바닷물 끓여 증류', desc: `땔감 1 → 물 ${bal(s).distillWater}`, minutes: 60, effort: 0, disabled: s.res.wood < 1 ? '땔감 부족' : noFire }));
     }
     {
       const stock = INGREDIENT_IDS.reduce((n, g) => n + (g === 'wood' ? 0 : ingredientCount(s, g)), 0);
@@ -767,10 +1185,24 @@ export function listActions(s: RunState): ActionGroup[] {
     if (s.people.length >= 3) {
       for (const r of content.rules) {
         if (s.rules.includes(r.id)) continue;
-        camp.push(opt({ kind: 'rule', arg: r.id, emoji: '📜', label: `회의: ${r.name}`, desc: r.desc, minutes: 60, effort: 0 }));
+        camp.push(
+          opt({
+            kind: 'rule',
+            arg: r.id,
+            emoji: '📜',
+            label: `회의: ${r.name}`,
+            desc: r.desc,
+            minutes: 60,
+            effort: 0,
+            disabled: leaderIsMe(s) || s.rules.includes('vote') ? undefined : `지금 무리는 ${leaderOf(s).name}이(가) 이끈다`,
+          }),
+        );
       }
     }
     groups.push({ kind: 'camp', label: '캠프 일', emoji: '🏕️', options: camp });
+
+    const people = peopleOptions(s);
+    if (people.length) groups.push({ kind: 'people', label: '사람들', emoji: '🤝', options: people });
 
     // 해 질 녘 캠프: 모닥불 가에서 보내는 저녁
     if (s.clock >= SUNSET - 60) {
@@ -790,17 +1222,53 @@ export function listActions(s: RunState): ActionGroup[] {
           }),
         );
       }
-      if (fire && s.res.rice >= 2) {
+      if (canFire(s, 'camp')) {
+        const f = nightForecast(s, 'camp');
         night.push(
           opt({
             kind: 'night',
-            arg: 'cook',
-            emoji: '🍚',
-            label: '쌀로 밥 짓기',
-            desc: '쌀 2·땔감 1 → 식량 3. 따뜻한 밥 냄새',
-            minutes: 45,
+            arg: 'stoke',
+            emoji: '🔥',
+            label: '밤새 탈 장작 넣기',
+            desc: `땔감 2 → 오늘 밤 온기 +8 (지금 ${f.warm}, ${f.word})`,
+            minutes: 15,
             effort: 0,
-            disabled: s.res.wood < 1 ? '땔감 부족' : undefined,
+            disabled: (s.flags.stoke ?? -1) === s.day ? '이미 넉넉히 넣었다' : s.res.wood < 3 ? '땔감 부족' : undefined,
+          }),
+        );
+      }
+      if (s.arcs?.beacon) {
+        night.push(
+          opt({
+            kind: 'night',
+            arg: 'beacon',
+            emoji: '🗼',
+            label: '봉화 당번 서기',
+            desc: `땔감 ${BALANCE.beaconWood} → 밤바다에 빛을 보낸다 (발견 ${Math.round(s.flags.beaconSeen ?? 0)}/100)`,
+            minutes: 75,
+            effort: 1,
+            disabled:
+              (s.flags.beaconLit ?? -1) === s.day
+                ? '오늘 밤 봉화는 이미 타고 있다'
+                : s.res.wood < BALANCE.beaconWood
+                  ? '땔감 부족'
+                  : s.weather === 'storm'
+                    ? '이 바람에는 불이 서지 않는다'
+                    : undefined,
+          }),
+        );
+      }
+      if (hasItem(s, 'thermos') && canFire(s, 'camp') && potId(s)) {
+        night.push(
+          opt({
+            kind: 'night',
+            arg: 'thermos',
+            emoji: '🍵',
+            label: '보온병 채우기',
+            desc: '물 1·땔감 1 → 뜨거운 물 3잔. 가방에서 꺼내 마신다',
+            minutes: 15,
+            effort: 0,
+            disabled: s.res.water < 1 ? '물이 없다' : s.res.wood < 1 ? '땔감 부족' : (s.flags.thermos ?? 0) >= 3 ? '가득 차 있다' : undefined,
           }),
         );
       }
@@ -824,8 +1292,11 @@ export function listActions(s: RunState): ActionGroup[] {
     for (const f of content.facilities) {
       if (s.facilities.includes(f.id)) continue;
       const progress = s.buildProgress[f.id] ?? 0;
-      const costText = Object.entries(f.cost).map(([k, v]) => `${k === 'wood' ? '땔감' : k === 'materials' ? '자재' : k} ${v}`).join(', ');
-      const minutes = f.id === 'campfire' ? 60 : BUILD_MINUTES;
+      const costText = [
+        ...Object.entries(f.cost).map(([k, v]) => `${k === 'wood' ? '땔감' : k === 'materials' ? '자재' : k} ${v}`),
+        ...Object.entries(f.mats ?? {}).map(([k, v]) => `${content.matMap[k]?.name ?? k} ${v}`),
+      ].join(', ');
+      const minutes = f.minutes ?? BUILD_MINUTES;
       const o = opt({
         kind: 'build',
         arg: f.id,
@@ -848,15 +1319,10 @@ export function listActions(s: RunState): ActionGroup[] {
         for (const [k, v] of Object.entries(f.cost)) {
           if ((s.res as Record<string, number>)[k] < (v ?? 0)) o.disabled = `비용 부족 (${costText})`;
         }
+        for (const [k, v] of Object.entries(f.mats ?? {})) if ((s.mats?.[k as MatId] ?? 0) < (v ?? 0)) o.disabled = `비용 부족 (${costText})`;
       }
       if (!o.disabled && f.id === 'campfire' && !hasFireSource(s)) o.desc += ' · 불씨 없음: 나무를 비벼야 한다 (낮은 확률)';
       if (!o.disabled && f.id === 'garden') o.desc += ' · 완성하면 가방의 씨앗을 심는다';
-      if (f.path && s.path === 'none' && !o.disabled) {
-        o.confirm =
-          f.path === 'escape'
-            ? `${f.name} 완성 시 '떠나는 길'로 정해진다. 공동 창고·마을 회의는 지을 수 없게 된다.`
-            : `${f.name} 완성 시 '남는 길'로 정해진다. 신호탑·뗏목은 지을 수 없게 된다.`;
-      }
       build.push(o);
     }
     // 짓는 중 → 지을 수 있음 → 자원 부족 → 접어 둘 것
@@ -865,10 +1331,36 @@ export function listActions(s: RunState): ActionGroup[] {
     groups.push({ kind: 'build', label: '건설', emoji: '🔨', options: build });
   }
 
+  // 결말 준비: 열려 있는 국면의 준비 중 지금 이 자리에서 할 수 있는 것
+  const prep: ActionOption[] = [];
+  for (const { def, run } of activeArcs(s)) {
+    for (const p2 of def.prep) {
+      if (p2.place !== here || run.done.includes(p2.id)) continue;
+      if (p2.need && !evalCond(ctx, p2.need)) continue;
+      const lack =
+        Object.entries(p2.cost ?? {}).find(([k, v]) => (s.res as Record<string, number>)[k] < (v ?? 0)) ??
+        Object.entries(p2.mats ?? {}).find(([k, v]) => (s.mats?.[k as MatId] ?? 0) < (v ?? 0));
+      const cost = [costText(p2.cost), ...Object.entries(p2.mats ?? {}).map(([k, v]) => `${content.matMap[k]?.name ?? k} ${v}`)].filter(Boolean).join(', ');
+      prep.push(
+        opt({
+          kind: 'prep',
+          arg: `${def.id}.${p2.id}`,
+          emoji: p2.emoji,
+          label: p2.label,
+          desc: `${def.name} · ${p2.desc}${cost ? ` · 비용: ${cost}` : ''}`,
+          minutes: p2.minutes,
+          effort: p2.effort,
+          disabled: lack ? `비용 부족 (${cost})` : undefined,
+        }),
+      );
+    }
+  }
+  if (prep.length) groups.unshift({ kind: 'prep', label: '준비', emoji: '🎯', options: prep });
+
   // 신호: 어디서 할 수 있는지가 다르다
   const signal: ActionOption[] = [];
   const fog = s.weather === 'fog';
-  const coast = here === 'beach' || here === 'peak' || here === 'wreck';
+  const coast = here === 'beach' || here === 'peak' || here === 'wreck' || here === 'lighthouse';
   if (here === 'camp' && s.facilities.includes('campfire')) {
     signal.push(opt({ kind: 'signal', arg: 'smoke', emoji: '💨', label: '연기 신호', desc: '땔감 2 · 신호 세기 +2. 젖은 잎을 얹어 검은 연기를 올린다', minutes: 60, effort: 1, disabled: s.res.wood < 2 ? '땔감 부족' : undefined }));
   }
@@ -887,6 +1379,10 @@ export function listActions(s: RunState): ActionGroup[] {
   if (here === 'peak' && hasItem(s, 'smartphone') && hasItem(s, 'solar_charger')) {
     signal.push(opt({ kind: 'signal', arg: 'phone', emoji: '📱', label: '휴대폰 신호 잡기', desc: '40% 확률로 신호가 뜬다. 섬에서 가장 높은 곳이다', minutes: 45, effort: 0 }));
   }
+  if (coast && hasItem(s, 'firework')) {
+    const night = s.clock >= 17 * 60;
+    signal.push(opt({ kind: 'signal', arg: 'firework', emoji: '🎇', label: '폭죽 쏘기', desc: `폭죽 1 · 신호 세기 +${night ? 4 : 2}. 어두울수록 멀리 보인다`, minutes: 20, effort: 0 }));
+  }
   if (here === 'camp' && hasItem(s, 'pot')) signal.push(opt({ kind: 'signal', arg: 'pot', emoji: '🍲', label: '냄비 두드리기', desc: '신호 세기 +1', minutes: 20, effort: 0 }));
   if (coast) signal.push(opt({ kind: 'signal', arg: 'shout', emoji: '📢', label: '바다에 소리치기', desc: '멘탈 +2. 신호로는 소용없지만 속은 시원하다', minutes: 10, effort: 0 }));
   if (fog) for (const o of signal) o.disabled ??= '안개 때문에 소용없다';
@@ -896,7 +1392,7 @@ export function listActions(s: RunState): ActionGroup[] {
       kind: 'signal',
       label: '신호',
       emoji: '📡',
-      note: `신호 세기 ${power} — 높을수록 배·비행기가 잘 나타난다 (구조 사건 +${power * 30}%). 밤마다 1씩 약해진다. · 🧭 수색 단서 ${Math.min(2, s.flags.rescueLead ?? 0)}/2 — 배·비행기에 신호가 닿을 때마다 쌓이고, 둘이 모이면(또는 신호탑·21일째 이후) 구조가 온다.`,
+      note: `신호 세기 ${power} — 높을수록 배·비행기가 잘 나타난다 (구조 사건 +${power * 30}%). 밤마다 1씩 약해진다. · 🧭 수색 단서 ${Math.min(3, s.flags.rescueLead ?? 0)}/3 — 배·비행기에 신호가 닿을 때마다 쌓이고, 셋이 모이면(신호탑·켜진 등대·25일째 이후면 둘) 구조가 오는 국면이 열린다.`,
       options: signal,
     });
   }
@@ -927,7 +1423,7 @@ export function listActions(s: RunState): ActionGroup[] {
 
   // 이동
   const travel: ActionOption[] = [];
-  for (const to of ['camp', 'beach', 'palm', 'jungle', 'cave', 'peak', 'wreck'] as PlaceId[]) {
+  for (const to of PLACE_IDS) {
     if (to === here || !isKnown(s, to)) continue;
     const route = findRoute(s, here, to);
     if (!route) continue;
@@ -954,9 +1450,9 @@ export function listActions(s: RunState): ActionGroup[] {
       if (o.disabled) continue;
       o.strain = overworkDamage(worked, worked + workOf(o.minutes, o.effort)) || undefined;
       // 모닥불 가에서 손을 놀리는 일(만들기)은 해가 져도 할 수 있다
-      const free = o.kind === 'travel' || o.kind === 'night' || o.kind === 'consume' || o.kind === 'craft';
+      const free = ['travel', 'night', 'consume', 'craft', 'cook', 'sleep'].includes(o.kind) || (o.kind === 'rest' && o.arg === 'fire');
       if (late && !free) o.disabled = '해가 졌다. 오늘은 캠프로 돌아갈 시간';
-      else if (late && o.kind === 'travel' && o.arg !== 'camp') o.disabled = '밤에는 캠프로 돌아가는 길만 걷는다';
+      else if (late && o.kind === 'travel' && o.arg !== 'camp' && !BED_PLACES.includes(o.arg as PlaceId)) o.disabled = '밤에는 잠자리로 가는 길만 걷는다';
       else if (s.clock + o.minutes > CURFEW) o.disabled = '그러다간 한밤중이 된다';
       else if (!free && s.clock + o.minutes > s.dayEnd + LATE_GRACE) o.disabled = '해 지기 전에 끝내기 어렵다';
       else if (heat && o.effort === 2) o.disabled = '일사병: 힘든 일은 무리다';
@@ -965,30 +1461,44 @@ export function listActions(s: RunState): ActionGroup[] {
   return groups;
 }
 
-export function voyageCheck(s: RunState): CheckDef {
-  const boat = s.facilities.includes('raft') ? 0 : s.flags.boat ?? 0;
-  const base = boat === 2 ? 50 : boat === 1 ? 30 : 38;
-  const need = s.people.length * 3;
-  return {
-    base,
-    kind: 'luck',
-    mods: [
-      { has: 'sea_map', add: 20 },
-      { has: 'water_jug', add: 10 },
-      { has: 'tarp', add: 10 },
-      { has: 'rope', add: 5 },
-      { has: 'volleyball', add: 5 },
-      { has: 'solar_charger', add: 5 },
-      { weather: ['storm'], add: -30 },
-      { weather: ['rain', 'fog'], add: -10 },
-      { weather: ['sunny'], add: 5 },
-      { not: { res: { water: need } }, add: -25 },
-      { not: { any: [{ res: { food: need } }, { res: { ramen: need } }] }, add: -15 },
-    ],
-  };
+// ─────────────── 수행 ───────────────
+
+/** 배가 있어도 아직 떠날 수 없는 까닭 */
+export function voyageBlock(s: RunState): string | undefined {
+  if (s.flags.pirateShip) return undefined;
+  const done = s.arcs?.voyage?.done ?? [];
+  if (!done.includes('sail') && !done.includes('oars')) return '돛이나 노가 있어야 한다';
+  if (!done.includes('trial')) return '먼저 앞바다에서 시험해 봐야 한다';
+  if (!s.flags.course) return '항로를 정해야 한다 (산 정상)';
+  return undefined;
 }
 
-// ─────────────── 수행 ───────────────
+/** 요리 메뉴 */
+function cookOptions(ctx: Ctx): ActionOption[] {
+  const s = ctx.s;
+  const out: ActionOption[] = [];
+  const heads = s.people.length;
+  for (const d of menu(ctx)) {
+    const block = dishBlock(s, d, heads);
+    const score = (d.hunger ?? 0) * heads + (d.warmth ?? 0) + (d.mental ?? 0) * 2;
+    out.push(opt({ kind: 'cook', arg: d.id, emoji: d.emoji, label: heads > 1 ? `${d.name} (${heads}명)` : d.name, desc: dishDesc(s, d, heads), minutes: d.minutes, effort: 0, disabled: block, score }));
+    if (d.solo && heads > 1 && !dishBlock(s, d, 1)) {
+      out.push(
+        opt({
+          kind: 'cook',
+          arg: `${d.id}:solo`,
+          emoji: '🤫',
+          label: `몰래 혼자 ${d.name}`,
+          desc: `${dishDesc(s, d, 1)} · 들키면 신뢰와 리더십을 잃는다`,
+          minutes: d.minutes,
+          effort: 0,
+          score: -1,
+        }),
+      );
+    }
+  }
+  return out.sort((a, b) => Number(!!a.disabled) - Number(!!b.disabled) || (b.score ?? 0) - (a.score ?? 0));
+}
 
 export function findOption(s: RunState, kind: ActionKind, arg?: string): ActionOption | undefined {
   // 만들기는 재료 조합이 arg 로 온다: 작업대 선택지 하나로 받는다
@@ -1040,13 +1550,14 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
       doSignal(ctx, arg ?? 'shout', report);
       break;
     case 'rest':
-      doRest(ctx, (arg as 'nap' | 'long' | 'shade' | 'tend') ?? 'nap', report);
+      doRest(ctx, (arg as 'nap' | 'long' | 'shade' | 'tend' | 'fire') ?? 'nap', report);
       break;
     case 'rule': {
       const r = arg as RuleId;
       if (!s.rules.includes(r)) s.rules.push(r);
       report.title = '규칙 회의';
       report.text = pickLine(ctx, 'rule', { name: content.ruleMap[r].name });
+      changeLeadership(ctx, 2);
       if (s.rules.includes('vote') || s.facilities.includes('town_hall')) {
         for (const m of companions(s)) m.trust = Math.min(100, m.trust + 3);
       }
@@ -1055,7 +1566,7 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
     case 'distill':
       report.title = '바닷물 증류';
       changeRes(ctx, 'wood', -1);
-      changeRes(ctx, 'water', BALANCE.distillWater);
+      changeRes(ctx, 'water', bal(s).distillWater);
       report.text = pickLine(ctx, 'distill');
       if (hasItem(s, 'lighter')) markFound(ctx, 'lighter');
       break;
@@ -1068,6 +1579,7 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
         report.title = '저녁 이야기';
         for (const m of s.people) changeGauge(ctx, m, 'mental', 4);
         for (const m of companions(s)) m.trust = Math.min(100, m.trust + 3);
+        changeLeadership(ctx, 1);
         const m = ctx.rng.pick(companions(s));
         if (m.trait && !m.traitRevealed && ctx.rng.chance(0.25)) {
           m.traitRevealed = true;
@@ -1076,14 +1588,27 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
         report.text = s.facilities.includes('campfire')
           ? `불꽃이 튀는 소리 사이로 ${m.name}이(가) 집 이야기를 꺼냈다. 다들 한동안 말이 없었다.`
           : `캄캄한 어둠 속에서 목소리만으로 이야기를 나눴다. ${m.name}이(가) 웃었다.`;
-      } else if (arg === 'cook') {
-        report.title = '밥 짓기';
-        changeRes(ctx, 'rice', -2);
+      } else if (arg === 'stoke') {
+        report.title = '장작 넣기';
+        changeRes(ctx, 'wood', -2);
+        s.flags.stoke = s.day;
+        report.text = '굵은 장작을 엇갈려 쌓았다. 새벽까지는 꺼지지 않을 것이다.';
+      } else if (arg === 'beacon') {
+        report.title = '봉화 당번';
+        changeRes(ctx, 'wood', -BALANCE.beaconWood);
+        s.flags.beaconLit = s.day;
+        s.flags.beaconNights = (s.flags.beaconNights ?? 0) + 1;
+        report.text = ctx.rng.pick([
+          '탑에 올라 불을 붙였다. 불꽃이 밤의 한 귀퉁이를 잡아당겼다. 누군가 이쪽을 보고 있기를.',
+          '장작이 타는 동안 수평선만 봤다. 별 하나가 움직이는 것 같았는데, 눈물이었다.',
+          '봉화 아래에 앉아 지난 며칠을 셌다. 불은 오늘도 성실하게 탔다.',
+        ]);
+      } else if (arg === 'thermos') {
+        report.title = '보온병 채우기';
+        changeRes(ctx, 'water', -1);
         changeRes(ctx, 'wood', -1);
-        changeRes(ctx, 'food', 3 + (s.job === 'chef' ? 1 : 0));
-        changeGauge(ctx, player(s), 'mental', 2);
-        creditItem(ctx, 'rice');
-        report.text = s.job === 'chef' ? '불 조절은 손이 기억한다. 냄비 바닥에 누룽지까지 완벽하다.' : '냄비에 쌀을 안쳤다. 김이 오르는 소리에 다들 모여들었다.';
+        s.flags.thermos = 3;
+        report.text = '끓인 물을 보온병에 부었다. 뚜껑을 닫는 소리가 든든하다.';
       } else {
         report.title = '별 보기';
         changeGauge(ctx, player(s), 'mental', 4);
@@ -1100,7 +1625,7 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
       if (arg === 'water') {
         report.title = '물 마시기';
         changeRes(ctx, 'water', -1);
-        changeGauge(ctx, me, 'thirst', BALANCE.waterRestore);
+        changeGauge(ctx, me, 'thirst', bal(s).waterRestore);
         report.text = s.weather === 'hot' ? '미지근한 물을 벌컥벌컥 들이켰다. 살 것 같다.' : '물을 아껴 가며 몇 모금 마셨다.';
       } else {
         report.title = '요기';
@@ -1116,8 +1641,24 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
       }
       break;
     }
+    case 'cook':
+      doCook(ctx, arg!, report);
+      break;
+    case 'sleep': {
+      const f = nightForecast(s, arg as PlaceId);
+      s.bed = arg as PlaceId;
+      report.title = `${f.bed.name}에서 밤을 보내다`;
+      report.text = pickLine(ctx, `bed.${arg}`);
+      break;
+    }
     case 'voyage':
       doVoyage(ctx, report);
+      break;
+    case 'prep':
+      doPrep(ctx, arg!, report);
+      break;
+    case 'people':
+      doPeople(ctx, arg!, report);
       break;
     case 'craft':
       minutes = doCraft(ctx, mix, report);
@@ -1128,8 +1669,11 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
   report.to = s.clock;
   // 낮에 쓰러질 수도 있다 (피로·추락·일사병·길 잃음)
   checkDeath(ctx);
+  syncArcs(s);
 
-  report.notes = ctx.notes;
+  report.title = fixJosa(report.title);
+  report.text = fixJosa(report.text);
+  report.notes = ctx.notes.map(fixJosa);
   report.deltas = ctx.deltas;
   addLine(s, `${fmtClock(report.from!)} ${[report.text, ...ctx.notes].filter(Boolean).join(' ')}`, 'action');
   s.lastReport = { ...report, notes: [...report.notes], deltas: { ...report.deltas } };
@@ -1137,8 +1681,12 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
     (s.timeline ??= []).push({ from: report.from!, to: report.to!, emoji: o.emoji, title: report.title, kind });
   }
   // 현장 사건: 방금 한 일에 걸린 사건이 그 자리에서 벌어진다
-  if (fieldChance && !s.pendingEnding) startFieldEvent(ctx, s.today.slice(tagsBefore), fieldChance);
+  if (s.flags.brink) startNow(ctx, 'R9');
+  else if (ctx.urgent) startNow(ctx, ctx.urgent.event, ctx.urgent.actorId);
+  else if (fieldChance && !s.pendingEnding) startFieldEvent(ctx, s.today.slice(tagsBefore), fieldChance);
   commit(ctx);
+  // 이곳에서 밤을 보내기로 했으면 바로 저녁이 온다
+  if (kind === 'sleep' && s.phase === 'actions' && !s.pendingEnding) return { state: endActions(s), report };
   return { state: s, report };
 }
 
@@ -1159,7 +1707,7 @@ function doTravel(ctx: Ctx, to: PlaceId, report: ActionReport): void {
     s.stats.walkedMin = (s.stats.walkedMin ?? 0) + m;
     (s.walkedToday ??= []).push([a, b]);
     if (b !== 'camp') s.today.push(`at:${b}`);
-    if (!hurt && ((dark && tr.terrain !== 'sand' && ctx.rng.chance(0.2)) || (stormSurf && ctx.rng.chance(0.3)))) {
+    if (!hurt && ((dark && tr.terrain !== 'sand' && ctx.rng.chance(0.2)) || (stormSurf && ctx.rng.chance(hasItem(s, 'life_vest') ? 0.06 : 0.3)))) {
       hurt = true;
       changeGauge(ctx, p, 'health', -6);
       ctx.notes.push(dark ? '어둠 속에서 나무뿌리에 걸려 넘어졌다.' : '파도에 휩쓸려 갯바위에 부딪혔다.');
@@ -1169,7 +1717,8 @@ function doTravel(ctx: Ctx, to: PlaceId, report: ActionReport): void {
   const t = Math.round(((report.from !== undefined ? s.clock - report.from : 0) / 5)) * 5;
   const via = route.path.slice(1, -1).map((x) => PLACE_NAMES[x]);
   report.text = `${via.length ? `${via.join(', ')}을(를) 지나 ` : ''}${PLACE_NAMES[to]}에 도착했다. (${fmtDuration(t)} 걸림)`;
-  if (s.weather === 'storm') report.text += ' 비바람을 뚫고 오느라 온몸이 젖었다.';
+  if (s.weather === 'storm' && wetOf(s) >= 30) report.text += ' 비바람을 뚫고 오느라 온몸이 젖었다.';
+  else if (s.weather === 'rain' && wetOf(s) >= 40) report.text += ' 빗물이 옷 속까지 스몄다.';
   else if (isDark(s.clock)) report.text += ' 사방이 캄캄하다.';
 }
 
@@ -1201,8 +1750,8 @@ function doExplore(ctx: Ctx, z: ZoneId, report: ActionReport): boolean {
   if (r.result === 'fumble') {
     addStatus(ctx, player(s), 'injury');
     if (player(s).health <= 20 && s.day > 3) {
-      s.pendingEnding = { id: 'lost' };
-      report.text += ' 그리고 돌아오는 길을 끝내 찾지 못했다.';
+      ctx.urgent = { event: 'X14' };
+      report.text += ' 그런데 돌아가는 길이 보이지 않는다.';
     }
   }
   return false;
@@ -1215,7 +1764,7 @@ function doSurvey(ctx: Ctx, report: ActionReport): void {
   report.title = `둘러보기: ${ZONE_NAMES[z]}`;
   s.today.push(`explore:${z}`, `at:${z}`);
   report.text = pickLine(ctx, 'explore.revisit', { zone: ZONE_NAMES[z] });
-  if (ctx.rng.chance(0.4)) changeRes(ctx, z === 'jungle' || z === 'palm' ? 'wood' : z === 'beach' ? 'food' : 'materials', 1);
+  if (ctx.rng.chance(0.4)) changeRes(ctx, ['jungle', 'palm', 'bamboo'].includes(z) ? 'wood' : ['beach', 'mangrove'].includes(z) ? 'food' : z === 'falls' ? 'water' : 'materials', 1);
   gatherFromSurvey(ctx, z);
 }
 
@@ -1323,6 +1872,7 @@ function doBuild(ctx: Ctx, id: FacilityId, report: ActionReport): void {
   let progress = s.buildProgress[id] ?? 0;
   if (progress === 0) {
     for (const [k, v] of Object.entries(f.cost)) changeRes(ctx, k as never, -(v ?? 0));
+    for (const [k, v] of Object.entries(f.mats ?? {})) applyEffects(ctx, [{ mat: k, count: -(v ?? 0) }]);
   }
   if (id === 'campfire') {
     let lit = false;
@@ -1333,6 +1883,14 @@ function doBuild(ctx: Ctx, id: FacilityId, report: ActionReport): void {
       useItemCharge(ctx, 'matches');
       lit = !(s.weather === 'rain' || s.weather === 'storm') || ctx.rng.chance(0.6);
     } else if (hasItem(s, 'magnifier') && s.weather === 'sunny') lit = true;
+    else if (hasItem(s, 'fire_drill')) {
+      creditItem(ctx, 'fire_drill');
+      lit = ctx.rng.chance(isWetWeather(s.weather) ? 0.5 : 0.85);
+      if (lit && isWetWeather(s.weather)) markFound(ctx, 'fire_drill');
+    } else if (hasItem(s, 'torch')) {
+      useItemCharge(ctx, 'torch');
+      lit = true;
+    }
     else if ((s.flags.fireByHand ?? 0) > 0) lit = ctx.rng.chance(0.7);
     else {
       const r = rollCheck(ctx, s.job === 'reservist' ? 35 : 25, '나무 비비기');
@@ -1364,7 +1922,9 @@ function doBuild(ctx: Ctx, id: FacilityId, report: ActionReport): void {
       );
     }
     if (id === 'well') markFound(ctx, 'shovel');
-    if (f.path) s.path = f.path;
+    if (companions(s).length) changeLeadership(ctx, f.stage);
+    if (id === 'raft') ctx.notes.push('⛵ 뼈대가 섰다. 이제 시작이다 — 돛과 노를 달고, 앞바다에서 시험해 보고, 산 정상에서 항로를 정해야 떠날 수 있다.');
+    if (id === 'signal_tower') ctx.notes.push('🗼 탑이 섰다. 탑만으로는 아무도 오지 않는다 — 저녁마다 봉화를 지켜 빛을 보내야 한다.');
     if (!s.flags.firstBuild) {
       s.flags.firstBuild = 1;
       s.chains.push({ id: 'H8', day: s.day });
@@ -1400,9 +1960,11 @@ function doSignal(ctx: Ctx, method: string, report: ActionReport): void {
       report.text = pickLine(ctx, 'signal.bottle');
       markFound(ctx, 'bottled_water');
       if (ctx.rng.chance(0.04)) {
-        // 다른 신호와 같다: 단서가 모이기 전에는 구조 대신 수색 단서가 쌓인다 (D-rescue.yaml 의 READY)
-        const ready = (s.flags.rescueLead ?? 0) >= 2 || s.facilities.includes('signal_tower') || s.day >= BALANCE.stage3Day;
-        if (ready) s.chains.push({ id: 'D8', day: s.day + ctx.rng.int(4, 7) });
+        // 다른 신호와 같다: 단서가 모이기 전에는 구조 대신 수색 단서가 쌓인다 (D-rescue.yaml 의 READY).
+        // 단서가 모였으면 며칠 뒤 답장(R8)이 오고, 거기서 배를 기다리는 국면이 열린다
+        const lead = s.flags.rescueLead ?? 0;
+        const ready = lead >= 3 || (lead >= 2 && (s.facilities.includes('signal_tower') || !!s.flags.lightOn || s.day >= 25));
+        if (ready) s.chains.push({ id: 'R8', day: s.day + ctx.rng.int(2, 4) });
         else {
           s.flags.rescueLead = (s.flags.rescueLead ?? 0) + 1;
           ctx.notes.push('🧭 병이 해류를 타고 곧장 먼바다로 나아갔다. 누군가 주울 것 같다 (수색 단서 +1).');
@@ -1415,6 +1977,13 @@ function doSignal(ctx: Ctx, method: string, report: ActionReport): void {
       power(isDark(s.clock) || s.clock >= 17 * 60 ? 2 : 1);
       report.text = pickLine(ctx, 'signal.flashlight');
       markFound(ctx, 'flashlight');
+      break;
+    case 'firework':
+      useItemCharge(ctx, 'firework');
+      power(s.clock >= 17 * 60 ? 4 : 2);
+      markFound(ctx, 'firework');
+      if (s.arcs?.beacon || s.flags.lightOn) applyEffects(ctx, [{ beacon: 8 }]);
+      report.text = '불꽃이 하늘로 올라가 커다란 꽃이 됐다. 아무도 없는 축제였다. 누군가는 봤기를.';
       break;
     case 'radio':
       report.text = s.loc === 'peak' ? '산꼭대기에서 무전기를 켜고 주파수를 돌렸다. 잡음이 한결 덜하다.' : '무전기를 켜고 주파수를 돌렸다.';
@@ -1438,9 +2007,22 @@ function doSignal(ctx: Ctx, method: string, report: ActionReport): void {
   }
 }
 
-function doRest(ctx: Ctx, kind: 'nap' | 'long' | 'shade' | 'tend', report: ActionReport): void {
+function doRest(ctx: Ctx, kind: 'nap' | 'long' | 'shade' | 'tend' | 'fire', report: ActionReport): void {
   const s = ctx.s;
   const p = player(s);
+  if (kind === 'fire') {
+    report.title = '불 쬐기';
+    s.today.push('warmup');
+    changeRes(ctx, 'wood', -1);
+    s.flags.wet = Math.max(0, wetOf(s) - 85);
+    changeGauge(ctx, p, 'warmth', 32);
+    changeGauge(ctx, p, 'mental', 2);
+    if (warmthOf(p) >= 45) cureStatus(ctx, p, 'hypothermia');
+    report.text = isWetWeather(s.weather)
+      ? '불 앞에 앉자 옷에서 김이 올랐다. 빗소리가 이제야 조금 듣기 좋아졌다.'
+      : '손바닥을 불에 펴고 앞뒤로 구웠다. 굳었던 손가락이 하나씩 돌아왔다.';
+    return;
+  }
   if (kind === 'tend') {
     report.title = '상처 돌보기';
     s.today.push('tend');
@@ -1493,6 +2075,11 @@ function doRest(ctx: Ctx, kind: 'nap' | 'long' | 'shade' | 'tend', report: Actio
   }
   const pois = p.statuses.find((st) => st.id === 'poisoning');
   if (pois) pois.days++;
+  const flu = p.statuses.find((st) => st.id === 'cold');
+  if (flu) {
+    flu.days++;
+    if (ctx.rng.chance(0.25)) cureStatus(ctx, p, 'cold');
+  }
   if (hasItem(s, 'magnifier')) {
     report.text = pickLine(ctx, 'rest_magnifier');
     changeGauge(ctx, p, 'mental', 5);
@@ -1526,23 +2113,142 @@ function doDig(ctx: Ctx, report: ActionReport): void {
   gatherFromDig(ctx);
 }
 
+/** 출항일을 잡는다: 오늘 밤은 전야(V0), 내일 새벽은 출항(V1) */
 function doVoyage(ctx: Ctx, report: ActionReport): void {
   const s = ctx.s;
-  report.title = '출항';
-  const { chance } = computeChance(ctx, voyageCheck(s));
-  const r = rollCheck(ctx, chance, '출항');
+  report.title = '출항일을 잡다';
   for (const id of ['water_jug', 'tarp', 'volleyball', 'solar_charger', 'rope', 'sea_map']) {
     if (hasItem(s, id)) markFound(ctx, id);
   }
-  if (r.result === 'crit' || r.result === 'ok') {
-    s.pendingEnding = { id: 'raft_home' };
-    report.text = '돛을 올렸다. 섬이 등 뒤로 작아진다. 바람이 우리 편이다.';
-  } else if (r.result === 'fumble' || ctx.rng.chance(0.5)) {
-    s.pendingEnding = { id: 'raft_lost' };
-    report.text = '돛을 올렸다. 섬이 등 뒤로 작아진다. 바다는 생각보다 넓었다.';
+  s.eveningQueue.unshift('V0');
+  s.chains.push({ id: 'V1', day: s.day + 1 });
+  const boat = boatKind(s)!;
+  report.text = `${BOAT_NAME[boat]}을(를) 물가로 끌어다 놓았다. 내일 새벽, 물이 빠질 때 떠난다. 정하고 나니 파도 소리가 다르게 들린다.`;
+}
+
+/** 국면의 준비 하나를 마친다 */
+function doPrep(ctx: Ctx, key: string, report: ActionReport): void {
+  const s = ctx.s;
+  const d = prepDef(key);
+  if (!d) return;
+  report.title = d.prep.label;
+  for (const [k, v] of Object.entries(d.prep.cost ?? {})) changeRes(ctx, k as never, -(v ?? 0));
+  for (const [k, v] of Object.entries(d.prep.mats ?? {})) applyEffects(ctx, [{ mat: k, count: -(v ?? 0) }]);
+  s.arcs![d.arc.id]!.done.push(d.prep.id);
+  report.text = d.prep.text;
+  s.today.push(`prep:${key}`);
+  const before = s.eveningQueue.length;
+  applyEffects(ctx, d.prep.fx);
+  // 준비하다 알게 된 일(해골 깃발 …)은 그 자리에서 벌어진다
+  if (s.eveningQueue.length > before) ctx.urgent = { event: s.eveningQueue.shift()! };
+  const run = s.arcs?.[d.arc.id];
+  if (run) ctx.notes.push(`${d.arc.emoji} ${d.arc.name}: 준비 ${run.done.length}/${d.arc.prep.length}`);
+  if (companions(s).length) changeLeadership(ctx, 1);
+}
+
+/** 사람들과의 일: talk 이야기 / watch 미행 / expel 추방 회의 / campaign 리더 투표 / leave 몰래 떠날 채비 */
+function doPeople(ctx: Ctx, arg: string, report: ActionReport): void {
+  const s = ctx.s;
+  const [what, id] = arg.split(':');
+  const m = companions(s).find((x) => x.id === id);
+  if (what === 'campaign') {
+    report.title = '리더 투표';
+    s.flags.campaignAt = s.day;
+    const { chance } = computeChance(ctx, { base: 52, kind: 'vote' });
+    const r = rollCheck(ctx, chance, '리더 투표');
+    if (r.result === 'ok' || r.result === 'crit') {
+      s.leader = undefined;
+      changeLeadership(ctx, 6);
+      report.text = '손을 셌다. 생각보다 많은 손이 올라와 있었다. 물고기 꿰던 막대기가 다시 내 손에 돌아왔다.';
+    } else {
+      changeLeadership(ctx, -5);
+      report.text = '손을 셌다. 세는 데 오래 걸리지 않았다.';
+    }
+    return;
+  }
+  if (what === 'leave') {
+    report.title = '떠날 채비';
+    s.eveningQueue.unshift('S8');
+    report.text = '다들 일하는 사이 짐을 추렸다. 다섯 칸에 들어갈 것, 들어가지 않을 것. 해가 지면 정해야 한다.';
+    return;
+  }
+  if (!m) return;
+  if (what === 'talk') {
+    report.title = `${m.name}와(과) 이야기`;
+    s.today.push(arg);
+    changeTrust(m, 7);
+    changeLeadership(ctx, 1);
+    changeGauge(ctx, m, 'mental', 4);
+    changeGauge(ctx, player(s), 'mental', 2);
+    report.text = ctx.rng.pick([
+      `${m.name}와(과) 나란히 앉아 그물을 손질했다. 말은 손보다 느렸고, 손보다 깊었다.`,
+      `${m.name}이(가) 집 이야기를 했다. 끝까지 들었다. 듣는 것 말고는 해 줄 게 없었는데, 그걸로 됐다고 했다.`,
+      `${m.name}와(과) 해변을 걸었다. 발자국 두 줄이 나란히 남았다가 파도에 지워졌다.`,
+    ]);
+    if (m.trait && !m.traitRevealed && ctx.rng.chance(0.35)) {
+      m.traitRevealed = true;
+      ctx.notes.push(`${m.name}이(가) 어떤 사람인지 감이 온다.`);
+    }
+    if (m.spy === 'hidden' && ctx.rng.chance(0.22)) {
+      ctx.notes.push(`어제 한 이야기와 오늘 한 이야기가 조금 다르다.`);
+      if (raiseSuspicion(ctx, m)) ctx.urgent = { event: 'S5', actorId: m.id };
+    }
+    return;
+  }
+  if (what === 'watch') {
+    report.title = `${m.name}의 뒤를 밟다`;
+    s.today.push('watch');
+    const check: CheckDef = { base: 52, kind: 'normal', mods: [{ weather: ['fog', 'rain'], add: 12 }, { pet: 'dog', add: 8 }] };
+    const { chance } = computeChance(ctx, check);
+    const r = rollCheck(ctx, chance, '미행');
+    if (r.result === 'ok' || r.result === 'crit') {
+      const by = r.result === 'crit' || (m.suspect ?? 0) > 0 ? 2 : 1;
+      report.text = m.spy
+        ? `${m.name}은(는) 일을 하다 말고 자꾸 바다 쪽을 봤다. 해변 바위 밑에 무언가를 숨기는 것도 같았다.`
+        : `${m.name}은(는) 하루 종일 일하고, 하품하고, 혼자 노래를 흥얼거렸다.`;
+      if (!m.traitRevealed && ctx.rng.chance(0.5)) {
+        m.traitRevealed = true;
+        ctx.notes.push(`${m.name}이(가) 어떤 사람인지 알 것 같다.`);
+      }
+      if (m.spy || by === 2) {
+        if (raiseSuspicion(ctx, m, by)) ctx.urgent = { event: 'S5', actorId: m.id };
+      } else {
+        m.cleared = true;
+        ctx.notes.push(`👀 ${m.name}은(는) 결백해 보인다.`);
+      }
+    } else {
+      changeTrust(m, r.result === 'fumble' ? -16 : -8);
+      report.text = `${m.name}이(가) 홱 돌아봤다. "뭐 하세요?" 조개를 줍는 중이라고 했다. 숲 한가운데였다.`;
+      if (m.spy === 'hidden') s.flags.spyHeat = (s.flags.spyHeat ?? 0) + 1;
+    }
+    return;
+  }
+  // 추방 회의
+  const info = expelInfo(s, m);
+  report.title = `추방 회의: ${m.name}`;
+  s.flags.expelAt = s.day;
+  if (m.spy === 'known') m.spy = 'exposed';
+  const yes: string[] = ['나'];
+  const no: string[] = [];
+  for (const v of info.voters) (ctx.rng.chance(v.chance / 100) ? yes : no).push(v.person.name);
+  const passed = votePasses(s, yes.length - 1, info.voters.length);
+  no.push(m.name);
+  ctx.notes.push(`✋ 찬성 ${yes.length} (${yes.join(', ')}) · 반대 ${no.length} (${no.join(', ')})`);
+  if (passed) {
+    const surprise = info.evidence === 'none' && !!m.spy;
+    report.text = `모닥불 앞에서 손을 들었다. ${m.name}은(는) 아무 말 없이 짐을 쌌다. 짐은 작았다.`;
+    if (surprise) ctx.notes.push(`짐 사이에서 해골이 새겨진 등불이 굴러 나왔다. ${m.name}은(는) 해적의 끄나풀이었다.`);
+    expelCompanion(ctx, m, info.evidence !== 'none' || surprise);
+    s.moments.push({ day: s.day, text: `${m.name}을(를) 투표로 추방했다`, good: info.evidence !== 'none' || surprise });
   } else {
-    s.pendingEnding = { id: 'raft_other_island' };
-    report.text = '돛을 올렸다. 며칠 뒤, 수평선에 육지가 보였다.';
+    report.text = `손이 모자랐다. ${m.name}이(가) 나를 똑바로 봤다. 앞으로 매일 저 눈과 밥을 먹어야 한다.`;
+    changeLeadership(ctx, -8);
+    changeTrust(m, -25);
+    for (const o of companions(s)) if (o.id !== m.id) changeTrust(o, -4);
+    if (m.spy && m.spy !== 'turned') {
+      ctx.notes.push('그날 밤을 기다릴 것도 없었다.');
+      spyFlees(ctx, m, 3);
+    }
   }
 }
 
