@@ -151,7 +151,8 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const timeLeft = sim.timeLeft;
   const openF = sim.openFurniture();
 
-  const music = sim.paused || sim.result ? null : sim.phase === 'peek' ? 'harbor' : shipThemeFor(timeLeft);
+  // 둘러보기부터 선내 음악이 흐르고, 출발해도 끊기지 않고 이어진다
+  const music = sim.paused || sim.result ? null : shipThemeFor(timeLeft);
   useEffect(() => {
     setTheme(music, () => sim.phase === 'run' && !sim.paused ? sim.timeLeft : 0);
     return () => setTheme(null);
