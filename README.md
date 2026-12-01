@@ -72,7 +72,7 @@ Node 22 이상, npm 10 이상에서 확인했습니다.
 | 엔딩 | 다섯 갈래 41개 (등급: 살아남았다 / 살아남았다… 아마도 / 죽었다). 구조는 '수색 단서' 3개(신호탑·켜진 등대·25일째 이후면 2개)가 모여야 국면이 열리고, 어떤 배가 왔는지에 따라 결말이 다르다. 결과 화면 앞에 **에필로그**(마지막 장면 → 엔딩 → 사람들 → 섬에 남은 것 → 나)를 한 장씩 넘긴다. 동료의 운명, 쫓아내거나 두고 온 사람, 섬에서 한 약속이 판의 기록대로 쓰인다 (`src/survival/epilogue.ts`) |
 | 물건 | 가방 화면의 `사용` 버튼(시간 소모 없음): 구급상자·항생제·소금·청테이프·정수 알약·스마트폰·태양광 충전기. 매일 밤 '물건 덕분에' 한 줄, 엔딩에 물건별 활약 횟수 |
 | 메타 | 도감(물건 숨은 용도·사건·엔딩·칭호), 숨은 용도를 찾으면 다음 판 배에서 힌트, 칭호 35종 |
-| 픽셀 아트 | 아이템 73종·날씨·몸 상태·메뉴의 공용 24px 도트. 엔딩 41종별 마지막 장면과 같은 원화를 사용하는 공유 카드. [아이템 미리보기](docs/item-pixel-preview.png) · [HUD 미리보기](docs/hud-pixel-preview.png) · [엔딩 미리보기](docs/ending-pixel-preview.png) |
+| 픽셀 아트 | 표지와 직업 인물은 512×416 고해상도 도트 원화(`src/art/coverArt.ts`·`heroArt.ts`, 그리기 도구 `raster.ts`). 아이템 73종·날씨·몸 상태·메뉴의 공용 24px 도트. 엔딩 41종별 마지막 장면과 같은 원화를 사용하는 공유 카드. [아이템 미리보기](docs/item-pixel-preview.png) · [HUD 미리보기](docs/hud-pixel-preview.png) · [엔딩 미리보기](docs/ending-pixel-preview.png) |
 | 공유 | 결과 카드 이미지(canvas) 저장·공유, 도전장 링크(`?seed=`), 오늘의 섬(날짜 시드) |
 | 저장 | localStorage (도감·진행 중인 판 이어하기) |
 
@@ -94,7 +94,7 @@ src/
     lines.yaml          일지·행동 결과 문장 풀
     types.ts            스키마
     index.ts            YAML 로드 + 참조 검증(validateContent)
-  art/                pixels(공용 팔레트) · itemArt(물건) · uiArt(날씨·상태·메뉴) · endingArt(엔딩 장면)
+  art/                pixels(공용 팔레트) · raster·coverArt·heroArt(표지와 인물) · itemArt(물건) · uiArt(날씨·상태·메뉴) · endingArt(엔딩 장면)
   core/               rng(시드 난수) · save(localStorage) · score(장면별 악보) · sfx(Web Audio 재생·효과음)
   prep/               준비 단계: shipGen(맵 생성, 순수) · prepSim(규칙) · PrepScene(Phaser 렌더) · PrepScreen(React HUD)
   island/             사건 무대: scene(어디서·누가·어떤 모습, 순수) · islandArt(코드로 그리는 도트 배경·인물) · mapArt(도트 섬 지도)
