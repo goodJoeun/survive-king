@@ -3406,6 +3406,8 @@ input { caret-color: var(--teal2); }
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* 위에 붙은 머리에 가리지 않게 */
+  scroll-margin-top: 108px;
 }
 .wb-head {
   display: flex;
@@ -3551,6 +3553,44 @@ input { caret-color: var(--teal2); }
   background: var(--paper2);
   font-family: var(--pixel);
   font-size: 13px;
+}
+.wb-mini.open {
+  border-color: var(--good);
+  background: #fff;
+}
+.wb-idea.goal {
+  border-color: var(--red);
+}
+.wb-idea.fresh {
+  box-shadow: inset 4px 0 0 var(--good);
+}
+.wb-ideas-how {
+  margin: 4px 0 0;
+}
+.wb-goal {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+.wb-goal-body {
+  flex: 1;
+  min-width: 0;
+}
+.wb-goal-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.wb-goal-head .wb-idea-slots {
+  margin-top: 0;
+}
+.wb-goal-off {
+  flex: none;
 }
 .wb-hint {
   margin: 4px 0 0;

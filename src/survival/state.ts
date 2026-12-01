@@ -3,6 +3,7 @@ import type {
   CompanionTemplate,
   Difficulty,
   FacilityId,
+  IngredientId,
   JobId,
   MatId,
   ResId,
@@ -338,6 +339,10 @@ export interface CraftTry {
   /** 'made' 성공 / 'near' 아깝다 / 'far' 엉뚱하다 */
   result: 'made' | 'near' | 'far';
   note: string;
+  /** 만들려던 레시피 id (골랐을 때만) */
+  goal?: string;
+  /** 이 시도에서 새로 밝혀진 재료 (레시피 id → 재료) */
+  found?: Record<string, IngredientId[]>;
 }
 
 export interface ZoneState {
@@ -515,6 +520,8 @@ export interface RunState {
   mats?: Partial<Record<MatId, number>>;
   /** 이번 판에 알아낸 레시피 id */
   recipes?: string[];
+  /** 레시피마다 알아낸 재료: 틀렸지만 맞게 넣은 것. 지난 판의 지식을 들고 시작한다 */
+  recipeParts?: Record<string, IngredientId[]>;
   /** 작업대에서 해 본 조합과 그 느낌 (최근 것부터) */
   craftTries?: CraftTry[];
   /** 리더십 0~100. 예전 저장에는 없다 (처음 값으로 본다) */

@@ -9,6 +9,7 @@ import type { Difficulty, JobId } from './content/types';
 import { Rng, dailySeed, randomSeed } from './core/rng';
 import { type Meta, type RunRecordDiff, loadMeta, loadRun, recordRun, saveMeta, saveRun } from './core/save';
 import type { PrepResult } from './prep/prepSim';
+import { startParts } from './survival/craft';
 import { createRun } from './survival/engine';
 import type { RunState } from './survival/state';
 import Codex from './ui/screens/Codex';
@@ -94,6 +95,7 @@ export default function App() {
         lostItems: [],
         drifted: false,
         prepTimeLeft: 0,
+        recipeParts: startParts(meta.recipesFound, meta.recipeParts),
       });
       setRun(r);
       setScreen('island');
@@ -112,6 +114,7 @@ export default function App() {
       lostItems: res.lost,
       drifted: !res.boarded,
       prepTimeLeft: res.timeLeft,
+      recipeParts: startParts(meta.recipesFound, meta.recipeParts),
     });
     setRun(r);
     setScreen('island');

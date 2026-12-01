@@ -85,6 +85,8 @@ export interface NewRunOptions {
   lostItems: string[];
   drifted: boolean;
   prepTimeLeft: number;
+  /** 지난 판까지 알아낸 레시피 재료 (craft.ts의 startParts) */
+  recipeParts?: RunState['recipeParts'];
 }
 
 const JOB_EMOJI: Record<JobId, string> = { office: '🧑‍💼', chef: '🧑‍🍳', reservist: '🪖' };
@@ -153,6 +155,7 @@ export function createRun(o: NewRunOptions): RunState {
     moments: [],
     stats: { ramenEaten: 0, crits: 0, fumbles: 0, explored: 0, built: 0, fish: 0, checks: 0, companionsLost: 0, itemHelps: {} },
     discoveries: [],
+    ...(o.recipeParts && { recipeParts: structuredClone(o.recipeParts) }),
     fedToday: false,
     seenCount: {},
     alerts: [],

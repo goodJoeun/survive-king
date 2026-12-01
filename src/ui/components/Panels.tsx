@@ -727,7 +727,7 @@ export function ActionsPanel({
           run={run}
           knownRecipes={knownRecipes}
           blocked={craftOpt.disabled}
-          onCraft={(mix) => doIt({ ...craftOpt, arg: mix.join('+') })}
+          onCraft={(mix, goal) => doIt({ ...craftOpt, arg: mix.join('+') + (goal ? `>${goal}` : '') })}
           onClose={() => setBench(false)}
         />
       )}

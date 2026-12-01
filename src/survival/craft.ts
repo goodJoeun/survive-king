@@ -2,6 +2,7 @@
  * 손수 만들기. 섬에서 주운 재료를 캠프 작업대에서 이리저리 맞춰 본다.
  * - 레시피는 정답을 알려 주지 않는다. 실마리(hint)와 재료 칸 수만 보이고, 플레이어가 조합을 짐작한다.
  * - 틀리면 시간이 흐르고 재료 하나를 망친다. 대신 "무엇이 될 뻔했는지"와 "모자란지/남는지"를 느낌으로 알려 준다.
+ *   그리고 맞게 넣은 재료는 설계도에서 물음표가 풀린다(RunState.recipeParts). 도감(meta.recipeParts)에도 남는다.
  * - 한 번 성공한 레시피는 도감(meta.recipesFound)에 남아 다음 판부터 정확한 재료가 보인다.
  */
 import { content } from '../content';
@@ -158,6 +159,8 @@ export interface RecipeView {
   known: boolean;
   /** 재료 칸. 알아낸 재료만 채워지고 나머지는 null */
   slots: (IngredientId | null)[];
+  /** 바로 앞 시도에서 새로 밝혀진 재료가 있다 */
+  fresh: boolean;
   /** 지금 가진 재료로 바로 만들 수 있는지 (알아낸 레시피만) */
   ready: boolean;
   owned: boolean;
@@ -166,12 +169,74 @@ export interface RecipeView {
 export function recipeViews(s: RunState, metaFound: readonly string[] = []): RecipeView[] {
   const known = knownRecipes(s, metaFound);
   const clue = !!clueSource(s);
+  const last = s.craftTries?.[0];
   return content.recipes.map((r) => {
-    const isKnown = known.has(r.id);
     // 실마리 하나: 가장 드문 재료 대신 맨 앞 재료를 알려 준다 (늘 같은 것이라 헷갈리지 않는다)
-    const slots = r.mix.map((g, i) => (isKnown || (clue && i === 0) ? g : null));
-    return { recipe: r, known: isKnown, slots, ready: isKnown && canAfford(s, r.mix), owned: ownsForGood(s, r) };
+    const left = known.has(r.id) ? [...r.mix] : mergeParts(r, s.recipeParts?.[r.id] ?? [], clue ? [r.mix[0]] : []);
+    const slots = r.mix.map((g) => {
+      const i = left.indexOf(g);
+      if (i < 0) return null;
+      left.splice(i, 1);
+      return g;
+    });
+    // 물음표가 다 풀렸으면 만들어 본 적이 없어도 아는 것이다
+    const isKnown = slots.every((g) => g !== null);
+    return { recipe: r, known: isKnown, slots, fresh: !!last?.found?.[r.id]?.length, ready: isKnown && canAfford(s, r.mix), owned: ownsForGood(s, r) };
   });
+}
+
+/** 두 묶음에서 알아낸 재료를 합친다. 같은 재료가 여럿이면 더 많이 알아낸 쪽을 따른다 (mix 순서) */
+export function mergeParts(r: RecipeDef, a: readonly string[], b: readonly string[]): IngredientId[] {
+  const seen: Record<string, number> = {};
+  const n = (list: readonly string[], g: string) => list.filter((x) => x === g).length;
+  return r.mix.filter((g) => {
+    seen[g] = (seen[g] ?? 0) + 1;
+    return seen[g] <= Math.max(n(a, g), n(b, g));
+  });
+}
+
+/** 새 판을 시작할 때 들고 가는 지식: 도감에 남은 레시피와, 틀리면서 하나씩 알아낸 재료 */
+export function startParts(found: readonly string[], parts: Record<string, IngredientId[]> = {}): Record<string, IngredientId[]> {
+  const out: Record<string, IngredientId[]> = {};
+  for (const r of content.recipes) {
+    const got = found.includes(r.id) ? [...r.mix] : mergeParts(r, parts[r.id] ?? [], []);
+    if (got.length) out[r.id] = got;
+  }
+  return out;
+}
+
+/**
+ * 틀렸지만 맞게 넣은 재료를 설계도에 적는다. 새로 알아낸 것만 돌려준다.
+ * 두 개 이상 맞은 설계도는 언제나, 만들려던 것(goal. 안 골랐으면 가장 닮은 것)은 하나만 맞아도 밝혀진다.
+ */
+function learnParts(s: RunState, mix: readonly string[], aim?: string): Record<string, IngredientId[]> {
+  const found: Record<string, IngredientId[]> = {};
+  for (const r of content.recipes) {
+    if (s.recipes?.includes(r.id)) continue;
+    const hit = overlap(mix, r.mix);
+    if (hit < 2 && !(hit === 1 && r.id === aim)) continue;
+    const before = s.recipeParts?.[r.id] ?? [];
+    const after = mergeParts(r, before, mix);
+    if (after.length <= before.length) continue;
+    const old = [...before];
+    found[r.id] = after.filter((g) => {
+      const i = old.indexOf(g);
+      if (i >= 0) old.splice(i, 1);
+      return i < 0;
+    });
+    (s.recipeParts ??= {})[r.id] = after;
+  }
+  return found;
+}
+
+/** "약초 2개, 야자 섬유" */
+function listParts(parts: readonly IngredientId[]): string {
+  return [...new Set(parts)]
+    .map((g) => {
+      const n = parts.filter((x) => x === g).length;
+      return ingredientName(g) + (n > 1 ? ` ${n}개` : '');
+    })
+    .join(', ');
 }
 
 /** 사용 횟수가 없는 물건을 이미 가졌으면 또 만들 필요가 없다 */
@@ -206,15 +271,17 @@ function overlap(a: readonly string[], b: readonly string[]): number {
   return n;
 }
 
-/** 틀린 조합을 가장 닮은 레시피와 비교해 느낌을 말해 준다. 정확한 재료는 말하지 않는다 */
-export function craftFeeling(mix: readonly string[]): { result: 'near' | 'far'; note: string; recipe?: RecipeDef } {
+/** 틀린 조합을 만들려던 것(안 골랐으면 가장 닮은 레시피)과 비교해 느낌을 말해 준다 */
+export function craftFeeling(mix: readonly string[], goal?: string): { result: 'near' | 'far'; note: string; recipe?: RecipeDef } {
+  const aim = goal ? content.recipeMap[goal] : undefined;
   let best: { r: RecipeDef; hit: number; miss: number; extra: number } | undefined;
-  for (const r of content.recipes) {
+  for (const r of aim ? [aim] : content.recipes) {
     const hit = overlap(mix, r.mix);
     const miss = r.mix.length - hit;
     const extra = mix.length - hit;
     if (!best || hit > best.hit || (hit === best.hit && miss + extra < best.miss + best.extra)) best = { r, hit, miss, extra };
   }
+  if (aim && best?.hit === 0) return { result: 'far', note: `${content.itemMap[aim.item]?.name ?? aim.item}에 들어갈 재료는 하나도 없는 것 같다.` };
   if (!best || best.hit === 0) return { result: 'far', note: '아무 모양도 나오지 않았다. 전혀 엉뚱한 조합인 것 같다.' };
   const name = content.itemMap[best.r.item]?.name ?? best.r.item;
   const { miss, extra, r } = best;
@@ -246,7 +313,8 @@ function remember(s: RunState, t: CraftTry): void {
 }
 
 /** 작업대에서 한 번 만들어 본다. 걸린 시간(분)을 돌려준다 */
-export function doCraft(ctx: Ctx, mix: string[], report: { title: string; text: string }): number {
+export function doCraft(ctx: Ctx, mix: string[], report: { title: string; text: string }, goalId?: string): number {
+  const goal = goalId && Object.hasOwn(content.recipeMap, goalId) ? goalId : undefined;
   const s = ctx.s;
   const day = s.day;
   report.title = '손수 만들기';
@@ -271,12 +339,19 @@ export function doCraft(ctx: Ctx, mix: string[], report: { title: string; text: 
     s.today.push('craft');
     return CRAFT_MINUTES;
   }
-  const feel = craftFeeling(mix);
+  const feel = craftFeeling(mix, goal);
   const ruined = ctx.rng.pick(mix) as IngredientId;
   spend(ctx, ruined);
   report.text = feel.note;
   ctx.notes.push(`이것저것 맞춰 보다 ${eul(ingredientName(ruined))} 하나 망쳤다.`);
-  remember(s, { day, mix: sortMix(mix), result: feel.result, note: feel.note });
+  const found = learnParts(s, mix, goal ?? feel.recipe?.id);
+  for (const r of content.recipes) {
+    if (!found[r.id]) continue;
+    const name = content.itemMap[r.item]?.name ?? r.item;
+    const all = s.recipeParts![r.id].length === r.mix.length;
+    ctx.notes.push(`💡 ${name}의 재료를 알아냈다: ${listParts(found[r.id])}.${all ? ' 이제 만드는 법을 다 알 것 같다.' : ''}`);
+  }
+  remember(s, { day, mix: sortMix(mix), result: feel.result, note: feel.note, goal, found });
   s.today.push('craft');
   return CRAFT_FAIL_MINUTES;
 }

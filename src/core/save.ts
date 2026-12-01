@@ -5,7 +5,8 @@
  * 저장이 막힌 환경(시크릿 창 등)에서도 게임은 돌아가야 하므로 모든 접근을 try/catch로 감싼다.
  */
 import { content } from '../content';
-import { ZONE_IDS } from '../content/types';
+import { type IngredientId, ZONE_IDS } from '../content/types';
+import { mergeParts } from '../survival/craft';
 import { type RunState, WARM_START } from '../survival/state';
 
 const META_KEY = 'island-meta-v1';
@@ -24,6 +25,8 @@ export interface Meta {
   hiddenFound: string[];
   /** 한 번이라도 만들어 본 레시피 */
   recipesFound: string[];
+  /** 틀리면서 알아낸 재료 (레시피 id → 재료) */
+  recipeParts: Record<string, IngredientId[]>;
   eventsSeen: string[];
   endings: Record<string, EndingRecord>;
   titles: string[];
@@ -31,7 +34,7 @@ export interface Meta {
 }
 
 export function emptyMeta(): Meta {
-  return { v: 1, runs: 0, itemsSeen: [], hiddenFound: [], recipesFound: [], eventsSeen: [], endings: {}, titles: [], bestDay: 0 };
+  return { v: 1, runs: 0, itemsSeen: [], hiddenFound: [], recipesFound: [], recipeParts: {}, eventsSeen: [], endings: {}, titles: [], bestDay: 0 };
 }
 
 function read<T>(key: string): T | null {
@@ -99,6 +102,11 @@ export function recordRun(meta: Meta, run: RunState): { meta: Meta; diff: RunRec
   const newHidden = run.discoveries.filter((id) => !m.hiddenFound.includes(id));
   m.hiddenFound = union(m.hiddenFound, run.discoveries);
   m.recipesFound = union(m.recipesFound ?? [], run.recipes ?? []);
+  m.recipeParts ??= {};
+  for (const r of content.recipes) {
+    const parts = mergeParts(r, m.recipeParts[r.id] ?? [], run.recipeParts?.[r.id] ?? []);
+    if (parts.length) m.recipeParts[r.id] = parts;
+  }
   const seenEvents = Object.keys(run.seen);
   const newEvents = seenEvents.filter((id) => !m.eventsSeen.includes(id)).length;
   m.eventsSeen = union(m.eventsSeen, seenEvents);

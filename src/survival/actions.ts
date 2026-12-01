@@ -1512,7 +1512,9 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
   const o = findOption(state, kind, arg);
   if (!o) return blocked('여기서는 할 수 없는 일이다.');
   if (o.disabled) return blocked(o.disabled);
-  const mix = kind === 'craft' ? (arg ?? '').split('+').filter(Boolean) : [];
+  // 만들기의 arg: '재료+재료+재료' 또는 '재료+재료+재료>만들려는 레시피'
+  const [mixArg, goal] = kind === 'craft' ? (arg ?? '').split('>') : [''];
+  const mix = mixArg.split('+').filter(Boolean);
   if (kind === 'craft') {
     const why = craftBlock(state, mix);
     if (why) return blocked(why);
@@ -1661,7 +1663,7 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
       doPeople(ctx, arg!, report);
       break;
     case 'craft':
-      minutes = doCraft(ctx, mix, report);
+      minutes = doCraft(ctx, mix, report, goal);
       break;
   }
   if (kind === 'travel') minutes = 0; // doTravel 이 구간마다 직접 시간을 흘린다

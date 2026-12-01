@@ -876,6 +876,7 @@ body.modal-open {
     padding-top: 22px;
   }
   .report,
+  .workbench,
   .event-result {
     scroll-margin: calc(var(--head-h, 110px) + 10px) 0 calc(var(--nav-h) + 12px);
   }
