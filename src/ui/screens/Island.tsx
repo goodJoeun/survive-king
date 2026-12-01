@@ -48,6 +48,13 @@ function ambientPart(run: RunState): DayPart {
 
 export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props) {
   const [modal, setModal] = useState<'bag' | 'journal' | 'menu' | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (!modal || !dialog.current) return;
+    const el = dialog.current;
+    el.showModal();
+    return () => el.close();
+  }, [modal]);
   const part = ambientPart(run);
   const music = run.weather === 'storm' || run.flags.inStorm ? 'storm' : part === 'dusk' || part === 'night' ? 'fire' : 'shore';
   useEffect(() => {
@@ -208,8 +215,14 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         </div>
       )}
       {modal && (
-        <div className="modal-back" onClick={() => setModal(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <dialog
+          ref={dialog}
+          className="modal-back"
+          aria-label={{ bag: '가방과 캠프 창고', journal: '지난 일지', menu: '메뉴' }[modal]}
+          onCancel={(event) => { event.preventDefault(); setModal(null); }}
+          onClick={(event) => { if (event.target === event.currentTarget) setModal(null); }}
+        >
+          <div className="modal">
             <button className="modal-close" aria-label="닫기" onClick={() => setModal(null)}>
               <ItemIcon id="ui-close" />
             </button>
@@ -236,7 +249,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
               </div>
             )}
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   );

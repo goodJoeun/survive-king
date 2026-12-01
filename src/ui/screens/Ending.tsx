@@ -27,6 +27,7 @@ let readKey = '';
 /** 결말을 한 장씩 넘긴다: 마지막 장면 → 엔딩 → 사람들 → 섬 → 나 */
 function Epilogue({ run, pages, onDone }: { run: RunState; pages: EpiloguePage[]; onDone: () => void }) {
   const [at, setAt] = useState(0);
+  useEffect(() => { window.scrollTo(0, 0); }, [at]);
   const page = pages[at];
   const last = at >= pages.length - 1;
   const next = () => {
@@ -37,7 +38,12 @@ function Epilogue({ run, pages, onDone }: { run: RunState; pages: EpiloguePage[]
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      if ((e.target as HTMLElement | null)?.tagName === 'BUTTON') return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setAt(i => Math.max(0, i - 1));
+        return;
+      }
+      if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement | null)?.closest('button')) return;
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
         e.preventDefault();
         next();
@@ -48,10 +54,13 @@ function Epilogue({ run, pages, onDone }: { run: RunState; pages: EpiloguePage[]
   });
   return (
     <div className={`screen epilogue grade-${content.endingMap[run.ending!.id].grade}`}>
-      <div className="epi-dots" aria-label={`${pages.length}장 중 ${at + 1}장`}>
-        {pages.map((p, i) => (
-          <span key={p.title} className={i <= at ? 'on' : ''} />
-        ))}
+      <div>
+        <p className="epi-progress">에필로그 {at + 1} / {pages.length}</p>
+        <div className="epi-dots" aria-hidden="true">
+          {pages.map((p, i) => (
+            <span key={p.title} className={i <= at ? 'on' : ''} />
+          ))}
+        </div>
       </div>
       <article className="epi-page" key={at} aria-live="polite">
         <h2 className="epi-title">{page.title}</h2>
@@ -66,6 +75,7 @@ function Epilogue({ run, pages, onDone }: { run: RunState; pages: EpiloguePage[]
         <button className="btn btn-primary btn-big" onClick={next}>
           {last ? '기록 보기 →' : '다음 장 →'}
         </button>
+        {at > 0 && <button className="btn" onClick={() => setAt(at - 1)}>이전 장</button>}
         {!last && (
           <button className="btn btn-ghost" onClick={onDone}>
             건너뛰기

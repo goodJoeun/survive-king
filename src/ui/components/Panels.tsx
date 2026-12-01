@@ -19,6 +19,7 @@ import {
   fmtClock,
   fmtDuration,
   isDark,
+  isKnown,
   lowTides,
   type PlaceId,
   tideName,
@@ -142,6 +143,13 @@ function Stepper({
   );
 }
 
+function waterHint(run: RunState) {
+  if (isKnown(run, 'falls')) return '폭포에서 ‘단물 긷기’를 해 보자.';
+  if (isKnown(run, 'palm')) return '야자숲에서 ‘코코넛 따기’로 물을 구해 보자.';
+  if (isKnown(run, 'cave')) return '동굴에서 ‘물방울 받기’를 해 보자.';
+  return '낮에 새 길을 찾아 물을 구할 곳을 발견해 보자.';
+}
+
 export function AllocationPanel({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const [alloc, setAlloc] = useState<Allocation>(() => defaultAllocation(run));
   useEnterKey(() => onChange(applyAllocation(run, alloc)));
@@ -207,6 +215,11 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
         {run.res.rice > 0 && !run.facilities.includes('campfire') && ' · 쌀은 모닥불이 있어야 먹을 수 있다'}
         {run.res.food > 0 && rawEating(run) && ' · 불이 없어 날것으로 먹는다 (배탈이 날 수 있다)'}
       </p>
+      {run.res.water === 0 && (
+        <p className="water-hint"><ItemIcon id="resource_water" size={20} />
+          <span><b>나눌 물이 없다.</b> {waterHint(run)}</span>
+        </p>
+      )}
       <div className="alloc-rows">
         <div className="alloc-row alloc-head" aria-hidden>
           <span />

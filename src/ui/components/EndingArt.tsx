@@ -26,5 +26,5 @@ export default function EndingArt({ run }: { run: RunState }) {
     if (ctx) drawEndingScene(ctx, run, size.width);
   }, [run, size]);
   const label = run.ending && ENDING_SCENES[run.ending.id]?.label;
-  return <div ref={wrap} className="ending-art" role="img" aria-label={label || '섬에서의 마지막 풍경'}><canvas ref={canvas} width={size.width} height={STAGE_H} style={{ width: size.width * size.scale, height: STAGE_H * size.scale }} aria-hidden="true" /></div>;
+  return <div ref={wrap} className="ending-art" role="img" aria-label={label || '섬에서의 마지막 풍경'}><canvas ref={canvas} width={size.width} height={STAGE_H} style={{ width: '100%', height: STAGE_H * size.scale }} aria-hidden="true" /></div>;
 }
