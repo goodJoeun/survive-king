@@ -47,6 +47,9 @@ interface Menu {
   modal?: boolean;
 }
 
+/** 결과 화면이 뜬 뒤 이만큼은 키·Ⓐ 로 넘기지 못한다 */
+const RESULT_HOLD_MS = 900;
+
 function bonusText(b: { water: number; food: number }): string {
   if (b.water + b.food === 0) return '없음';
   return [b.water ? `💧물 ${b.water}` : '', b.food ? `🍖식량 ${b.food}` : ''].filter(Boolean).join(' ');
@@ -145,10 +148,13 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const [cursor, setCursor] = useState(0);
   const [ready, setReady] = useState(false);
   const cramped = useMedia('(max-width: 760px), (max-height: 560px)');
-  const touch = useMedia('(pointer: coarse)');
+  // 화면에 조이스틱·Ⓐ 버튼이 나오는 조건과 같다 (styles.css 의 .pad). 안내 글도 그 버튼을 가리킨다
+  const touch = useMedia('(hover: none), (pointer: coarse), (max-width: 760px)');
   useSyncExternalStore(sim.subscribe, sim.getVersion);
 
   const known = new Set(knownHidden);
+  const resultAt = useRef(0);
+  if (sim.result && !resultAt.current) resultAt.current = performance.now();
   const timeLeft = sim.timeLeft;
   const openF = sim.openFurniture();
 
@@ -169,7 +175,8 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       prompt: '',
       hideBox: true,
       modal: true,
-      items: [{ key: 'go', label: '섬으로 →', onPick: () => onDone(sim.result!) }],
+      // 시간이 다 되는 순간까지 Space 를 두드리던 손에 결과 화면이 그대로 넘어가지 않게 잠깐 기다린다
+      items: [{ key: 'go', label: '섬으로 →', onPick: () => performance.now() - resultAt.current > RESULT_HOLD_MS && onDone(sim.result!) }],
     };
   } else if (sim.paused) {
     menu = {
@@ -254,7 +261,13 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
 
   const menuId = menu?.id ?? '';
   const itemCount = menu?.items.length ?? 0;
-  useEffect(() => setCursor(0), [menuId]);
+  // 가방이 가득 찼을 때는 '안 챙긴다'에서 시작한다: 줍던 손으로 Space 를 한 번 더 눌러도 첫 물건을 버리지 않는다
+  useEffect(() => setCursor(menuId.startsWith('swap:') ? itemCount - 1 : 0), [menuId]);
+  // 하나 꺼내 목록이 줄어도 커서는 '닫기'가 아니라 남은 물건에 둔다 (연달아 꺼낼 수 있게)
+  const stock = openF?.contents.length ?? 0;
+  useEffect(() => {
+    if (stock > 0) setCursor((c) => Math.min(c, stock - 1));
+  }, [stock]);
   const cur = Math.min(cursor, Math.max(0, itemCount - 1));
 
   // Phaser 키 입력이 최신 메뉴를 보도록 ref로 넘긴다
@@ -317,6 +330,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
 
   // ── 대화창 내용 ──
   const ctxAction = sim.contextAction();
+  const ctxPrompt = `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : touch ? '  —  Ⓐ' : '  —  Space'}`;
   let dialog: Dialog | null = null;
   if (menu && !menu.hideBox) {
     const hl = menu.items[cur]?.desc;
@@ -346,9 +360,10 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       progress: sim.searchProgress(),
     };
   } else if (sim.toast) {
-    dialog = { id: 'toast', text: sim.toast.text };
+    // 알림이 떠 있는 동안에도 지금 할 수 있는 일은 가리지 않고 아랫줄에 보여 준다
+    dialog = { id: 'toast', text: sim.toast.text, live: ctxAction.kind === 'none' || ctxAction.kind === 'empty' ? undefined : ctxPrompt };
   } else if (ctxAction.kind !== 'none') {
-    dialog = { id: 'ctx', text: `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : touch ? '  —  Ⓐ' : '  —  Space'}`, instant: true };
+    dialog = { id: 'ctx', text: ctxPrompt, instant: true };
   }
 
   const room = sim.currentRoom() ?? sim.lastRoom;
@@ -512,7 +527,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
                 뒤진 곳 {sim.result.searchedCount}군데 · 들어가 본 방 {sim.result.roomsVisited}/{sim.result.roomsTotal}
               </p>
               <button className="btn btn-primary btn-big" onClick={() => onDone(sim.result!)}>
-                섬으로 → <span className="key-hint">Ⓐ</span>
+                섬으로 → <span className="key-hint">{touch ? 'Ⓐ' : 'Space'}</span>
               </button>
             </div>
           </div>
