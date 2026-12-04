@@ -4266,3 +4266,36 @@ input { caret-color: var(--teal2); }
 .arc-meter span { display: block; height: 100%; background: #e8b64c; }
 .tl-block.tl-cook { background: #f2a65a; }
 .tl-block.tl-sleep { background: #4a4a7a; }
+
+/* ═════════════ 플레이 점검에서 고친 것 ═════════════ */
+/* 한글 본문은 낱말 가운데서 끊지 않는다 (칸보다 긴 낱말만 어쩔 수 없이 끊는다) */
+.event-text,
+.event-result > p,
+.report p,
+.jl,
+.option-desc,
+.choice-label,
+.choice-hint,
+.landing p,
+.notes li,
+.tab-note,
+.forecast p,
+.alerts p,
+.sunset-warn,
+.bag-item .small,
+.panel > p.muted {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* 하루 마무리: 낮이 한참 남았으면 한 번 더 묻는다 */
+.end-day.confirming {
+  background: #ffe9a0;
+}
+/* 넓은 화면에서도 결과를 데려올 때 위에 붙은 머리띠에 가려지지 않게 */
+.actions-panel .report {
+  scroll-margin-top: calc(var(--head-h, 96px) + 12px);
+}
+/* 결말의 가방 칸: 좁은 화면의 고정 높이를 풀어 이름·활약이 잘리지 않게 */
+.ending-bag .bag-slot {
+  height: auto;
+}

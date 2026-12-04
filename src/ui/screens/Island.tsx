@@ -111,11 +111,12 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
   const beatWas = useRef(beat);
   useLayoutEffect(() => {
     // 만들다가 사건이 생기거나 하루가 넘어가면 만들기를 덮고 그 일을 보여 준다
-    if (beatWas.current !== beat) setModal((m) => (m === 'craft' ? null : m));
+    const changed = beatWas.current !== beat;
+    if (changed) setModal((m) => (m === 'craft' ? null : m));
     beatWas.current = beat;
-    if (!compact) return;
-    setView('do');
-    window.scrollTo(0, 0);
+    if (compact) setView('do');
+    // 넓은 화면에서도 새 국면은 맨 위에서 읽는다 (아래로 내려 누른 자리 그대로 두면 머리가 잘린다)
+    if (compact || changed) window.scrollTo(0, 0);
   }, [beat, compact]);
   // 위에 붙어 있는 머리의 높이: 스크롤해 보여 줄 때 가려지지 않게
   const head = useRef<HTMLElement>(null);

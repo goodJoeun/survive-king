@@ -145,6 +145,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const [cursor, setCursor] = useState(0);
   const [ready, setReady] = useState(false);
   const cramped = useMedia('(max-width: 760px), (max-height: 560px)');
+  const touch = useMedia('(pointer: coarse)');
   useSyncExternalStore(sim.subscribe, sim.getVersion);
 
   const known = new Set(knownHidden);
@@ -334,7 +335,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
     dialog = {
       id: 'peek',
       title: `선내 둘러보기 · ${Math.ceil(sim.peekLeft)}초`,
-      text: `방 위치와 물건을 기억해 두자. 서랍·침대 밑에는 숨은 물건이 있다.\n배는 아래층부터 잠긴다 — ${f0 ? `${DECK_NAMES[f0.deck]}는 ${f0.full}초 뒤` : ''} 물에 잠겨 들어갈 수 없다.\n60초 안에 맨 위 갑판의 🛟구명보트로! 일찍 탈수록 비상 보관함(물·식량)을 더 챙긴다. Ⓐ 버튼을 누르면 바로 시작!`,
+      text: `방 위치와 물건을 기억해 두자. 서랍·침대 밑에는 숨은 물건이 있다.\n배는 아래층부터 잠긴다 — ${f0 ? `${DECK_NAMES[f0.deck]}는 ${f0.full}초 뒤` : ''} 물에 잠겨 들어갈 수 없다.\n60초 안에 맨 위 갑판의 🛟구명보트로! 일찍 탈수록 비상 보관함(물·식량)을 더 챙긴다. ${touch ? 'Ⓐ 버튼을' : 'Space를'} 누르면 바로 시작!`,
       more: true,
     };
   } else if (sim.searching) {
@@ -347,7 +348,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   } else if (sim.toast) {
     dialog = { id: 'toast', text: sim.toast.text };
   } else if (ctxAction.kind !== 'none') {
-    dialog = { id: 'ctx', text: `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : '  —  Ⓐ'}`, instant: true };
+    dialog = { id: 'ctx', text: `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : touch ? '  —  Ⓐ' : '  —  Space'}`, instant: true };
   }
 
   const room = sim.currentRoom() ?? sim.lastRoom;

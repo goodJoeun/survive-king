@@ -503,6 +503,9 @@ export function ClockBar({ run }: { run: RunState }) {
 
 const EFFORT_CLASS = ['light', 'normal', 'hard'] as const;
 
+/** 낮이 이만큼(분) 넘게 남았는데 하루를 마치려 하면 한 번 더 확인한다 */
+const EARLY_END_CONFIRM = 120;
+
 /** 단축키를 무시할 때: 글 입력 중, 꾹 누르고 있음, 모달이나 새벽 카드가 떠 있음 */
 function isTyping(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
@@ -614,11 +617,20 @@ export function ActionsPanel({
     return () => window.clearTimeout(id);
   }, [flash]);
 
-  // 좁은 화면: 아래쪽에서 일을 골라도 무슨 일이 있었는지부터 보여 준다
+  // 아래쪽에서 일을 골라도 무슨 일이 있었는지부터 보여 준다
   const reportRef = useRef<HTMLDivElement>(null);
   const firstReport = useRef(report);
   useEffect(() => {
-    if (report && report !== firstReport.current && matches(COMPACT)) reportRef.current?.scrollIntoView({ block: 'start' });
+    const el = reportRef.current;
+    if (report && report !== firstReport.current && el) {
+      if (matches(COMPACT)) el.scrollIntoView({ block: 'start' });
+      else {
+        // 넓은 화면: 아래로 내려 고른 탓에 결과가 머리띠 뒤나 화면 밖에 있을 때만 데려온다
+        const top = el.getBoundingClientRect().top;
+        const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--head-h')) || 0;
+        if (top < head || top > window.innerHeight - 80) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+    }
     firstReport.current = undefined;
   }, [report]);
 
@@ -652,6 +664,8 @@ export function ActionsPanel({
   const done = (late && !anyOpen) || !!run.pendingEnding;
   const showNumbers = run.items.some((i) => i.id === 'encyclopedia');
   const home = run.loc === 'camp' ? null : findRoute(run, run.loc, 'camp');
+  // 지금 하루를 접으면 버리게 되는 낮 시간 (돌아가는 길은 뺀다)
+  const earlyLeft = done ? 0 : run.dayEnd - run.clock - (home?.minutes ?? 0);
   return (
     <div className="panel actions-panel">
       {flash && (
@@ -814,13 +828,22 @@ export function ActionsPanel({
         </>
       )}
       <button
-        className={`btn btn-big end-day ${done ? 'btn-primary' : ''}`}
+        className={`btn btn-big end-day ${done ? 'btn-primary' : ''} ${confirm === 'end-day' ? 'confirming' : ''}`}
         onClick={() => {
+          // 해가 한참 남았는데 하루를 접는 것은 되돌릴 수 없다. 한 번 더 물어본다
+          if (earlyLeft >= EARLY_END_CONFIRM && confirm !== 'end-day') {
+            play('click');
+            setConfirm('end-day');
+            return;
+          }
           play('page');
           onChange(endActions(run));
         }}
+        onBlur={() => setConfirm((c) => (c === 'end-day' ? null : c))}
       >
-        {run.pendingEnding
+        {confirm === 'end-day'
+          ? `해가 아직 ${fmtDuration(earlyLeft)} 남았다 — 한 번 더 누르면 오늘을 마친다`
+          : run.pendingEnding
           ? '마지막 밤으로 →'
           : home
             ? `${late ? '해가 졌다 — ' : ''}캠프로 돌아가 하루 마무리 (${fmtDuration(home.minutes)})`

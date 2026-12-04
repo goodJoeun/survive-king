@@ -201,8 +201,8 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
         )}
         {(run.stats.walkedMin ?? 0) > 0 && (
           <div>
-            <b>{Math.round((run.stats.walkedMin ?? 0) / 60)}</b>
-            <small>시간 걸었다</small>
+            <b>{(run.stats.walkedMin ?? 0) < 60 ? run.stats.walkedMin : Math.round((run.stats.walkedMin ?? 0) / 60)}</b>
+            <small>{(run.stats.walkedMin ?? 0) < 60 ? '분 걸었다' : '시간 걸었다'}</small>
           </div>
         )}
       </div>

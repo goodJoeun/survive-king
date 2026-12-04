@@ -221,7 +221,7 @@ export function createRun(o: NewRunOptions): RunState {
     if (b.water + b.food > 0) {
       s.res.water += b.water;
       s.res.food += b.food;
-      addLine(s, `일찍 탄 덕에 구명보트 비상 보관함을 챙겼다 (물 ${b.water}, 식량 ${b.food}).`, 'bonus');
+      addLine(s, `일찍 탄 덕에 구명보트 비상 보관함을 챙겼다 (${[b.water ? `물 ${b.water}` : '', b.food ? `식량 ${b.food}` : ''].filter(Boolean).join(', ')}).`, 'bonus');
     }
   }
   const summary = Object.entries(s.res)
