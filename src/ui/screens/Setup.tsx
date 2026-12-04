@@ -21,6 +21,9 @@ const DIFFS: { id: Difficulty; name: string; desc: string }[] = [
   { id: 'hard', name: '어려움', desc: '둘러보기 없음 · 물건 적음 · 물이 귀하고 매서운 섬 (숙련자도 절반만 돌아온다)' },
 ];
 
+/** 테스트용 도구는 플레이어에게 보이지 않는다: 개발 서버이거나 주소에 ?debug 를 붙였을 때만 */
+const TEST_TOOLS = import.meta.env.DEV || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug'));
+
 export default function Setup({ initial, meta, onBack, onStart }: Props) {
   const [job, setJob] = useState<JobId>(initial.job);
   const [difficulty, setDifficulty] = useState<Difficulty>(initial.difficulty);
@@ -107,10 +110,12 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
                 </button>
               )}
             </div>
-            <label className="check muted small">
-              <input type="checkbox" checked={skipPrep} onChange={(e) => setSkipPrep(e.target.checked)} /> 준비 단계 건너뛰기 (테스트용: 무작위 가방으로 바로
-              섬에서 시작)
-            </label>
+            {TEST_TOOLS && (
+              <label className="check muted small">
+                <input type="checkbox" checked={skipPrep} onChange={(e) => setSkipPrep(e.target.checked)} /> 준비 단계 건너뛰기 (테스트용: 무작위 가방으로 바로
+                섬에서 시작)
+              </label>
+            )}
           </section>
 
           <div className="howto">

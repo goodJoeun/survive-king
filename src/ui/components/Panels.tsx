@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ItemIcon, { ItemSymbol, PixelText } from './ItemIcon';
 import { FACILITY_ART, WEATHER_ART } from '../../art/uiArt';
 import type { FacilityId } from '../../content/types';
@@ -137,7 +137,8 @@ function Stepper({
           +
         </button>
       </span>
-      {waste > 0 && <small className="alloc-waste">{waste} 넘쳐서 버림</small>}
+      {/* 한두 칸 넘치는 것은 기본 배분도 눈감아 준다. 아까울 만큼 넘칠 때만 알린다 */}
+      {waste > 2 && <small className="alloc-waste">{waste} 넘쳐서 버림</small>}
     </div>
   );
 }
@@ -292,7 +293,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
       <p className="muted small">
         배부름·수분은 높을수록 좋다. 움직인 시간만큼, 그리고 밤사이 줄어든다 (오늘 하루 어림 배부름 -{expectedDrain(run, 'food')}, 수분 -
         {expectedDrain(run, 'water')}). 낮에도 「몸 챙기기」에서 먹고 마실 수 있다. 0이 되면 체력이 깎이고, 수분이 바닥나면 이틀을 못 버틴다. 처음
-        값은 넘치지 않을 만큼 알아서 나눠 두었다.
+        값은 알아서 나눠 두었다: 되도록 넘치지 않게, 오늘 밤이 위태로우면 조금 넘쳐도 먹인다.
       </p>
       <button className="btn btn-primary btn-big" onClick={() => onChange(applyAllocation(run, alloc))}>
         배분하고 하루 시작
@@ -582,6 +583,30 @@ export function ActionsPanel({
     if (night && !current?.options.some((o) => !o.disabled)) setTab('night');
   }, [isLate]);
   const report = run.lastReport;
+  // 탭을 바꿔 목록이 짧아져도 화면이 딸려 올라가지 않게: 누른 자리의 스크롤을 지킬 만큼만 목록 자리를 남겨 둔다
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const keepScroll = useRef<number | null>(null);
+  const switchTab = (kind: string) => {
+    keepScroll.current = window.scrollY;
+    setTab(kind);
+  };
+  useLayoutEffect(() => {
+    const el = optionsRef.current;
+    const want = keepScroll.current;
+    keepScroll.current = null;
+    if (!el) return;
+    el.style.minHeight = '';
+    if (want === null) return;
+    const short = () => want - (document.documentElement.scrollHeight - window.innerHeight);
+    const need = short();
+    if (need <= 0) return;
+    const h = el.offsetHeight;
+    el.style.minHeight = `${h + need}px`;
+    // 옆 단(지도·상태)이 더 길면 그만큼은 늘려도 문서가 길어지지 않는다. 모자란 만큼 한 번 더 채운다
+    const still = short();
+    if (still > 0) el.style.minHeight = `${h + need + still}px`;
+    window.scrollTo(0, want);
+  }, [current?.kind, report]);
   // 단계·조건 때문에 아직 못 짓는 시설은 접어 둔다 (자원만 모자란 것은 그대로 보인다)
   const shown = current?.options.filter((o) => !o.folded) ?? [];
   const folded = current?.options.filter((o) => o.folded) ?? [];
@@ -649,7 +674,7 @@ export function ActionsPanel({
         const next = groups[(i + (e.key === 'ArrowRight' ? 1 : groups.length - 1)) % groups.length];
         if (next) {
           e.preventDefault();
-          setTab(next.kind);
+          switchTab(next.kind);
         }
       }
     };
@@ -743,7 +768,7 @@ export function ActionsPanel({
               const me = run.people[0];
               const alert = g.kind === 'body' && (me.thirst < 30 || me.hunger < 30) && g.options.some((o) => !o.disabled);
               return (
-                <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === 'prep' ? 'tab-prep' : ''} ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => setTab(g.kind)}>
+                <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === 'prep' ? 'tab-prep' : ''} ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => switchTab(g.kind)}>
                   <ItemSymbol symbol={g.emoji} size={18} /> {g.label}
                   {g.kind === 'build' && g.options.some((o) => !o.disabled) && <small className="tab-count">{g.options.filter((o) => !o.disabled).length}</small>}
                   {g.kind === 'cook' && g.options.some((o) => !o.disabled) && <small className="tab-count">{g.options.filter((o) => !o.disabled).length}</small>}
@@ -761,7 +786,7 @@ export function ActionsPanel({
               <PixelText text={current.note} />
             </p>
           )}
-          <div className="options">
+          <div className="options" ref={optionsRef}>
             {shown.length === 0 && <p className="muted small">{folded.length ? '지금 지을 수 있는 시설이 없다.' : '할 수 있는 것이 없다.'}</p>}
             {shown.map((o, idx) => {
               const key = `${o.kind}-${o.arg}`;
