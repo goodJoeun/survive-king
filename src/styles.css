@@ -4291,6 +4291,11 @@ input { caret-color: var(--teal2); }
 .end-day.confirming {
   background: #ffe9a0;
 }
+/* 좁은 폭에서 '…저녁을 맞는 / 다'처럼 한 글자만 떨어지지 않게 낱말로 끊고 두 줄을 고르게 */
+.end-day {
+  word-break: keep-all;
+  text-wrap: balance;
+}
 /* 넓은 화면에서도 결과를 데려올 때 위에 붙은 머리띠에 가려지지 않게 */
 .actions-panel .report {
   scroll-margin-top: calc(var(--head-h, 96px) + 12px);
@@ -4298,4 +4303,8 @@ input { caret-color: var(--teal2); }
 /* 결말의 가방 칸: 좁은 화면의 고정 높이를 풀어 이름·활약이 잘리지 않게 */
 .ending-bag .bag-slot {
   height: auto;
+}
+/* 좁은 칸에서도 '행운의 부 / 적'처럼 낱말 가운데서 끊지 않는다 (너무 긴 한 낱말만 쪼갠다) */
+.ending-bag .bag-slot small {
+  word-break: keep-all;
 }

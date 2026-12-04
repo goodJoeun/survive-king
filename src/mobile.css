@@ -1098,6 +1098,19 @@ body.modal-open {
     width: 38px;
   }
 }
+/* 할 일 탭: 넷씩 끊으면 '이동' 하나만 아랫줄에 남는다. 다섯 개까지는 한 줄, 여섯·아홉 개는 셋씩 */
+@media (max-width: 639px) {
+  .actions-panel .tabs:not(:has(> .tab:nth-child(6))) {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .actions-panel .tabs:has(> .tab:nth-child(6):last-child),
+  .actions-panel .tabs:has(> .tab:nth-child(9):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 /* 태블릿·가로 화면: 폭이 남으니 두 줄로 */
 @media (min-width: 640px) and (max-width: 959px) {
   .options {

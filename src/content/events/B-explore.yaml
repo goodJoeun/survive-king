@@ -34,7 +34,7 @@
         text: 코코넛 몇 개를 땄다. 껍질 까는 데 반나절이 걸렸다.
         fx: [{ res: { food: 2, water: 2 } }]
       fail:
-        text: 나무에서 미끄러졌다. 코코넛은 나무에 그대로 있다.
+        text: 나무에서 미끄러졌다. 떨어지며 겨우 하나 움켜쥔 게 전부다.
         fx: [{ hp: -5 }, { res: { food: 1 } }]
     - label: 칼로 손질한다
       need: { has: knife }

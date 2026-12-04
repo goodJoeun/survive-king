@@ -174,7 +174,8 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
       ? [{ person: null, id: 'pet', label: run.pet.name, hunger: run.pet.hunger, thirst: -1, pet: true }]
       : []),
   ];
-  const landing = run.day === 1 ? run.page.lines.filter((l) => l.kind !== 'weather') : [];
+  // 특성 발동은 바로 아래 알림(Alerts)이 같은 말을 하니 상륙 기록에서는 뺀다
+  const landing = run.day === 1 ? run.page.lines.filter((l) => l.kind !== 'weather' && !(l.kind === 'bonus' && l.text.startsWith('야근 체질'))) : [];
   return (
     <div className="panel">
       {landing.length > 0 && (
@@ -572,9 +573,11 @@ export function ActionsPanel({
     [run],
   );
   const usable = useMemo(() => usableItems(run).filter((u) => !u.reason), [run]);
-  const [tab, setTab] = useState<string>(() => groups[0]?.kind ?? 'travel');
+  // 처음 펴는 탭 (또는 고른 탭이 사라졌을 때): 다 막힌 탭보다 지금 할 수 있는 일이 있는 탭부터
+  const firstOpen = groups.find((g) => g.options.some((o) => !o.disabled)) ?? groups[0];
+  const [tab, setTab] = useState<string>(() => firstOpen?.kind ?? 'travel');
   const [confirm, setConfirm] = useState<string | null>(null);
-  const current = groups.find((g) => g.kind === tab) ?? groups[0];
+  const current = groups.find((g) => g.kind === tab) ?? firstOpen;
   // 해가 지는 순간 고른 탭이 다 막히면 저녁 탭을 한 번 열어 준다 (그 뒤로는 자유롭게 옮겨 다닌다)
   const isLate = run.clock >= run.dayEnd;
   useEffect(() => {

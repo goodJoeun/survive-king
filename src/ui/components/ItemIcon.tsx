@@ -7,7 +7,10 @@ export default function ItemIcon({ id, size = 24, label }: { id: string; size?: 
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const ctx = ref.current?.getContext('2d');
-    if (ctx) drawItemIcon(ctx, id, 0, 0);
+    if (!ctx) return;
+    // 같은 캔버스에 다른 그림이 오면 (지도에서 다른 곳을 누를 때 등) 앞 그림이 비쳐 보이지 않게 지운다
+    ctx.clearRect(0, 0, ITEM_ICON_SIZE, ITEM_ICON_SIZE);
+    drawItemIcon(ctx, id, 0, 0);
   }, [id]);
   return <canvas ref={ref} width={ITEM_ICON_SIZE} height={ITEM_ICON_SIZE} className="item-icon" style={{ width: size, maxWidth: '100%', height: 'auto' }} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
 }
