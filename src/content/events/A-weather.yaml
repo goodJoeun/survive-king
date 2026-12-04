@@ -2,6 +2,7 @@
 # 스키마는 src/content/types.ts 의 EventDef 참고. 효과 키 목록은 README의 '사건 작성법' 참고.
 
 - id: A1
+  harm: cold
   cat: A
   title: 폭풍우
   text: 하늘이 검게 변하더니 바람이 섬을 통째로 흔든다. 야자나무가 절을 한다. 나도 따라 엎드렸다.
@@ -304,6 +305,7 @@
         fx: [{ weatherNext: storm }, { chain: A1S, delay: 1 }]
 
 - id: A1S
+  harm: cold
   cat: X
   title: 대형 폭풍
   text: 어제 들은 그 태풍이다. 무시한 대가로 하늘이 무너진다.

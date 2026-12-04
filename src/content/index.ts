@@ -23,7 +23,7 @@ import type {
   RuleDef,
   StoryDef,
 } from './types';
-import { ARC_IDS, MAT_IDS, PROP_IDS, RES_IDS, SCENE_IDS, SEASONS, SPY_STATES, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
+import { ARC_IDS, HURT_KINDS, MAT_IDS, PROP_IDS, RES_IDS, SCENE_IDS, SEASONS, SPY_STATES, STATUS_IDS, TRAITS, WEATHERS, ZONE_IDS } from './types';
 
 const eventFiles = import.meta.glob('./events/*.yaml', {
   query: '?raw',
@@ -288,6 +288,8 @@ export function validateContent(c: Content = content): string[] {
     }
     if (ev.scene && !SCENE_IDS.includes(ev.scene)) err(w, `scene: 없는 무대 '${String(ev.scene)}'`);
     if (ev.prop && !PROP_IDS.includes(ev.prop)) err(w, `prop: 없는 소품 '${String(ev.prop)}'`);
+    if (ev.harm && !HURT_KINDS.includes(ev.harm)) err(w, `harm: 없는 원인 '${String(ev.harm)}'`);
+    if ((ev.cat === 'U') !== !!ev.omen) err(w, ev.omen ? 'omen(조짐)은 위기(U) 사건에만 쓴다' : '위기(U) 사건에는 omen(조짐)이 필요');
     ev.choices?.forEach((ch, i) => {
       const cw = `${w}.choice[${i}] '${ch.label}'`;
       if (!ch.label) err(cw, 'label 누락');

@@ -377,11 +377,17 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
                 {c.label}
               </span>
               <span className="choice-tags">
-                {c.tags?.map((x) => (
-                  <span key={x} className="chip chip-small chip-time">
-                    {x}
-                  </span>
-                ))}
+                {c.tags?.map((x) =>
+                  x.startsWith('⏳') ? (
+                    <span key={x} className="chip chip-small chip-time">
+                      {x}
+                    </span>
+                  ) : (
+                    <span key={x} className="chip chip-small chip-loss">
+                      <PixelText text={x} />
+                    </span>
+                  ),
+                )}
                 {c.cost && <span className="chip chip-small">{c.cost}</span>}
                 {c.usesItem && <span className="chip chip-small">{c.usesItem} 사용</span>}
                 {c.odds && (

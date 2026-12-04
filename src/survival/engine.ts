@@ -4,7 +4,7 @@
  * 모든 공개 함수는 RunState를 받아 새 RunState를 돌려준다 (입력은 바꾸지 않는다).
  */
 import { content } from '../content';
-import type { ChoiceDef, Cond, Difficulty, EventDef, JobId, Outcome, ResId, Weather } from '../content/types';
+import type { ChoiceDef, Cond, Difficulty, EventDef, HurtKind, JobId, Outcome, ResId, Weather } from '../content/types';
 import { WEATHERS, ZONE_IDS, type Season } from '../content/types';
 import { Rng } from '../core/rng';
 import { addLine, fixJosa, pickLine } from './journal';
@@ -30,6 +30,7 @@ import {
   evalCond,
   finalEndingId,
   fmt,
+  harm,
   itemName,
   makeCtx,
   markFound,
@@ -369,6 +370,27 @@ function startDay(s: RunState, first = false): void {
     if (c.actorId) s.queueActors[c.id] = c.actorId;
   }
 
+  // 요즘 다친 기억은 날마다 옅어진다 (오래된 상처가 사인이 되지 않게)
+  for (const k of Object.keys(s.hurt ?? {}) as HurtKind[]) {
+    const left = Math.floor(s.hurt![k]! * 0.6);
+    if (left > 0) s.hurt![k] = left;
+    else delete s.hurt![k];
+  }
+
+  // 위기: 오늘 저녁 벌어질 일을 정하고 아침에 조짐을 알린다. 결말 사건이 오는 날은 쉰다
+  s.crisis = undefined;
+  const crisisChance = byDay(bal(s).crisisChance, s.day, 0);
+  const climaxToday = [...s.morningQueue, ...s.eveningQueue].some((id) => CLIMAX_CATS.has(content.eventMap[id]?.cat ?? ''));
+  if (crisisChance > 0 && !s.voyage && !climaxToday && s.day - (s.flags.lastCrisis ?? -99) >= bal(s).crisisGap && ctx.rng.chance(crisisChance)) {
+    const pool = content.events.filter((ev) => ev.cat === 'U' && isEligible(ctx, ev));
+    const ev = ctx.rng.weighted(pool, (x) => x.weight ?? 1);
+    if (ev) {
+      s.crisis = ev.id;
+      s.flags.lastCrisis = s.day;
+      s.alerts.push(`🌘 조짐: ${fmt(ctx, ev.omen ?? '')}`);
+    }
+  }
+
   // 오늘의 사건 장수 (1~3)
   s.flags.eventBudget = ctx.rng.weighted([1, 2, 3], (n) => BALANCE.eventCountWeights[n - 1])!;
   s.flags.drawn = 0;
@@ -458,7 +480,7 @@ function eventWeight(s: RunState, ev: EventDef): number {
 function drawRandom(ctx: Ctx, time: 'morning' | 'evening'): string | undefined {
   const s = ctx.s;
   const pool = content.events.filter(
-    (ev) => !ev.priority && (ev.time ?? 'evening') === time && isEligible(ctx, ev),
+    (ev) => !ev.priority && ev.cat !== 'U' && (ev.time ?? 'evening') === time && isEligible(ctx, ev),
   );
   return ctx.rng.weighted(pool, (ev) => eventWeight(s, ev))?.id;
 }
@@ -469,6 +491,12 @@ export function startNow(ctx: Ctx, id: string, actorId?: string): void {
   if (actorId) s.queueActors[id] = actorId;
   s.phase = 'field';
   setCurrent(ctx, id);
+}
+
+/** 이 사건에서 다치면 무엇 때문에 다친 것인가 */
+function harmOf(def: EventDef): HurtKind {
+  if (def.harm) return def.harm;
+  return def.cat === 'E' ? 'beast' : def.cat === 'H' || def.cat === 'M' ? 'illness' : def.cat === 'N' ? 'cold' : 'accident';
 }
 
 function setCurrent(ctx: Ctx, id: string): void {
@@ -492,7 +520,7 @@ function setCurrent(ctx: Ctx, id: string): void {
   s.held = undefined;
   if (def.fx) {
     const actor = s.people.find((p) => p.id === actorId);
-    const sub = { ...ctx, actor, notes: [] as string[], deltas: {} };
+    const sub = { ...ctx, actor, notes: [] as string[], deltas: {}, hurtKind: harmOf(def), crisis: def.cat === 'U' };
     applyEffects(sub, def.fx);
     s.current.notes = sub.notes.length ? sub.notes : undefined;
   }
@@ -507,7 +535,8 @@ function advanceQueue(ctx: Ctx, queue: 'morning' | 'evening'): boolean {
     const def = content.eventMap[id];
     if (!def) continue;
     // 연쇄가 아닌 사건은 직전 상황 변화로 조건이 깨졌을 수 있다
-    if (!def.trigger && !evalCond({ ...ctx, rng: new Rng(1) }, stripChance(def.when))) continue;
+    // 위기는 저녁이 될 때 따로 확인했다 (endActions)
+    if (!def.trigger && def.cat !== 'U' && !evalCond({ ...ctx, rng: new Rng(1) }, stripChance(def.when))) continue;
     if (def.actor && !actorAvailable(s, def.actor)) continue;
     setCurrent(ctx, id);
     return true;
@@ -597,6 +626,25 @@ function timeTags(ch: ChoiceDef): string[] {
   return tags;
 }
 
+/** 위기 카드: 고르면 확실히 잃는 것 (판정 없는 선택지만). 급할 때는 무엇을 내주는지 알고 골라야 한다 */
+function lossTags(ctx: Ctx, ch: ChoiceDef): string[] {
+  const s = ctx.s;
+  const tags: string[] = [];
+  for (const e of ch.out?.fx ?? []) {
+    if ('res' in e) {
+      for (const [k, v] of Object.entries(e.res as Record<string, number>)) {
+        const n = Math.min(-v, s.res[k as ResId] ?? 0);
+        if (v < 0 && n > 0) tags.push(`${RES_INFO[k as ResId].emoji} ${RES_NAME[k as ResId]} -${n}`);
+      }
+    } else if (typeof e.mental === 'number' && e.mental < 0) tags.push(`🧠 멘탈 ${e.mental}`);
+    else if (typeof e.hp === 'number' && e.hp < 0) tags.push(`❤️ 체력 ${harm({ ...ctx, crisis: true }, e.hp)}`);
+    else if (typeof e.allHp === 'number' && e.allHp < 0) tags.push(`❤️ 모두 체력 ${harm({ ...ctx, crisis: true }, e.allHp)}`);
+    else if ('lose' in e) tags.push('🎒 물건 하나');
+    else if ('breakFacility' in e && s.facilities.length) tags.push('🏕️ 시설 하나');
+  }
+  return tags;
+}
+
 export interface EventView {
   id: string;
   cat: string;
@@ -638,6 +686,7 @@ export function eventView(s: RunState): EventView | null {
     }
     // 라벨에 이미 '(오늘 다섯 시간)'처럼 적혀 있으면 겹쳐 쓰지 않는다
     const tags = /\((오늘|내일)/.test(v.label) ? [] : timeTags(ch);
+    if (def.cat === 'U') tags.push(...lossTags(ctx, ch));
     if (tags.length) v.tags = tags;
     if (ch.cost) {
       v.cost = Object.entries(ch.cost).map(([k, n]) => `${RES_NAME[k as ResId]} ${n}`).join(', ');
@@ -681,7 +730,7 @@ export function chooseOption(state: RunState, index: number): RunState {
   const def = content.eventMap[s.current!.id];
   const actor = s.people.find((p) => p.id === s.current!.actorId);
   const queue = s.phase === 'morning' ? 'morning' : 'evening';
-  const ctx = makeCtx(s, { actor, queue, climax: CLIMAX_CATS.has(def.cat) });
+  const ctx = makeCtx(s, { actor, queue, climax: CLIMAX_CATS.has(def.cat), crisis: def.cat === 'U', hurtKind: harmOf(def) });
   let text = '';
   let check: CheckResult | undefined;
   const ch = index >= 0 ? def.choices[index] : undefined;
@@ -924,8 +973,8 @@ function seaToll(ctx: Ctx): void {
       changeGauge(ctx, m, 'hunger', bite);
       if (m.isPlayer) s.stats.ramenEaten++;
     }
-    if (m.thirst <= 0) changeGauge(ctx, m, 'health', -18);
-    if (m.hunger <= 0) changeGauge(ctx, m, 'health', -8);
+    if (m.thirst <= 0) changeGauge({ ...ctx, hurtKind: 'thirst' }, m, 'health', -18);
+    if (m.hunger <= 0) changeGauge({ ...ctx, hurtKind: 'hunger' }, m, 'health', -8);
   }
   for (const m of companions(s)) {
     if (m.health > 0) continue;
@@ -1238,6 +1287,13 @@ export function endActions(state: RunState): RunState {
     if (!id) break;
     s.eveningQueue.push(id);
   }
+  // 아침에 조짐이 보였던 위기. 사건 예산과 따로 센다 (구조·발견 사건을 밀어내지 않게)
+  if (s.crisis) {
+    const ev = content.eventMap[s.crisis];
+    s.crisis = undefined;
+    if (ev && evalCond({ ...ctx, rng: new Rng(1) }, { ...stripChance(ev.when), weather: undefined, res: undefined })) s.eveningQueue.push(ev.id);
+    else addLine(s, '🌘 아침의 조짐은 별일 없이 지나갔다.', 'bonus');
+  }
   s.phase = 'evening';
   if (s.flags.brink) setCurrent(ctx, 'R9');
   else if (!advanceQueue(ctx, 'evening')) {
@@ -1314,6 +1370,7 @@ function runNight(ctx: Ctx): void {
     addLine(s, `${content.facilityMap[f].name}이(가) 밤사이 비바람에 무너졌다. 더 튼튼한 집이 필요하다.`, 'alert');
   }
 
+  const hit = (m: Person, n: number, kind: HurtKind) => changeGauge({ ...ctx, hurtKind: kind }, m, 'health', -n);
   const alone = companions(s).length === 0;
   // 주인공은 낮 동안 움직인 만큼 이미 줄었다. 동료는 하루치 보통 일을 한 것으로 친다
   const dayHours = Math.max(0, (Math.min(s.clock, SUNSET) - DAY_START) / 60);
@@ -1333,17 +1390,17 @@ function runNight(ctx: Ctx): void {
     }
     changeGauge(ctx, m, 'hunger', -hungerDrain);
     changeGauge(ctx, m, 'thirst', -thirstDrain);
-    if (m.hunger <= 0) changeGauge(ctx, m, 'health', -BALANCE.starveDamage);
-    if (m.thirst <= 0) changeGauge(ctx, m, 'health', -BALANCE.dehydrateDamage);
+    if (m.hunger <= 0) hit(m, BALANCE.starveDamage, 'hunger');
+    if (m.thirst <= 0) hit(m, BALANCE.dehydrateDamage, 'thirst');
 
     // 상태이상
     for (const st of [...m.statuses]) {
       st.days++;
       if (st.id === 'injury') {
-        changeGauge(ctx, m, 'health', -3);
+        hit(m, 3, 'illness');
         if (st.days >= 4 && rng.chance(0.3)) cureStatus(ctx, m, 'injury');
       } else if (st.id === 'infection') {
-        changeGauge(ctx, m, 'health', -8);
+        hit(m, 8, 'illness');
         // 사흘째부터는 몸이 스스로 이겨 낼 수도 있다 (쉼터·위생 규칙이 있으면 조금 더)
         let heal: number = BALANCE.infectionHeal;
         if (s.facilities.includes('hut') || s.facilities.includes('shelter')) heal += 0.05;
@@ -1353,12 +1410,12 @@ function runNight(ctx: Ctx): void {
           if (m.isPlayer) addLine(s, '밤새 식은땀을 흘리고 나니 열이 내렸다. 몸이 감염을 이겨 냈다.', 'bonus');
         }
       } else if (st.id === 'poisoning') {
-        changeGauge(ctx, m, 'health', -6);
+        hit(m, 6, 'illness');
         if (st.days >= 2) cureStatus(ctx, m, 'poisoning');
       } else if (st.id === 'heatstroke') {
         if (st.days >= 1) cureStatus(ctx, m, 'heatstroke');
       } else if (st.id === 'cold') {
-        changeGauge(ctx, m, 'health', -2);
+        hit(m, 2, 'illness');
         const warmNight = cold.level === 'cozy' || cold.level === 'fine';
         if (st.days >= 3 && warmNight && rng.chance(0.5)) cureStatus(ctx, m, 'cold');
         else if (st.days >= 2 && (cold.level === 'cold' || cold.level === 'frozen') && rng.chance(0.18)) {
@@ -1367,7 +1424,7 @@ function runNight(ctx: Ctx): void {
           if (m.isPlayer) addLine(s, '기침이 가슴 깊은 곳으로 내려갔다. 감기가 폐렴이 됐다.', 'alert');
         }
       } else if (st.id === 'hypothermia') {
-        changeGauge(ctx, m, 'health', -4);
+        hit(m, 4, 'cold');
         if (warmthOf(m) >= 45) cureStatus(ctx, m, 'hypothermia');
       } else if (st.id === 'depression') {
         changeGauge(ctx, m, 'mental', -4);
@@ -1649,7 +1706,7 @@ function nightChill(ctx: Ctx, f: ReturnType<typeof nightForecast>): void {
   for (const m of s.people) {
     const own = m.isPlayer ? warmthOf(m) : f.warm;
     m.warmth = clamp(own * 0.25 + f.warm * 0.75);
-    if (hurt) changeGauge(ctx, m, 'health', -hurt);
+    if (hurt) changeGauge({ ...ctx, hurtKind: 'cold' }, m, 'health', -hurt);
     if (f.level === 'cold' || f.level === 'frozen') {
       const odds = b.coldChance[f.level === 'cold' ? 0 : 1];
       if (f.level === 'frozen' && !early && ctx.rng.chance(0.4)) addStatus(ctx, m, 'hypothermia');
@@ -1829,7 +1886,7 @@ export function useItemNow(state: RunState, key: string): { state: RunState; tex
       useItemCharge(ctx, 'antibiotics');
       cureStatus(ctx, p, 'infection');
       if (ctx.rng.chance(0.2)) {
-        changeGauge(ctx, p, 'health', -3);
+        changeGauge({ ...ctx, hurtKind: 'illness' }, p, 'health', -3);
         text = '항생제를 삼켰다. 열은 내렸고, 배가 아프다. 부작용이다.';
       } else text = '항생제를 삼켰다. 열이 내렸다.';
       break;

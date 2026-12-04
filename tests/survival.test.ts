@@ -508,7 +508,7 @@ describe('결말의 다양성', () => {
   it('엔딩이 마흔 개가 넘고, 저마다 닿는 사건이 있다', () => {
     expect(content.endings.length).toBeGreaterThanOrEqual(40);
     const json = JSON.stringify(content.events);
-    const byCode = new Set(['rescue_ship', 'rescue_radio', 'rescue_fisher', 'rescue_cargo', 'rescue_cruise', 'rescue_lighthouse', 'memoir', 'treasure', 'starve', 'dehydrate', 'disease', 'frozen', 'poisoned', 'base_lost', 'betrayed', 'swept', 'ash']);
+    const byCode = new Set(['rescue_ship', 'rescue_radio', 'rescue_fisher', 'rescue_cargo', 'rescue_cruise', 'rescue_lighthouse', 'memoir', 'treasure', 'starve', 'dehydrate', 'disease', 'frozen', 'poisoned', 'beast', 'accident', 'overwork', 'base_lost', 'betrayed', 'swept', 'ash']);
     for (const e of content.endings) {
       if (!byCode.has(e.id)) expect(json.includes(`"ending":"${e.id}"`), e.id).toBe(true);
     }

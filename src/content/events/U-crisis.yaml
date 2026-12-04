@@ -1,0 +1,487 @@
+# U. 위기 — 아침에 조짐이 보이고, 그날 저녁 벌어지는 일들
+#
+# 무작위로 뽑히지 않는다. 날마다 정해진 확률(BALANCE.crisisChance, 난이도별)로 하나가 예정되면
+# 아침에 `omen`(조짐)이 알림으로 뜨고, 그날 저녁 사건 예산과 따로 벌어진다.
+# - 저녁에 `when` 을 다시 본다 (날씨·자원 조건은 빼고). 잠자리를 옮기거나 몸을 데워 조건이 깨지면 조짐만 남기고 지나간다
+# - 준비한 사람에게는 확실하거나 쉬운 길이 하나 이상 있어야 한다 (불·땔감·물건·시설·동료·반려동물)
+# - 준비하지 못해도 고를 수 있는 길이 늘 하나는 있다 (need 도 cost 도 없는 선택지)
+# - harm: 여기서 다쳐 죽으면 어떤 엔딩이 되는지 (beast 짐승 / cold 추위 / illness 병 / accident 사고)
+# - hp 는 날이 갈수록 커진다 (BALANCE.eventHarm, 위기는 crisisHarm 만큼만). 여기 적는 값은 첫날 기준이다
+
+- id: U1
+  cat: U
+  prop: boar
+  harm: beast
+  title: 멧돼지 떼
+  omen: 캠프 둘레에 멧돼지 발자국이 어지럽다. 오늘 밤 다시 올 것 같다. 불을 키울 땔감이나 울타리가 있으면 든든하겠다.
+  text: 어둠 속에서 콧김 소리가 하나, 둘, 다섯. 식량 냄새를 맡은 멧돼지 떼가 캠프를 에워쌌다.
+  tone: bad
+  when: { dayMin: 4, bed: camp }
+  repeat: 6
+  weight: 1.4
+  choices:
+    - label: 울타리 뒤에서 버틴다
+      need: { facility: fence }
+      out:
+        text: 울타리가 몇 번 크게 출렁였다. 그래도 버텼다. 놈들은 투덜거리며 돌아갔다.
+        fx: [{ mental: 2 }]
+    - label: 모닥불을 크게 키운다
+      need: { fire: true, res: { wood: 2 } }
+      cost: { wood: 2 }
+      check: { base: 75, kind: normal, mods: [{ pet: dog, add: 10 }, { rule: watch, add: 10 }] }
+      ok:
+        text: 불길이 키만큼 솟자 놈들이 한참 노려보다 물러갔다. 눈썹이 조금 탔다.
+        fx: [{ mental: 2 }]
+      fail:
+        text: 한 마리가 불을 뛰어넘었다. 식량 자루를 물고 나를 들이받고 갔다.
+        fx: [{ hp: -8 }, { res: { food: -2 } }]
+    - label: 조명탄을 쏜다
+      need: { has: flare }
+      use: flare
+      out:
+        text: 붉은 빛에 놈들이 혼비백산했다. 섬에서 본 가장 비싼 멧돼지 퇴치였다.
+        fx: [{ found: flare }]
+    - label: 날붙이를 들고 맞선다
+      need: { hasAny: [axe, knife] }
+      check: { base: 40, kind: physical, mods: [{ has: axe, add: 15 }, { people: 3, add: 10 }, { pet: dog, add: 10 }] }
+      ok:
+        text: 우두머리의 콧등을 후려쳤다. 남은 놈들이 흩어지고, 오늘 저녁은 고기다.
+        fx: [{ res: { food: 4 } }, { mental: 5 }, { moment: 멧돼지 떼를 물리쳤다 }]
+      fail:
+        text: 놈은 생각보다 빨랐고 나는 생각보다 느렸다.
+        fx: [{ hp: -12 }, { status: injury }]
+    - label: 나무 위로 올라간다
+      check: { base: 55, kind: physical, mods: [{ has: rope, add: 25 }] }
+      ok:
+        text: 밤새 나뭇가지에 매달려 놈들의 만찬을 내려다봤다.
+        fx: [{ res: { food: -3 } }, { hp: -2 }]
+      fail:
+        text: 반쯤 올라갔을 때 가지가 부러졌다.
+        fx: [{ hp: -10 }, { status: injury }, { res: { food: -2 } }]
+    - label: 식량을 던져 주고 물러선다
+      out:
+        text: 자루를 멀리 던졌다. 놈들은 나보다 그쪽을 좋아했다. 조금 섭섭했다.
+        fx: [{ res: { food: -5, ramen: -2 } }, { mental: -5 }]
+
+- id: U2
+  cat: U
+  harm: cold
+  title: 뼈까지 시린 밤
+  omen: 구름이 낮고 바람이 차다. 오늘 밤은 뼈까지 시릴 것 같다. 땔감을 모으고 잠자리를 챙겨 두자.
+  text: 찬바람이 잠자리로 파고든다. 이가 멋대로 부딪친다. 손끝에 감각이 없다.
+  tone: bad
+  when: { dayMin: 5, weather: [rain, storm, cloudy, fog], nightMax: 44 }
+  repeat: 5
+  choices:
+    - label: 불 곁에서 밤을 새운다
+      need: { fire: true, res: { wood: 3 } }
+      cost: { wood: 3 }
+      out:
+        text: 장작이 탈 때마다 하루가 조금씩 늘어나는 기분이었다. 따뜻했다.
+        fx: [{ warm: 22 }, { hp: -1 }]
+    - label: 침낭에 파고든다
+      need: { has: sleeping_bag }
+      out:
+        text: 침낭 속에서 얼굴만 내놓고 잤다. 코만 시렸다.
+        fx: [{ warm: 16 }, { hp: -2 }, { found: sleeping_bag }]
+    - label: 다 같이 붙어 잔다
+      need: { people: 2 }
+      check: { base: 65, kind: normal, mods: [{ facilityAny: [shelter, hut], add: 15 }] }
+      ok:
+        text: 누군가의 등이 이렇게 고마운 적이 없다.
+        fx: [{ allWarm: 14 }, { allHp: -2 }, { trust: 5 }]
+      fail:
+        text: 다 같이 떨었다. 떨림도 나누면 두 배가 됐다.
+        fx: [{ allWarm: -6 }, { allHp: -6 }]
+    - label: 마른 잎을 덮고 버틴다
+      check: { base: 35, kind: normal, mods: [{ facilityAny: [shelter, hut], add: 20 }, { has: tarp, add: 15 }] }
+      ok:
+        text: 몸을 공처럼 말고 아침을 기다렸다. 해가 이렇게 반가울 수 없다.
+        fx: [{ warm: 8 }, { hp: -3 }]
+      fail:
+        text: 새벽녘, 떨림이 멎었다. 그게 더 무서운 신호라는 건 나중에 알았다.
+        fx: [{ warm: -14 }, { hp: -10 }, { status: cold }]
+
+- id: U3
+  cat: U
+  harm: illness
+  title: 모기가 옮긴 열병
+  omen: 모기가 유난히 많다. 팔다리가 벌집이 됐다. 연기를 피우거나 모기장·약을 챙겨 두는 게 좋겠다.
+  text: 이마에 손을 얹었다가 놀라 뗐다. 이를 딱딱 부딪치며 떨다가, 불덩이처럼 달아오른다.
+  tone: bad
+  when: { dayMin: 6, noStatus: infection }
+  repeat: 7
+  weight: 1.4
+  choices:
+    - label: 항생제를 먹는다
+      need: { has: antibiotics }
+      use: antibiotics
+      out:
+        text: 새벽에 땀이 쏟아지더니 열이 내렸다. 문명 만세.
+        fx: [{ hp: -1 }]
+    - label: 모기장 안에서 앓는다
+      need: { has: mosquito_net }
+      out:
+        text: 더는 물리지 않으니 열도 하룻밤으로 끝났다. 얇은 그물 한 장이 고마웠다.
+        fx: [{ hp: -2 }, { found: mosquito_net }]
+    - label: 연기를 피워 모기부터 쫓는다
+      need: { fire: true, res: { wood: 2 } }
+      cost: { wood: 2 }
+      check: { base: 65, kind: normal, mods: [{ rule: hygiene, add: 10 }, { facility: hut, add: 10 }] }
+      ok:
+        text: 매캐한 연기 속에서 밤새 기침했다. 모기는 나보다 먼저 포기했다.
+        fx: [{ hp: -3 }]
+      fail:
+        text: 이미 옮은 뒤였다. 연기도 열도 밤새 가시지 않았다.
+        fx: [{ hp: -6 }, { status: infection }]
+    - label: 물수건으로 열을 내린다
+      cost: { water: 2 }
+      check: { base: 55, kind: normal, mods: [{ people: 2, add: 15 }, { rule: hygiene, add: 10 }] }
+      ok:
+        text: 밤새 수건을 갈았다. 아침에는 배가 고팠다. 좋은 신호다.
+        fx: [{ hp: -3 }]
+      fail:
+        text: 물수건이 이마에서 말라 갔다. 열은 내려가지 않았다.
+        fx: [{ hp: -7 }, { status: infection }]
+    - label: 버틴다
+      check: { base: 30, kind: normal }
+      ok:
+        text: 이를 악물고 버텼다. 아침에 눈을 뜬 것만으로 이긴 기분이다.
+        fx: [{ hp: -6 }]
+      fail:
+        text: 헛것이 보였다. 어머니가 밥을 먹으라고 했다.
+        fx: [{ hp: -10 }, { status: infection }, { mental: -4 }]
+
+- id: U4
+  cat: U
+  harm: illness
+  title: 물이 상했다
+  omen: 물통 바닥에 푸른 것이 끼었다. 물에서 비린내가 난다. 끓이거나 정수할 방법이 있으면 좋겠다.
+  text: 모아 둔 물에서 거품이 인다. 벌레 유충이 헤엄친다. 헤엄을 아주 잘 친다.
+  tone: bad
+  when: { dayMin: 5, res: { water: 4 } }
+  repeat: 7
+  weight: 1.2
+  choices:
+    - label: 정수 알약을 넣는다
+      need: { has: purifier }
+      use: purifier
+      out:
+        text: 유충이 헤엄을 멈췄다. 물맛은 수영장이지만 안전하다.
+        fx: [{ found: purifier }]
+    - label: 불에 올려 전부 끓인다
+      need: { fire: true, has: pot, res: { wood: 2 } }
+      cost: { wood: 2 }
+      out:
+        text: 펄펄 끓였다. 단백질이 추가됐다고 생각하기로 했다.
+    - label: 절반을 쏟아 버린다
+      out:
+        text: 윗물만 남기고 쏟았다. 모래가 나 대신 마셨다.
+        fx: [{ res: { water: -3 } }]
+    - label: 그냥 마신다
+      check: { base: 45, kind: luck }
+      ok:
+        text: 배가 꾸르륵거렸지만 그게 다였다. 위장이 섬에 적응한 모양이다.
+      fail:
+        text: 두 시간 뒤, 온몸의 물이 양쪽으로 빠져나갔다.
+        fx: [{ hp: -8 }, { thirst: -10 }, { status: poisoning }]
+
+- id: U5
+  cat: U
+  harm: accident
+  title: 캠프를 덮친 너울
+  omen: 바다가 이상하게 멀리까지 빠졌다. 너울이 온다는 뜻이다. 짐을 묶거나 높은 곳을 봐 두자.
+  text: 멀리서 낮은 벽이 다가온다. 벽이 아니다. 파도다.
+  tone: bad
+  when: { dayMin: 8, bed: camp }
+  repeat: 9
+  choices:
+    - label: 로프로 짐과 몸을 묶는다
+      need: { has: rope }
+      out:
+        text: 물이 허리까지 찼다가 빠졌다. 묶은 것은 남고 묶지 않은 것은 갔다.
+        fx: [{ hp: -3 }, { wet: 40 }, { res: { food: -1 } }, { found: rope }]
+    - label: 동굴 쪽 높은 곳으로 뛴다
+      need: { zone: cave }
+      check: { base: 75, kind: physical }
+      ok:
+        text: 숨이 턱까지 찼을 때 발밑으로 물이 지나갔다.
+        fx: [{ res: { food: -2, wood: -2 } }]
+      fail:
+        text: 마지막 몇 걸음이 모자랐다. 물이 발목을 잡아챘다.
+        fx: [{ hp: -9 }, { wet: 60 }, { res: { food: -2, wood: -2 } }]
+    - label: 짐부터 옮긴다
+      check: { base: 50, kind: physical, mods: [{ people: 2, add: 15 }, { pet: dog, add: 5 }] }
+      ok:
+        text: 자루를 이고 세 번을 뛰었다. 네 번째는 없었다.
+        fx: [{ hp: -3 }, { res: { wood: -2 } }]
+      fail:
+        text: 욕심이 다리를 붙잡았다. 파도는 나와 짐을 구분하지 않았다.
+        fx: [{ hp: -11 }, { wet: 60 }, { status: injury }, { res: { food: -3, water: -2, materials: -3 } }]
+    - label: 몸만 피한다
+      check: { base: 65, kind: physical }
+      ok:
+        text: 나는 남았고 캠프는 절반이 갔다.
+        fx: [{ res: { food: -4, water: -2, materials: -4, wood: -3 } }, { mental: -4 }]
+      fail:
+        text: 모래언덕을 다 오르기 전에 등이 먼저 젖었다.
+        fx: [{ hp: -9 }, { wet: 60 }, { res: { food: -4, water: -2, materials: -4 } }, { breakFacility: random }]
+
+- id: U6
+  cat: U
+  prop: snake
+  harm: beast
+  title: 잠자리의 독사
+  omen: 잠자리 밑에서 뭔가 바스락거린다. 오늘은 자기 전에 살펴봐야겠다. 불빛이 있으면 좋겠다.
+  text: 누우려는데 담요가 스르륵 움직인다. 담요는 원래 움직이지 않는다.
+  tone: bad
+  when: { dayMin: 4 }
+  repeat: 6
+  weight: 1.4
+  choices:
+    - label: 불붙은 가지로 쫓는다
+      need: { fire: true, res: { wood: 1 } }
+      cost: { wood: 1 }
+      check: { base: 80, kind: normal }
+      ok:
+        text: 놈은 불을 싫어했다. 나도 놈이 싫었다. 합의가 됐다.
+      fail:
+        text: 놈이 불보다 빨랐다.
+        fx: [{ hp: -8 }, { status: poisoning }]
+    - label: 손전등을 비추고 막대로 걷어 낸다
+      need: { has: flashlight }
+      use: flashlight
+      check: { base: 85, kind: normal }
+      ok:
+        text: 눈이 마주쳤다. 놈이 먼저 눈을 피했다.
+      fail:
+        text: 손전등이 하필 지금 깜빡였다.
+        fx: [{ hp: -8 }, { status: poisoning }]
+    - label: 고양이에게 맡긴다
+      need: { pet: cat }
+      out:
+        text: '{pet}이(가) 앞발을 세 번 휘둘렀다. 상황 종료.'
+        fx: [{ mental: 4 }]
+    - label: 그 자리에 얼어붙어 기다린다
+      check: { base: 45, kind: luck, mods: [{ has: sleeping_bag, add: 15 }, { facility: hut, add: 15 }] }
+      ok:
+        text: 숨도 쉬지 않았다. 놈은 내 발등을 넘어 어둠으로 사라졌다.
+        fx: [{ mental: -4 }]
+      fail:
+        text: 종아리가 따끔했다. 그리고 뜨거워졌다.
+        fx: [{ hp: -9 }, { status: poisoning }]
+
+- id: U7
+  cat: U
+  harm: accident
+  title: 캠프에 불이 옮겨붙다
+  omen: 바람이 세고 모든 것이 바싹 말랐다. 모닥불 불씨가 걱정된다. 끼얹을 물을 남겨 두자.
+  text: 매캐한 냄새에 눈을 떴다. 쉼터 지붕이 모닥불보다 밝다.
+  tone: bad
+  when: { dayMin: 6, facility: campfire, bed: camp, weather: [sunny, hot, cloudy] }
+  repeat: 10
+  choices:
+    - label: 물을 끼얹는다
+      cost: { water: 2 }
+      check: { base: 80, kind: normal }
+      ok:
+        text: 치이익. 아까운 물이 가장 쓸모 있게 쓰인 순간이다.
+        fx: [{ res: { wood: -1 } }]
+      fail:
+        text: 물이 모자랐다. 손이 데었다.
+        fx: [{ hp: -7 }, { res: { wood: -3, materials: -2 } }]
+    - label: 모래로 덮는다
+      check: { base: 45, kind: physical, mods: [{ has: shovel, add: 30 }, { people: 2, add: 10 }] }
+      ok:
+        text: 섬에 모래가 많아서 다행이다.
+        fx: [{ res: { wood: -2 } }]
+      fail:
+        text: 한 줌씩 던지는 동안 불은 한 아름씩 번졌다.
+        fx: [{ hp: -8 }, { res: { wood: -4, materials: -3 } }]
+    - label: 타는 짐을 꺼낸다
+      check: { base: 40, kind: physical }
+      ok:
+        text: 머리카락을 태우고 짐을 건졌다. 나쁘지 않은 교환이다.
+        fx: [{ hp: -4 }]
+      fail:
+        text: 대들보가 무너졌다. 간신히 기어 나왔다.
+        fx: [{ hp: -12 }, { status: injury }, { res: { materials: -3 } }]
+    - label: 물러서서 지켜본다
+      out:
+        text: 따뜻했다. 내가 지은 것들이 따뜻하게 사라졌다.
+        fx: [{ breakFacility: random }, { res: { wood: -4, materials: -4, food: -2 } }, { mental: -8 }]
+
+- id: U8
+  cat: U
+  harm: accident
+  title: 긴 밤
+  omen: 며칠째 웃은 기억이 없다. 오늘 밤은 길 것 같다. 이야기할 상대나 마음 붙일 것이 필요하다.
+  text: 파도 소리가 말소리로 들린다. "이제 그만 쉬어도 돼." 상냥한 목소리라 더 무섭다.
+  tone: bad
+  when: { dayMin: 6, mentalMax: 60 }
+  repeat: 6
+  choices:
+    - label: 동료를 깨워 이야기한다
+      need: { people: 2 }
+      out:
+        text: 아무 말이나 했다. 첫 월급 이야기, 좋아하던 김밥집 이야기. 목소리가 멀어졌다.
+        fx: [{ mental: 5 }, { trust: 3 }]
+    - label: 손에 익은 것에 기댄다
+      need: { hasAny: [diary, volleyball, guitar, cards, charm] }
+      out:
+        text: 손때 묻은 물건을 한참 만졌다. 나는 아직 나였다.
+        fx: [{ mental: 4 }]
+    - label: 반려동물을 끌어안는다
+      need: { pet: any }
+      out:
+        text: '{pet}의 심장 소리를 셌다. 천까지 세기 전에 잠들었다.'
+        fx: [{ mental: 6 }]
+    - label: 목소리가 나는 쪽으로 걸어가 본다
+      check: { base: 40, kind: luck }
+      ok:
+        text: 바닷물이 무릎에 닿자 정신이 들었다. 별이 쏟아질 듯 많았다.
+        fx: [{ mental: 3 }, { wet: 30 }]
+      fail:
+        text: 정신이 들었을 때는 발이 닿지 않는 곳이었다. 겨우 헤엄쳐 나왔다.
+        fx: [{ hp: -10 }, { mental: -10 }, { wet: 80 }]
+    - label: 귀를 막고 아침을 기다린다
+      out:
+        text: 아침은 왔다. 조금 늦게, 조금 덜 밝게.
+        fx: [{ mental: -12 }, { hp: -2 }]
+
+- id: U9
+  cat: U
+  harm: beast
+  title: 바닷새 떼의 습격
+  omen: 바닷새 떼가 캠프 위를 맴돈다. 식량 냄새를 맡은 모양이다. 덮거나 묻거나 가둬 둘 곳이 있으면 좋겠다.
+  text: 하늘이 시끄럽게 내려앉는다. 부리가 백 개, 눈이 이백 개. 전부 식량을 본다.
+  tone: bad
+  when: { dayMin: 5, bed: camp, res: { food: 4 } }
+  repeat: 6
+  weight: 1.2
+  choices:
+    - label: 창고 문을 걸어 잠근다
+      need: { facility: storehouse }
+      out:
+        text: 새들이 창고 지붕에 줄지어 앉아 한참 항의하다 흩어졌다.
+    - label: 방수포로 덮는다
+      need: { has: tarp }
+      out:
+        text: 새들이 방수포 위에서 한참 회의를 하다 해산했다.
+        fx: [{ found: tarp }]
+    - label: 구덩이를 파고 묻는다
+      need: { has: shovel }
+      out:
+        text: 묻고 그 위에 앉았다. 새들이 나를 쪼지 않은 건 예의였을 것이다.
+    - label: 시끄러운 소리로 쫓는다
+      need: { hasAny: [pot, whistle] }
+      check: { base: 75, kind: normal }
+      ok:
+        text: 섬에서 가장 시끄러운 건 나였다.
+        fx: [{ res: { food: -1 } }]
+      fail:
+        text: 새들도 지지 않았다. 귀와 식량을 함께 잃었다.
+        fx: [{ hp: -4 }, { res: { food: -3 } }]
+    - label: 막대를 휘두른다
+      check: { base: 45, kind: physical, mods: [{ pet: any, add: 10 }, { people: 2, add: 10 }] }
+      ok:
+        text: 서너 마리를 떨어뜨렸다. 오늘 저녁 메뉴가 바뀌었다.
+        fx: [{ res: { food: 1 } }]
+      fail:
+        text: 얼굴을 가리느라 식량을 가리지 못했다.
+        fx: [{ hp: -9 }, { res: { food: -4 } }]
+    - label: 엎드려 지나가길 기다린다
+      out:
+        text: 등을 밟고 다니는 발소리를 들었다. 작고 많은 발소리였다.
+        fx: [{ res: { food: -5 } }, { mental: -3 }]
+
+- id: U10
+  cat: U
+  harm: illness
+  title: 곪은 발
+  omen: 발바닥 물집이 터졌다. 걸을 때마다 욱신거린다. 오늘은 씻을 물을 남겨 두자.
+  text: 신발을 벗자 냄새가 먼저 나왔다. 발등까지 붉은 줄이 올라와 있다.
+  tone: bad
+  when: { dayMin: 7, noStatus: infection }
+  repeat: 8
+  weight: 1.3
+  choices:
+    - label: 구급상자로 치료한다
+      need: { has: first_aid }
+      use: first_aid
+      out:
+        text: 고름을 짜고 붕대를 감았다. 발가락이 고맙다고 꼼지락거렸다.
+    - label: 소금으로 문지른다
+      need: { has: salt }
+      out:
+        text: 비명이 섬을 한 바퀴 돌아 왔다. 붉은 줄은 멈췄다.
+        fx: [{ mental: -5 }, { found: salt }]
+    - label: 씻고 내일 오전까지 쉰다 (내일 아침 세 시간)
+      cost: { water: 1 }
+      out:
+        text: 발을 높이 올리고 누웠다. 섬에서 가장 값진 휴식이었다.
+        fx: [{ skipActions: 1 }, { hp: -1 }]
+    - label: 칼을 달궈 짼다
+      need: { has: knife, fire: true }
+      check: { base: 60, kind: normal, mods: [{ has: mirror, add: 10 }] }
+      ok:
+        text: 눈을 질끈 감았다. 다 하고 나서야 떴다. 깨끗하다.
+        fx: [{ hp: -3 }]
+      fail:
+        text: 너무 깊었다.
+        fx: [{ hp: -8 }, { status: injury }]
+    - label: 무시하고 걷는다
+      check: { base: 35, kind: luck }
+      ok:
+        text: 발이 스스로 낫기로 했다. 이유는 모른다.
+        fx: [{ hp: -2 }]
+      fail:
+        text: 붉은 줄이 무릎을 넘었다.
+        fx: [{ hp: -7 }, { status: infection }]
+
+- id: U11
+  cat: U
+  prop: footprints
+  harm: accident
+  title: 밤손님
+  omen: 캠프 근처에 내 것이 아닌 발자국이 있다. 누군가 캠프를 살피고 간 것 같다. 울타리나 함께 지킬 사람이 있으면 좋겠다.
+  text: 덤불이 갈라지고 깡마른 사내 셋이 나왔다. 손에는 몽둥이. 눈은 물통을 본다.
+  tone: bad
+  when: { dayMin: 10, bed: camp }
+  repeat: 10
+  choices:
+    - label: 물과 식량을 나눠 준다
+      cost: { food: 2, water: 2 }
+      out:
+        text: 사내들이 울면서 먹었다. 떠나며 고개를 숙였다. 다음 날 캠프 앞에 장작이 놓여 있었다.
+        fx: [{ res: { wood: 4 } }, { mental: 4 }]
+    - label: 모두 나와 맞선다
+      need: { people: 3 }
+      check: { base: 70, kind: social, mods: [{ rule: watch, add: 15 }, { pet: dog, add: 10 }, { facility: fence, add: 10 }] }
+      ok:
+        text: 머릿수를 세어 보더니 물러갔다. 산수가 되는 친구들이다.
+        fx: [{ trust: 5 }, { mental: 4 }]
+      fail:
+        text: 싸움이 됐다. 이긴 사람은 없었다.
+        fx: [{ allHp: -7 }, { res: { food: -2, water: -2 } }]
+    - label: 조명탄을 겨눈다
+      need: { has: flare }
+      check: { base: 80, kind: social }
+      ok:
+        text: 쏘지 않았다. 쏠 수 있다는 걸 보여 준 것으로 충분했다.
+        fx: [{ found: flare }]
+      fail:
+        text: 사내가 웃었다. 그리고 몽둥이를 들었다.
+        fx: [{ hp: -10 }, { use: flare }]
+    - label: 몽둥이를 들고 버틴다
+      check: { base: 40, kind: physical, mods: [{ pet: dog, add: 15 }, { hasAny: [axe, knife], add: 15 }, { facility: fence, add: 15 }] }
+      ok:
+        text: 한 대 맞고 두 대 때렸다. 흑자다.
+        fx: [{ hp: -4 }, { mental: 3 }]
+      fail:
+        text: 세 대 맞고 정신을 잃었다. 깨어 보니 짐이 가벼워져 있었다.
+        fx: [{ hp: -12 }, { status: injury }, { res: { food: -3, water: -3 } }]
+    - label: 숨어서 가져가게 둔다
+      out:
+        text: 덤불 속에서 내 살림이 나가는 걸 지켜봤다.
+        fx: [{ lose: random }, { res: { food: -3, water: -3 } }, { mental: -6 }]

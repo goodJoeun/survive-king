@@ -47,6 +47,7 @@ export const CAT_NAME: Record<string, string> = {
   Z: '새로운 장소',
   W: '봉화와 등대',
   K: '화산',
+  U: '위기',
 };
 
 export const GRADE_NAME: Record<string, string> = {

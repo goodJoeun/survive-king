@@ -3782,6 +3782,10 @@ input { caret-color: var(--teal2); }
   background: #e2d4ff;
   color: #3a2a5a;
 }
+.chip-loss {
+  background: #fbdcd6;
+  color: #8a1f12;
+}
 .tab-note {
   margin: 0;
   color: var(--ink2, var(--muted));

@@ -427,8 +427,12 @@ export interface ChoiceDef {
   hint?: string;
 }
 
-/** N 밤과 추위, M 먹고 사는 일, Z 새로운 장소, W 봉화와 등대, K 화산 */
-export type EventCat = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'L' | 'X' | 'R' | 'S' | 'V' | 'N' | 'M' | 'Z' | 'W' | 'K';
+/** N 밤과 추위, M 먹고 사는 일, Z 새로운 장소, W 봉화와 등대, K 화산, U 위기 (아침에 조짐이 보이고 그날 저녁 벌어진다) */
+export type EventCat = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'L' | 'X' | 'R' | 'S' | 'V' | 'N' | 'M' | 'Z' | 'W' | 'K' | 'U';
+
+/** 무엇 때문에 다쳤나 (죽었을 때의 엔딩을 가른다) */
+export const HURT_KINDS = ['thirst', 'hunger', 'cold', 'illness', 'beast', 'accident', 'overwork'] as const;
+export type HurtKind = (typeof HURT_KINDS)[number];
 
 export interface EventDef {
   id: string;
@@ -437,6 +441,10 @@ export interface EventDef {
   text: string;
   /** 반복형 사건의 다른 문장들. 두 번째로 볼 때부터 차례로 쓴다 */
   textAlt?: string[];
+  /** 위기(U) 사건: 그날 아침에 보이는 조짐 */
+  omen?: string;
+  /** 이 사건에서 깎인 체력의 원인. 없으면 분류에 따라 (E 짐승, H·M 병, N 추위, 나머지 사고) */
+  harm?: HurtKind;
   tone?: 'good' | 'bad' | 'neutral';
   when?: Cond;
   weight?: number;

@@ -3,6 +3,7 @@ import type {
   CompanionTemplate,
   Difficulty,
   FacilityId,
+  HurtKind,
   IngredientId,
   JobId,
   MatId,
@@ -92,6 +93,16 @@ export const BALANCE = {
   ],
   /** 섬이 거칠어진다: [이 날부터, 사건에서 깎이는 체력 배율] */
   eventHarm: [[1, 1]],
+  /** 위기: [이 날부터, 그날 저녁 위기가 예정될 확률]. 예정되면 아침에 조짐을 알려 준다 */
+  crisisChance: [
+    [1, 0],
+    [7, 0.15],
+    [16, 0.25],
+  ],
+  /** 위기와 위기 사이 최소 간격 (날) */
+  crisisGap: 3,
+  /** 위기 사건이 eventHarm(날이 갈수록 커지는 피해)을 받는 비율 */
+  crisisHarm: 1,
   /** 지친 몸: [이 날부터, 운이 아닌 판정에서 빼는 확률] */
   wearyCheck: [[1, 0]],
   /** 폭풍 가중치: [이 날부터, 가중치] (맑음 30·흐림 22·비 18 사이에서) */
@@ -186,6 +197,13 @@ export const DIFFICULTY: Record<Difficulty, Partial<Balance>> = {
       [22, 2.4],
       [30, 2.8],
     ],
+    crisisChance: [
+      [1, 0],
+      [5, 0.26],
+      [12, 0.42],
+      [20, 0.55],
+    ],
+    crisisGap: 2,
     wearyCheck: [
       [9, 5],
       [15, 10],
@@ -221,6 +239,14 @@ export const DIFFICULTY: Record<Difficulty, Partial<Balance>> = {
       [18, 3],
       [24, 4],
     ],
+    crisisChance: [
+      [1, 0],
+      [4, 0.3],
+      [9, 0.46],
+      [15, 0.6],
+      [21, 0.7],
+    ],
+    crisisGap: 1,
     wearyCheck: [
       [8, 6],
       [14, 12],
@@ -548,6 +574,10 @@ export interface RunState {
   alerts?: string[];
   /** 오늘 이미 쓴 물건 (하루 한 번 쓰는 물건) */
   usedToday?: string[];
+  /** 오늘 저녁 예정된 위기 사건 (아침에 조짐을 알렸다) */
+  crisis?: string;
+  /** 요즘 무엇에 얼마나 다쳤나 (날마다 옅어진다). 죽으면 가장 큰 것이 사인이 된다 */
+  hurt?: Partial<Record<HurtKind, number>>;
 }
 
 export const ZONE_NAMES: Record<ZoneId, string> = {

@@ -3,7 +3,7 @@
  * 모든 함수는 ctx.s(RunState 사본)를 직접 고친다 — 엔진이 매 단계마다 사본을 만들어 넘긴다.
  */
 import { content } from '../content';
-import type { ArcId, CheckDef, CheckKind, Cond, Effect, MatId, Outcome, ResId, SpyState, StatusId, Weather, ZoneId } from '../content/types';
+import type { ArcId, CheckDef, CheckKind, Cond, Effect, HurtKind, MatId, Outcome, ResId, SpyState, StatusId, Weather, ZoneId } from '../content/types';
 import { RES_IDS, ZONE_IDS } from '../content/types';
 import { arcLeft, endArc, prepDef, prepDone, startArc } from './arcs';
 import { nightForecast, canFire } from './climate';
@@ -52,6 +52,10 @@ export interface Ctx {
   urgent?: { event: string; actorId?: string };
   /** 절정 사건을 처리하는 중인가 (날이 갈수록 커지는 피해를 덜 받는다) */
   climax?: boolean;
+  /** 위기 사건을 처리하는 중인가 (커지는 피해를 crisisHarm 만큼 받는다) */
+  crisis?: boolean;
+  /** 지금 깎이는 체력의 원인 (기본: 사고) */
+  hurtKind?: HurtKind;
   /** 이번 처리에서 이미 활약으로 센 물건 */
   credited?: Set<string>;
 }
@@ -175,12 +179,14 @@ export function addDelta(ctx: Ctx, key: string, n: number): void {
 }
 
 /** 사건에서 깎이는 체력: 날이 갈수록 커진다 */
-function harm(ctx: Ctx, n: number): number {
+/** 사건의 체력 피해: 날이 갈수록 커진다 (BALANCE.eventHarm) */
+export function harm(ctx: Ctx, n: number): number {
   const v = scaled(ctx, n);
   if (v >= 0) return v;
   const mul = byDay(bal(ctx.s).eventHarm, ctx.s.day, 1);
   // 절정 사건(대단원·해적·항해)은 처음부터 막바지를 보고 쓴 수치라 조금만 더한다
-  return Math.round(v * (ctx.climax ? 1 + (mul - 1) * BALANCE.climaxHarm : mul));
+  const rate = ctx.climax ? BALANCE.climaxHarm : ctx.crisis ? bal(ctx.s).crisisHarm : 1;
+  return Math.round(v * (1 + (mul - 1) * rate));
 }
 
 function scaled(ctx: Ctx, n: number): number {
@@ -203,7 +209,15 @@ export function changeGauge(
 ): void {
   const before = person[gauge] ?? warmthOf(person);
   person[gauge] = clamp(before + n);
-  if (person.isPlayer) addDelta(ctx, gauge, gauge === 'warmth' ? Math.round(person[gauge]!) - Math.round(before) : person[gauge]! - before);
+  if (!person.isPlayer) return;
+  addDelta(ctx, gauge, gauge === 'warmth' ? Math.round(person[gauge]!) - Math.round(before) : person[gauge]! - before);
+  if (gauge === 'health' && person.health < before) recordHurt(ctx.s, ctx.hurtKind ?? 'accident', before - person.health);
+}
+
+/** 주인공이 무엇에 얼마나 다쳤는지 적어 둔다 (죽으면 요즘 가장 크게 다친 것이 사인이 된다) */
+export function recordHurt(s: RunState, kind: HurtKind, n: number): void {
+  const hurt = (s.hurt ??= {});
+  hurt[kind] = (hurt[kind] ?? 0) + n;
 }
 
 export function changeLeadership(ctx: Ctx, n: number): void {
@@ -876,9 +890,25 @@ function setLeader(ctx: Ctx, how: string): void {
   ctx.notes.push(fixJosa(`🚩 이제 ${rival.name}이(가) 무리를 이끈다.`));
 }
 
-/** 몸이 무너진 까닭 */
-export function deathCause(s: RunState): 'dehydrate' | 'starve' | 'frozen' | 'poisoned' | 'disease' {
+/** 그 원인으로 쓰러졌을 때의 엔딩 (병은 중독이면 poisoned) */
+const HURT_ENDING = {
+  thirst: 'dehydrate',
+  hunger: 'starve',
+  cold: 'frozen',
+  illness: 'disease',
+  beast: 'beast',
+  accident: 'accident',
+  overwork: 'overwork',
+} as const satisfies Record<HurtKind, string>;
+
+export type DeathCause = (typeof HURT_ENDING)[HurtKind] | 'poisoned';
+
+/** 몸이 무너진 까닭: 요즘 가장 크게 다친 원인. 기록이 없는 옛 저장은 게이지와 상태로 정한다 */
+export function deathCause(s: RunState): DeathCause {
   const p = player(s);
+  const worst = (Object.entries(s.hurt ?? {}) as [HurtKind, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (worst === 'illness' && p.statuses.some((x) => x.id === 'poisoning')) return 'poisoned';
+  if (worst) return HURT_ENDING[worst];
   if (p.thirst <= 0) return 'dehydrate';
   if (p.hunger <= 0) return 'starve';
   if (p.statuses.some((x) => x.id === 'hypothermia') || warmthOf(p) <= 8) return 'frozen';

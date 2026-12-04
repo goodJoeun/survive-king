@@ -202,7 +202,7 @@ export function passTime(ctx: Ctx, minutes: number, effort: Effort): void {
     s.flags.workMin = after;
     const hurt = overworkDamage(before, after);
     if (hurt) {
-      changeGauge(ctx, p, 'health', -hurt);
+      changeGauge({ ...ctx, hurtKind: 'overwork' }, p, 'health', -hurt);
       changeGauge(ctx, p, 'mental', -Math.ceil(hurt / 2));
       ctx.notes.push(`😮‍💨 무리했다. 온몸이 쑤신다 (과로 체력 -${hurt}).`);
     } else if (before < FATIGUE_LIMIT && after >= FATIGUE_LIMIT) {
@@ -245,7 +245,7 @@ function bodyHeat(ctx: Ctx, minutes: number, effort: Effort): void {
     const n = Math.floor(s.flags.accC);
     if (n > 0) {
       s.flags.accC -= n;
-      changeGauge(ctx, p, 'health', -n);
+      changeGauge({ ...ctx, hurtKind: 'cold' }, p, 'health', -n);
       ctx.notes.push(`🥶 추위에 몸이 굳는다 (체력 -${n}).`);
     }
     if (after < 8 && !p.statuses.some((x) => x.id === 'hypothermia')) addStatus(ctx, p, 'hypothermia');
@@ -575,7 +575,7 @@ const TASKS: TaskDef[] = [
       const s = ctx.s;
       add('materials', amt(2, 4));
       if ((s.flags.shark ?? -1) >= s.day && ctx.rng.chance(0.25)) {
-        changeGauge(ctx, player(s), 'health', -10);
+        changeGauge({ ...ctx, hurtKind: 'beast' }, player(s), 'health', -10);
         ctx.notes.push('상어 지느러미에 쫓겨 허겁지겁 돌아왔다.');
       }
       return '녹슨 철판과 나무 판자를 지렛대로 뜯어냈다. 손이 쇳물 색이 됐다.';
@@ -1821,7 +1821,7 @@ function doFish(ctx: Ctx, report: ActionReport): void {
   s.today.push('fish', 'at:beach');
   s.seen.I6 = s.day;
   if ((s.flags.jelly ?? -1) >= s.day && rng.chance(0.3)) {
-    changeGauge(ctx, player(s), 'health', -8);
+    changeGauge({ ...ctx, hurtKind: 'beast' }, player(s), 'health', -8);
     ctx.notes.push('해파리에 쏘였다.');
   }
   if ((s.flags.shark ?? -1) >= s.day) {
