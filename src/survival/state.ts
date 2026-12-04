@@ -96,13 +96,13 @@ export const BALANCE = {
   /** 위기: [이 날부터, 그날 저녁 위기가 예정될 확률]. 예정되면 아침에 조짐을 알려 준다 */
   crisisChance: [
     [1, 0],
-    [7, 0.15],
-    [16, 0.25],
+    [7, 0.12],
+    [16, 0.2],
   ],
   /** 위기와 위기 사이 최소 간격 (날) */
   crisisGap: 3,
-  /** 위기 사건이 eventHarm(날이 갈수록 커지는 피해)을 받는 비율 */
-  crisisHarm: 1,
+  /** 위기 사건이 eventHarm(날이 갈수록 커지는 피해)의 늘어난 몫을 받는 비율. 1이면 어려움 막바지 위기가 네 배로 아파 너무 많이 죽는다 */
+  crisisHarm: 0.3,
   /** 지친 몸: [이 날부터, 운이 아닌 판정에서 빼는 확률] */
   wearyCheck: [[1, 0]],
   /** 폭풍 가중치: [이 날부터, 가중치] (맑음 30·흐림 22·비 18 사이에서) */
@@ -199,9 +199,9 @@ export const DIFFICULTY: Record<Difficulty, Partial<Balance>> = {
     ],
     crisisChance: [
       [1, 0],
-      [5, 0.26],
-      [12, 0.42],
-      [20, 0.55],
+      [6, 0.15],
+      [12, 0.25],
+      [20, 0.3],
     ],
     crisisGap: 2,
     wearyCheck: [
@@ -241,12 +241,11 @@ export const DIFFICULTY: Record<Difficulty, Partial<Balance>> = {
     ],
     crisisChance: [
       [1, 0],
-      [4, 0.3],
-      [9, 0.46],
-      [15, 0.6],
-      [21, 0.7],
+      [5, 0.2],
+      [10, 0.27],
+      [16, 0.33],
     ],
-    crisisGap: 1,
+    crisisGap: 2,
     wearyCheck: [
       [8, 6],
       [14, 12],

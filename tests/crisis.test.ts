@@ -126,8 +126,14 @@ describe('조짐 → 그날 저녁', () => {
       expect(rate(d, 2)).toBe(0);
       expect(rate(d, 25)).toBeGreaterThan(rate(d, 8) * 0.9);
     }
-    expect(rate('hard', 22)).toBeGreaterThan(rate('normal', 22));
-    expect(rate('normal', 22)).toBeGreaterThan(rate('easy', 22));
+    // 어느 날이든 어려울수록 잦고, 날이 갈수록 줄지 않는다
+    const chance = (d: 'easy' | 'normal' | 'hard', day: number) => byDay(RULES[d].crisisChance, day, 0);
+    for (let day = 2; day <= 40; day++) {
+      expect(chance('hard', day), `${day}일째`).toBeGreaterThanOrEqual(chance('normal', day));
+      expect(chance('normal', day), `${day}일째`).toBeGreaterThanOrEqual(chance('easy', day));
+      for (const d of ['easy', 'normal', 'hard'] as const) expect(chance(d, day)).toBeGreaterThanOrEqual(chance(d, day - 1));
+    }
+    expect(rate('hard', 22)).toBeGreaterThan(rate('easy', 22));
   });
 
   it('쉬움·보통은 위기 사이에 쉴 날이 있다', () => {
