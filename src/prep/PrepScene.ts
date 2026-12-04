@@ -6,13 +6,19 @@
 import Phaser from 'phaser';
 import { ITEM_ART_IDS, itemSprite } from '../art/itemArt';
 import type { Dir, PrepSim } from './prepSim';
-import { ART, PLAYER_H, drawBoat, drawBubble, drawFurniture, drawPlayerFrames, drawShipBase } from './pixelArt';
+import { ART, PLAYER_H, PLAYER_W, drawBoat, drawBubble, drawFurniture, drawPlayerFrames, drawShipBase } from './pixelArt';
 import { CONTAINERS, type ContainerKind, H, W, WALK_ROWS, WATERLINE, idx } from './shipGen';
 
 export const TILE = 32;
 const SCALE = TILE / ART;
 /** 따라가기 중 아래 대화창이 가릴 수 있는 높이 어림값(px) */
 const DIALOG_ESTIMATE = 150;
+/**
+ * 둘러보기에서 이름표가 화면에 찍히는 배율. 글자 텍스처는 2배 해상도라 0.5배 이하로 줄면
+ * 도트 글꼴의 획이 통째로 빠져 글자가 깨진다. 넉넉히 위로 잡는다
+ */
+const PEEK_LABEL_ON_SCREEN = 1.4;
+const PEEK_LABEL_MAX = 3.5;
 
 export type MenuKey = 'up' | 'down' | 'a' | 'b';
 
@@ -23,6 +29,8 @@ export interface PrepUi {
   dismissMenu(): boolean;
   /** 화면 아래에서 대화창·메뉴가 덮고 있는 높이(px) */
   bottomInset(): number;
+  /** 열린 메뉴 상자가 캔버스에서 차지하는 자리(px). 메뉴가 없으면 null */
+  menuRect(): { left: number; right: number; top: number; bottom: number } | null;
   menuKey(k: MenuKey): void;
 }
 
@@ -51,6 +59,8 @@ export class PrepScene extends Phaser.Scene {
   private water!: Phaser.GameObjects.Graphics;
   private sunkCount = 0;
   private top!: Phaser.GameObjects.Graphics;
+  /** 방 이름표 밑에 까는 어두운 받침 (사다리·벽 장식 위에서도 읽히게) */
+  private plates!: Phaser.GameObjects.Graphics;
   private marker!: Phaser.GameObjects.Graphics;
   private furnSprites = new Map<number, Phaser.GameObjects.Image>();
   private furnLabels = new Map<number, Phaser.GameObjects.Text>();
@@ -58,6 +68,8 @@ export class PrepScene extends Phaser.Scene {
   private itemSprites = new Map<number, Phaser.GameObjects.Image>();
   private roomLabels = new Map<string, Phaser.GameObjects.Text>();
   private player!: Phaser.GameObjects.Image;
+  /** 둘러보기에서 내 자리를 가리키는 '나' 표시 */
+  private youTag!: Phaser.GameObjects.Text;
   private mini!: Phaser.Cameras.Scene2D.Camera;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private lastDir: Dir | null = null;
@@ -135,6 +147,8 @@ export class PrepScene extends Phaser.Scene {
     // 차오르는 물은 주인공 위에 반투명하게 덮어 '물속을 걷는' 느낌을 낸다
     this.water = this.add.graphics().setDepth(7.6);
     this.top = this.add.graphics().setDepth(9);
+    this.plates = this.add.graphics().setDepth(7.95);
+    this.youTag = this.pixelText(0, 0, '나', 13, '#ffd84d', PIXEL_FONT).setOrigin(0.5, 1).setDepth(9.1).setVisible(false);
 
     for (const r of sim.layout.rooms) {
       const t = this.pixelText(r.x0 * TILE + 6, r.y0 * TILE + 6, r.name, 11, '#ffffff', PIXEL_FONT).setDepth(8);
@@ -181,6 +195,8 @@ export class PrepScene extends Phaser.Scene {
       this.bg,
       this.sky,
       this.top,
+      this.plates,
+      this.youTag,
       ...this.roomLabels.values(),
       ...this.furnLabels.values(),
       ...this.bubbles.values(),
@@ -342,6 +358,7 @@ export class PrepScene extends Phaser.Scene {
     const sim = this.sim;
     const g = this.dyn;
     const t = this.time0 / 1000;
+    const peek = sim.phase === 'peek';
     g.clear();
 
     // 움직이는 배경: 구름, 물결, 굴뚝 연기
@@ -387,7 +404,8 @@ export class PrepScene extends Phaser.Scene {
         else img.clearTint();
       }
       const lbl = this.furnLabels.get(f.fid);
-      if (lbl) lbl.setVisible(visible && (f.kind === 'boat' || !f.searched));
+      // 둘러보기에서는 배 전체를 한 화면에 담느라 가구 이름이 읽히지 않을 만큼 작다: 방 이름과 구명보트만 남긴다
+      if (lbl) lbl.setVisible(visible && (f.kind === 'boat' || (!f.searched && !peek)));
       const b = this.bubbles.get(f.fid);
       if (b) {
         b.setVisible(visible && f.searched && f.contents.length > 0);
@@ -497,7 +515,8 @@ export class PrepScene extends Phaser.Scene {
     for (const r of sim.layout.rooms) {
       const visible = sim.isRoomVisible(r.key);
       const lbl = this.roomLabels.get(r.key);
-      lbl?.setVisible(sim.phase === 'peek' || !visible);
+      // 둘러보기에서 갑판 이름은 바로 옆 '구명보트' 이름표와 겹치므로 접어 둔다
+      lbl?.setVisible((peek && r.key !== 'deck') || !visible);
       if (visible) continue;
       const rx = r.x0 * TILE;
       const ry = r.y0 * TILE;
@@ -565,9 +584,32 @@ export class PrepScene extends Phaser.Scene {
       tp.fillRect(bx, by, Math.round(40 * p), 6);
     }
 
-    // 카메라: 둘러보기 = 전체, 시작 후 = 주인공을 따라감
+    // 둘러보기: 배 전체가 한 화면에 들어오느라 작아진 글자를 읽을 만큼 키우고, 내 자리에 '나' 화살표를 띄운다
     const cam = this.cameras.main;
-    const peek = sim.phase === 'peek';
+    const grow = peek ? Phaser.Math.Clamp(PEEK_LABEL_ON_SCREEN / cam.zoom, 1, PEEK_LABEL_MAX) : 1;
+    const pl = this.plates;
+    pl.clear();
+    pl.fillStyle(0x231d17, 0.72);
+    for (const l of this.roomLabels.values()) {
+      l.setScale(grow);
+      if (l.visible) pl.fillRect(l.x - 3 * grow, l.y, l.displayWidth + 6 * grow, l.displayHeight);
+    }
+    const boatLabel = this.furnLabels.get(sim.layout.furniture.find((x) => x.kind === 'boat')?.fid ?? -1);
+    boatLabel?.setScale(grow);
+    if (peek) {
+      const bob = Math.round(Math.abs(Math.sin(t * 4)) * 4) * grow;
+      const tipY = Math.round(feet - PLAYER_H * SCALE - 4 * grow - bob);
+      const aw = 9 * grow;
+      const ah = 9 * grow;
+      const rim = 3 * grow;
+      tp.fillStyle(0x231d17, 1);
+      tp.fillTriangle(cx - aw - rim, tipY - ah - rim * 0.6, cx + aw + rim, tipY - ah - rim * 0.6, cx, tipY + rim);
+      tp.fillStyle(0xffd84d, 1);
+      tp.fillTriangle(cx - aw, tipY - ah, cx + aw, tipY - ah, cx, tipY);
+      this.youTag.setPosition(Math.round(cx), tipY - ah - rim).setScale(grow).setVisible(true);
+    } else this.youTag.setVisible(false);
+
+    // 카메라: 둘러보기 = 전체, 시작 후 = 주인공을 따라감
     const want = peek ? this.overviewZoom() : this.followZoom();
     const z = cam.zoom + (want - cam.zoom) * 0.12;
     cam.setZoom(Math.abs(want - z) < 0.01 ? want : z);
@@ -579,9 +621,18 @@ export class PrepScene extends Phaser.Scene {
     // 주인공 발이 화면 높이 62% 쯤에 오게: 위층이 더 보이고, 아래 대화창에 가리지 않는다.
     // 대화창이 뜰 때마다 카메라가 출렁이지 않도록 실제 높이 대신 어림값을 쓴다.
     if (this.following) {
-      const sh = this.scale.height;
+      const { width: sw, height: sh } = this.scale;
       const feetY = Math.min(sh * 0.62, sh - DIALOG_ESTIMATE);
-      cam.setFollowOffset(0, (feetY - sh / 2) / cam.zoom);
+      // 좁은 화면에서 열린 메뉴 상자가 가운데의 주인공을 덮으면, 주인공을 메뉴 왼쪽 빈자리로 비켜 세운다
+      let footX = sw / 2;
+      const box = this.ui.menuOpen() && !sim.paused ? this.ui.menuRect() : null;
+      if (box) {
+        const half = (PLAYER_W * SCALE * cam.zoom) / 2 + 12;
+        const headY = feetY - PLAYER_H * SCALE * cam.zoom - 12;
+        const covers = box.left < sw / 2 + half && box.right > sw / 2 - half && box.top < feetY && box.bottom > headY;
+        if (covers) footX = Math.max(half, box.left / 2);
+      }
+      cam.setFollowOffset((footX - sw / 2) / cam.zoom, (feetY - sh / 2) / cam.zoom);
     }
     if (peek) this.centerOverview(this.time0);
     this.mini.setVisible(!peek);

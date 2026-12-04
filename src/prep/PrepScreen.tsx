@@ -287,6 +287,14 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       return true;
     },
     bottomInset: () => (bottomRef.current ? bottomRef.current.offsetHeight + 16 : 0),
+    menuRect: () => {
+      const box = bottomRef.current?.querySelector('.px-menu');
+      const canvas = host.current;
+      if (!box || !canvas) return null;
+      const a = box.getBoundingClientRect();
+      const b = canvas.getBoundingClientRect();
+      return { left: a.left - b.left, right: a.right - b.left, top: a.top - b.top, bottom: a.bottom - b.top };
+    },
     menuKey: (k: MenuKey) => {
       const m = menuRef.current;
       if (!m) return;
