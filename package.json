@@ -14,6 +14,7 @@
     "balance": "vitest run tests/balance.test.ts --mode balance --silent=false"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "galmuri": "^2.40.3",
     "js-yaml": "^5.5.0",
     "phaser": "^4.2.1",
