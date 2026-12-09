@@ -77,7 +77,8 @@ export default function App() {
     setSetup({
       seed: daily ? dailySeed() : challengeSeed ?? randomSeed(),
       job: 'office',
-      difficulty: 'normal',
+      // 처음 오는 사람에게는 쉬움(둘러보기 20초)을 권한다
+      difficulty: meta.runs === 0 ? 'easy' : 'normal',
       daily,
       skipPrep: false,
     });
@@ -159,7 +160,14 @@ export default function App() {
         />
       )}
       {screen === 'setup' && setup && (
-        <Setup initial={setup} meta={meta} onBack={() => setScreen('title')} onStart={beginPrep} />
+        <Setup
+          initial={setup}
+          meta={meta}
+          existing={run && run.phase !== 'ended' ? { day: run.day, difficulty: run.difficulty, seed: run.seed, voyage: !!run.voyage } : null}
+          onBack={() => setScreen('title')}
+          onStart={beginPrep}
+          onContinue={() => setScreen('island')}
+        />
       )}
       {screen === 'prep' && setup && (
         <Suspense fallback={<div className="loading">배가 기울고 있다…</div>}>
@@ -198,7 +206,7 @@ export default function App() {
           onCodex={() => setScreen('codex')}
         />
       )}
-      {screen === 'codex' && <Codex meta={meta} onBack={() => setScreen(run?.phase === 'ended' ? 'ending' : 'title')} />}
+      {screen === 'codex' && <Codex meta={meta} fresh={run?.phase === 'ended' ? lastDiff : null} onBack={() => setScreen(run?.phase === 'ended' ? 'ending' : 'title')} />}
       <TouchTip />
       {screen !== 'prep' && screen !== 'island' && <footer className="center"><SoundButton /></footer>}
     </div>

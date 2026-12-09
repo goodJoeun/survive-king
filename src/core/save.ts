@@ -89,6 +89,10 @@ export interface RunRecordDiff {
   newTitles: string[];
   newHidden: string[];
   newEvents: number;
+  /** 처음 본 사건들 (도감에서 바로 짚어 주려고) */
+  newEventIds?: string[];
+  /** 이번 판의 엔딩 */
+  endingId?: string;
 }
 
 /** 판이 끝났을 때 도감에 기록 (순수 함수) */
@@ -108,7 +112,8 @@ export function recordRun(meta: Meta, run: RunState): { meta: Meta; diff: RunRec
     if (parts.length) m.recipeParts[r.id] = parts;
   }
   const seenEvents = Object.keys(run.seen);
-  const newEvents = seenEvents.filter((id) => !m.eventsSeen.includes(id)).length;
+  const newEventIds = seenEvents.filter((id) => !m.eventsSeen.includes(id));
+  const newEvents = newEventIds.length;
   m.eventsSeen = union(m.eventsSeen, seenEvents);
   const rec = m.endings[ending.id];
   const newEnding = !rec;
@@ -120,5 +125,5 @@ export function recordRun(meta: Meta, run: RunState): { meta: Meta; diff: RunRec
   const newTitles = ending.titles.filter((t) => !m.titles.includes(t));
   m.titles = union(m.titles, ending.titles);
   m.bestDay = Math.max(m.bestDay, ending.day);
-  return { meta: m, diff: { newEnding, newTitles, newHidden, newEvents } };
+  return { meta: m, diff: { newEnding, newTitles, newHidden, newEvents, newEventIds, endingId: ending.id } };
 }

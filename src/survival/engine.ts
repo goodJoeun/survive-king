@@ -4,7 +4,7 @@
  * 모든 공개 함수는 RunState를 받아 새 RunState를 돌려준다 (입력은 바꾸지 않는다).
  */
 import { content } from '../content';
-import type { ChoiceDef, Cond, Difficulty, EventDef, HurtKind, JobId, Outcome, ResId, Weather } from '../content/types';
+import type { ChoiceDef, Cond, Difficulty, Effect, EventDef, HurtKind, JobId, Outcome, ResId, Weather } from '../content/types';
 import { WEATHERS, ZONE_IDS, type Season } from '../content/types';
 import { Rng } from '../core/rng';
 import { addLine, fixJosa, pickLine } from './journal';
@@ -626,6 +626,48 @@ function timeTags(ch: ChoiceDef): string[] {
   return tags;
 }
 
+/** 며칠씩 묶이는 제약: 어느 결과가 나와도 걸리는 것만 (안전해 보이는 '피한다'가 실은 사흘 바다를 막는다) */
+function limitTags(ch: ChoiceDef): string[] {
+  const tags: string[] = [];
+  for (const [id, n] of Object.entries(sureTimer(ch))) {
+    const what = TIMER_LIMIT[id];
+    if (what) tags.push(`⏳ ${n <= 1 ? '오늘' : `${DAY_WORD[n] ?? `${n}일`}간`} ${what}`);
+  }
+  return tags;
+}
+
+/** 이벤트 타이머가 걸려 있는 동안 막히거나 위험해지는 일 */
+const TIMER_LIMIT: Record<string, string> = {
+  shark: '낚시·잠수 못 함',
+  oil: '낚시 못 함',
+  jelly: '낚시하면 쏘일 수 있다',
+  sprain: '길 개척 못 함',
+};
+const DAY_WORD: Record<number, string> = { 2: '이틀', 3: '사흘', 4: '나흘', 5: '닷새' };
+
+/** 고르면 어떤 결과든 걸리는 타이머 (id → 일수) */
+function sureTimer(ch: ChoiceDef): Record<string, number> {
+  const branches = (o: Outcome | undefined): Effect[][] => {
+    if (!o) return [];
+    if (o.cases?.length) return o.cases.flatMap((c) => branches(c).map((fx) => [...(o.fx ?? []), ...fx]));
+    if (o.pick?.length) return o.pick.flatMap((c) => branches(c).map((fx) => [...(o.fx ?? []), ...fx]));
+    return [o.fx ?? []];
+  };
+  const all = ch.out ? branches(ch.out) : ch.ok && ch.fail ? [...branches(ch.ok), ...branches(ch.fail)] : [];
+  if (!all.length) return {};
+  const timersOf = (fx: Effect[]): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const e of fx) if ('timer' in e && typeof e.days === 'number') out[e.timer as string] = Math.max(out[e.timer as string] ?? 0, e.days);
+    return out;
+  };
+  const [first, ...rest] = all.map(timersOf);
+  const sure: Record<string, number> = {};
+  for (const [id, n] of Object.entries(first)) {
+    if (rest.every((r) => r[id] !== undefined)) sure[id] = Math.min(n, ...rest.map((r) => r[id]));
+  }
+  return sure;
+}
+
 /** 위기 카드: 고르면 확실히 잃는 것 (판정 없는 선택지만). 급할 때는 무엇을 내주는지 알고 골라야 한다 */
 function lossTags(ctx: Ctx, ch: ChoiceDef): string[] {
   const s = ctx.s;
@@ -685,7 +727,7 @@ export function eventView(s: RunState): EventView | null {
       if (why.short) v.disabled = why.short;
     }
     // 라벨에 이미 '(오늘 다섯 시간)'처럼 적혀 있으면 겹쳐 쓰지 않는다
-    const tags = /\((오늘|내일)/.test(v.label) ? [] : timeTags(ch);
+    const tags = [...(/\((오늘|내일)/.test(v.label) ? [] : timeTags(ch)), ...limitTags(ch)];
     if (def.cat === 'U') tags.push(...lossTags(ctx, ch));
     if (tags.length) v.tags = tags;
     if (ch.cost) {

@@ -296,8 +296,13 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
         {expectedDrain(run, 'water')}). 낮에도 「몸 챙기기」에서 먹고 마실 수 있다. 0이 되면 체력이 깎이고, 수분이 바닥나면 이틀을 못 버틴다. 처음
         값은 알아서 나눠 두었다: 되도록 넘치지 않게, 오늘 밤이 위태로우면 조금 넘쳐도 먹인다.
       </p>
-      <button className="btn btn-primary btn-big" onClick={() => onChange(applyAllocation(run, alloc))}>
+      <button className="btn btn-primary btn-big alloc-go" onClick={() => onChange(applyAllocation(run, alloc))}>
         배분하고 하루 시작
+        {run.res.water === 0 && (
+          <small className="btn-sub">
+            <ItemIcon id="resource_water" size={14} /> 물 0 · 오늘은 물부터 확보
+          </small>
+        )}
       </button>
     </div>
   );
@@ -508,10 +513,10 @@ const EFFORT_CLASS = ['light', 'normal', 'hard'] as const;
 /** 낮이 이만큼(분) 넘게 남았는데 하루를 마치려 하면 한 번 더 확인한다 */
 const EARLY_END_CONFIRM = 120;
 
-/** 단축키를 무시할 때: 글 입력 중, 꾹 누르고 있음, 모달이나 새벽 카드가 떠 있음 */
+/** 단축키를 무시할 때: 글 입력 중, 꾹 누르고 있음, 모달이 떠 있음 */
 function isTyping(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
-  if (e.repeat || document.querySelector('.modal-back, .dawn-card')) return true;
+  if (e.repeat || document.querySelector('.modal-back')) return true;
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 }
 
@@ -556,6 +561,40 @@ export function JournalLineText({ text }: { text: string }) {
       <PixelText text={m[2]} />
     </>
   );
+}
+
+/** 물을 바로 얻는 낮 일 (장소 일의 id) */
+const WATER_TASKS: Record<string, string> = { coconut: '코코넛 따기', spring: '샘물 긷기', drip: '물방울 받기', fallwater: '단물 긷기' };
+
+interface WaterGuide {
+  text: string;
+  tab: string;
+  /** 짚어 줄 일 (kind-arg) */
+  key?: string;
+  go: string;
+}
+
+/**
+ * 물이 0일 때 다음에 할 일을 하나 짚어 준다: 여기서 물을 얻는 일 → 물 나는 아는 곳으로 가기 → 새 길 내기.
+ * 지금 못 하는 일이나 아직 모르는 곳은 짚지 않는다.
+ */
+function waterGuide(run: RunState, groups: { kind: string; options: ActionOption[] }[]): WaterGuide | null {
+  if (run.res.water > 0) return null;
+  const isWater = (o: ActionOption) => !o.disabled && ((o.kind === 'task' && !!o.arg && o.arg in WATER_TASKS) || o.kind === 'distill');
+  for (const g of groups) {
+    const o = g.options.find(isWater);
+    if (o) return { text: `여기서 ‘${o.label}’로 물을 구할 수 있다.`, tab: g.kind, key: `${o.kind}-${o.arg}`, go: '그 일 보기' };
+  }
+  const travel = groups.find((g) => g.kind === 'travel');
+  for (const o of travel?.options ?? []) {
+    if (o.disabled || !o.arg) continue;
+    // 가 보면 실제로 할 수 있는 물 일이 있는 곳만
+    const there = listActions({ ...run, loc: o.arg as PlaceId }).flatMap((g) => g.options).find((x) => x.kind === 'task' && !!x.arg && x.arg in WATER_TASKS && !x.disabled);
+    if (there) return { text: `${PLACE_NAMES[o.arg as PlaceId]}에 가면 ‘${there.label}’를 할 수 있다 (${fmtDuration(o.minutes)}).`, tab: 'travel', key: `${o.kind}-${o.arg}`, go: '이동 보기' };
+  }
+  const explore = groups.find((g) => g.kind === 'explore' && g.options.some((o) => !o.disabled));
+  if (explore) return { text: '아직 물 나는 곳을 모른다. ‘길 개척’으로 새 곳을 찾자.', tab: 'explore', go: '길 개척 보기' };
+  return null;
 }
 
 export function ActionsPanel({
@@ -694,6 +733,7 @@ export function ActionsPanel({
   const home = run.loc === 'camp' ? null : findRoute(run, run.loc, 'camp');
   // 지금 하루를 접으면 버리게 되는 낮 시간 (돌아가는 길은 뺀다)
   const earlyLeft = done ? 0 : run.dayEnd - run.clock - (home?.minutes ?? 0);
+  const guide = useMemo(() => (done || late ? null : waterGuide(run, groups)), [run, groups, done, late]);
   return (
     <div className="panel actions-panel">
       {flash && (
@@ -766,6 +806,19 @@ export function ActionsPanel({
       )}
       {!done && (
         <>
+          {guide && (
+            <div className="water-guide" role="note">
+              <ItemIcon id="resource_water" size={20} />
+              <span>
+                <b>물 0</b> · {guide.text}
+              </span>
+              {current?.kind !== guide.tab && (
+                <button className="btn btn-small" onClick={() => switchTab(guide.tab)}>
+                  {guide.go}
+                </button>
+              )}
+            </div>
+          )}
           <div className="tabs" role="tablist">
             {groups.map((g) => {
               const me = run.people[0];
@@ -796,7 +849,7 @@ export function ActionsPanel({
               return (
                 <button
                   key={key}
-                  className={`option effort-line-${EFFORT_CLASS[o.effort]} ${confirm === key ? 'confirming' : ''}`}
+                  className={`option effort-line-${EFFORT_CLASS[o.effort]} ${confirm === key ? 'confirming' : ''} ${guide?.key === key ? 'guided' : ''}`}
                   disabled={!!o.disabled}
                   onClick={() => {
                     if (o.kind === 'travel') previewRoute(null);
@@ -885,9 +938,17 @@ export function ActionsPanel({
 
 // ─────────────── 일지 ───────────────
 
+/** 일지 맨 위 요약: 자원 하나는 게이지 몇 칸보다 무겁다 */
+const SUM_WEIGHT: Record<string, number> = { water: 6, food: 5, ramen: 5, rice: 5, gold: 3, leadership: 3, wood: 2, materials: 2, hull: 2 };
+
 export function JournalView({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const page = run.page;
   useEnterKey(() => onChange(nextDay(run)));
+  const top = deltaList(page.deltas)
+    .map((x) => ({ ...x, score: Math.abs(x.value) * (SUM_WEIGHT[x.key] ?? (x.key.startsWith('mat_') ? 1.5 : 1)) }))
+    .filter((x) => x.score >= 5)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2);
   return (
     <div className="panel">
       <article className="journal-page">
@@ -903,6 +964,17 @@ export function JournalView({ run, onChange }: { run: RunState; onChange: OnChan
             )}
           </span>
         </header>
+        {top.length > 0 && (
+          <p className="journal-sum">
+            <b>오늘 큰 변화</b>
+            {top.map((x) => (
+              <span key={x.key} className={`chip ${x.value > 0 ? 'chip-good' : 'chip-bad'}`}>
+                <PixelText text={x.label} /> {x.value > 0 ? '+' : ''}
+                {x.value}
+              </span>
+            ))}
+          </p>
+        )}
         {(run.timeline?.length ?? 0) > 0 && page.day === run.day && (
           <div className="journal-tl" aria-label="오늘의 시간표">
             <span className="jtl-label">06시</span>

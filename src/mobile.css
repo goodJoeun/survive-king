@@ -741,6 +741,10 @@ body.modal-open {
     background: var(--ink);
     color: var(--mustard);
   }
+  /* 몸 탭: 이유가 탭 이름 자리에 뜬다 */
+  .m-nav button.warn:not(.on) {
+    color: var(--red);
+  }
   .m-nav button:active {
     background: var(--paper3);
     color: var(--ink);
@@ -1058,9 +1062,6 @@ body.modal-open {
   .panel > p,
   .workbench > p {
     margin: 0;
-  }
-  .dawn-card {
-    z-index: 60;
   }
 }
 @media (max-width: 560px) {

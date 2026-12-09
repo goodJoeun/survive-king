@@ -1,19 +1,42 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ItemIcon from '../components/ItemIcon';
 import { content } from '../../content';
-import type { Meta } from '../../core/save';
+import type { Meta, RunRecordDiff } from '../../core/save';
 import { TITLES } from '../../survival/titles';
 import { BRANCH_NAME, CAT_NAME, GRADE_NAME } from '../format';
 
 type Tab = 'items' | 'endings' | 'events' | 'titles';
 
-export default function Codex({ meta, onBack }: { meta: Meta; onBack: () => void }) {
+/** 결과 화면에서 열었을 때: 이번 판에서 새로 채운 것 */
+export default function Codex({ meta, onBack, fresh }: { meta: Meta; onBack: () => void; fresh?: RunRecordDiff | null }) {
   const [tab, setTab] = useState<Tab>('items');
   const [sel, setSel] = useState<string | null>(null);
+  const [jump, setJump] = useState<string | null>(null);
   const seen = new Set(meta.itemsSeen);
   const hidden = new Set(meta.hiddenFound);
   const events = new Set(meta.eventsSeen);
   const selected = sel ? content.itemMap[sel] : null;
+  const isNew = {
+    items: new Set(fresh?.newHidden ?? []),
+    endings: new Set(fresh?.newEnding && fresh.endingId ? [fresh.endingId] : []),
+    events: new Set(fresh?.newEventIds ?? []),
+    titles: new Set(fresh?.newTitles ?? []),
+  };
+  const newCount = isNew.items.size + isNew.endings.size + isNew.events.size + isNew.titles.size;
+  const go = (t: Tab, id: string) => {
+    setTab(t);
+    if (t === 'items') setSel(id);
+    setJump(`${t}:${id}`);
+  };
+  // 누른 항목으로 내려가 잠깐 반짝인다
+  useEffect(() => {
+    if (!jump) return;
+    const el = document.querySelector(`[data-codex="${jump}"]`);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el?.classList.add('codex-flash');
+    const t = setTimeout(() => el?.classList.remove('codex-flash'), 1400);
+    return () => clearTimeout(t);
+  }, [jump, tab]);
 
   return (
     <div className="screen codex-screen">
@@ -24,6 +47,33 @@ export default function Codex({ meta, onBack }: { meta: Meta; onBack: () => void
         <h2><ItemIcon id="ui-book" size={28} /> 도감</h2>
       </header>
       <p className="muted small center">실패한 판도 도감을 채운다. 헛판은 없다.</p>
+      {newCount > 0 && (
+        <section className="codex-new codex-fresh" aria-label="이번 판에서 새로 기록">
+          <h3 className="section-title">이번 판에서 새로 기록 {newCount}</h3>
+          <div className="chips">
+            {[...isNew.endings].map((id) => (
+              <button key={id} className="chip chip-btn" onClick={() => go('endings', id)}>
+                엔딩 · {content.endingMap[id]?.name}
+              </button>
+            ))}
+            {[...isNew.items].map((id) => (
+              <button key={id} className="chip chip-btn" onClick={() => go('items', id)}>
+                <ItemIcon id={id} size={18} /> 숨은 용도 · {content.itemMap[id]?.name}
+              </button>
+            ))}
+            {[...isNew.titles].map((id) => (
+              <button key={id} className="chip chip-btn" onClick={() => go('titles', id)}>
+                칭호 · 「{TITLES.find((t) => t.id === id)?.name}」
+              </button>
+            ))}
+            {[...isNew.events].map((id) => (
+              <button key={id} className="chip chip-btn" onClick={() => go('events', id)}>
+                사건 · {content.events.find((e) => e.id === id)?.title}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="tabs">
         {(
           [
@@ -43,7 +93,7 @@ export default function Codex({ meta, onBack }: { meta: Meta; onBack: () => void
         <>
           <div className="codex-grid">
             {content.items.map((it) => (
-              <button key={it.id} className={`codex-cell ${seen.has(it.id) ? 'seen' : ''} ${hidden.has(it.id) ? 'found' : ''} ${sel === it.id ? 'sel' : ''}`} aria-label={seen.has(it.id) || hidden.has(it.id) ? it.name : '미발견 물건'} aria-pressed={sel === it.id} onClick={() => setSel(it.id)}>
+              <button key={it.id} data-codex={`items:${it.id}`} className={`codex-cell ${seen.has(it.id) ? 'seen' : ''} ${hidden.has(it.id) ? 'found' : ''} ${sel === it.id ? 'sel' : ''} ${isNew.items.has(it.id) ? 'fresh' : ''}`} aria-label={seen.has(it.id) || hidden.has(it.id) ? it.name : '미발견 물건'} aria-pressed={sel === it.id} onClick={() => setSel(it.id)}>
                 <span className="codex-art"><ItemIcon id={seen.has(it.id) || hidden.has(it.id) ? it.id : 'unknown'} size={48} /></span>
                 <small>{seen.has(it.id) || hidden.has(it.id) ? it.name : '???'}</small>
               </button>
@@ -68,7 +118,7 @@ export default function Codex({ meta, onBack }: { meta: Meta; onBack: () => void
           {content.endings.map((e) => {
             const rec = meta.endings[e.id];
             return (
-              <li key={e.id} className={rec ? 'got' : 'locked'}>
+              <li key={e.id} data-codex={`endings:${e.id}`} className={`${rec ? 'got' : 'locked'} ${isNew.endings.has(e.id) ? 'fresh' : ''}`}>
                 <div>
                   <b>{rec ? e.name : '???'}</b> <span className="chip chip-small">{BRANCH_NAME[e.branch]}</span>
                   {rec && <span className="chip chip-small">{GRADE_NAME[e.grade]}</span>}
@@ -96,7 +146,7 @@ export default function Codex({ meta, onBack }: { meta: Meta; onBack: () => void
                 </div>
                 <div className="chips">
                   {list.map((e) => (
-                    <span key={e.id} className={`chip chip-small ${events.has(e.id) ? '' : 'chip-locked'}`}>
+                    <span key={e.id} data-codex={`events:${e.id}`} className={`chip chip-small ${events.has(e.id) ? '' : 'chip-locked'} ${isNew.events.has(e.id) ? 'fresh' : ''}`}>
                       {events.has(e.id) ? e.title : '???'}
                     </span>
                   ))}
@@ -110,7 +160,7 @@ export default function Codex({ meta, onBack }: { meta: Meta; onBack: () => void
       {tab === 'titles' && (
         <ul className="codex-list">
           {TITLES.map((t) => (
-            <li key={t.id} className={meta.titles.includes(t.id) ? 'got' : 'locked'}>
+            <li key={t.id} data-codex={`titles:${t.id}`} className={`${meta.titles.includes(t.id) ? 'got' : 'locked'} ${isNew.titles.has(t.id) ? 'fresh' : ''}`}>
               <b>「{meta.titles.includes(t.id) ? t.name : '???'}」</b>
               <div className="small muted">{t.desc}</div>
             </li>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { activeArcs } from '../../survival/arcs';
 import { usableItems } from '../../survival/engine';
-import { GAUGE_INFO, type RunState, player, warmthOf } from '../../survival/state';
+import { GAUGE_INFO, type Person, type RunState, STATUS_INFO, player, warmthOf } from '../../survival/state';
 import ItemIcon, { ItemSymbol } from './ItemIcon';
 import { Gauge, ResourceBar } from './StatusPanel';
 import { readyCount } from './CraftMenu';
@@ -37,16 +37,37 @@ export function MobileHud({ run, onOpen }: { run: RunState; onOpen: () => void }
   );
 }
 
+/** 바닥난 게이지를 짧은 말로 (아래 탭 이름 자리에 들어간다) */
+const LOW_WORD = { thirst: '목마름', hunger: '배고픔', health: '기진', warmth: '추위', mental: '지침' } as const;
+
+/** 몸 탭이 왜 빨간지: 앓는 것 먼저, 그다음 낮은 게이지부터 */
+export function bodyWarnings(p: Person): string[] {
+  const out = p.statuses.map((s) => STATUS_INFO[s.id].name);
+  const low = (
+    [
+      ['thirst', p.thirst],
+      ['hunger', p.hunger],
+      ['health', p.health],
+      ['warmth', warmthOf(p)],
+      ['mental', p.mental],
+    ] as const
+  )
+    .filter(([, v]) => v <= 20)
+    .sort((a, b) => a[1] - b[1]);
+  for (const [k] of low) out.push(LOW_WORD[k]);
+  return out;
+}
+
 /** 아래 탭: 할 일 · 만들기 · 지도 · 일행 · 목표 · 가방 (좁은 화면) */
 export default function MobileNav({ run, view, knownRecipes, onView, onBag, onCraft }: { run: RunState; view: View; knownRecipes: readonly string[]; onView: (v: View) => void; onBag: () => void; onCraft: () => void }) {
   const arcs = run.voyage ? [] : activeArcs(run);
   const soon = arcs.map((a) => a.left).filter((x): x is number => x !== null);
   const left = soon.length ? Math.min(...soon) : null;
   const me = player(run);
-  const hurt = me.statuses.length > 0 || [me.hunger, me.thirst, me.health, me.mental, warmthOf(me)].some((v) => v <= 20);
+  const warns = bodyWarnings(me);
   const usable = run.phase === 'journal' || run.phase === 'ended' ? 0 : usableItems(run).filter((u) => !u.reason).length;
   const [doLabel, doIcon] = DO[run.phase] ?? ['사건', 'ui-book'];
-  const items: { id: View | 'bag' | 'craft'; label: string; icon: ReactNode; badge?: string; hot?: boolean }[] = [
+  const items: { id: View | 'bag' | 'craft'; label: string; icon: ReactNode; badge?: string; hot?: boolean; warn?: boolean; aria?: string }[] = [
     { id: 'do', label: doLabel, icon: <ItemIcon id={doIcon} size={24} /> },
   ];
   if (!run.voyage) {
@@ -54,7 +75,17 @@ export default function MobileNav({ run, view, knownRecipes, onView, onBag, onCr
     items.push({ id: 'craft', label: '만들기', icon: <ItemIcon id="ui-hammer" size={24} />, badge: ready ? `${ready}` : undefined });
   }
   if (!run.voyage) items.push({ id: 'map', label: '지도', icon: <ItemIcon id="ui-island" size={24} /> });
-  items.push({ id: 'people', label: run.people.length > 1 ? '일행' : '몸', icon: <ItemSymbol symbol="❤️" size={24} />, badge: hurt ? '!' : undefined, hot: true });
+  // '!'만으로는 무엇이 문제인지 모른다: 탭 이름 자리에 가장 급한 이유를 쓴다 (부상, 목마름 …)
+  const bodyName = run.people.length > 1 ? '일행' : '몸';
+  items.push({
+    id: 'people',
+    label: warns[0] ?? bodyName,
+    icon: <ItemSymbol symbol="❤️" size={24} />,
+    badge: warns.length > 1 ? `${warns.length}` : warns.length ? '!' : undefined,
+    hot: true,
+    warn: warns.length > 0,
+    aria: warns.length ? `${bodyName} — ${warns.join(', ')}` : undefined,
+  });
   if (arcs.length) {
     items.push({
       id: 'goal',
@@ -70,8 +101,9 @@ export default function MobileNav({ run, view, knownRecipes, onView, onBag, onCr
       {items.map((it) => (
         <button
           key={it.id}
-          className={it.id === view ? 'on' : ''}
+          className={`${it.id === view ? 'on' : ''} ${it.warn ? 'warn' : ''}`.trim() || undefined}
           aria-current={it.id === view ? 'page' : undefined}
+          aria-label={it.aria}
           onClick={() => (it.id === 'bag' ? onBag() : it.id === 'craft' ? onCraft() : onView(it.id))}
         >
           <span className="m-nav-icon">

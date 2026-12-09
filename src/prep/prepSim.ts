@@ -60,6 +60,16 @@ export const FLOODS: Record<Difficulty, FloodStage[]> = {
 };
 
 /** 칸의 y로 층 번호 (사다리 칸은 아래층에 속한다) */
+/** 구명보트 쪽으로 이끄는 표시: 다음에 탈 사다리 또는 구명보트 */
+export interface GuideTarget {
+  kind: 'ladder' | 'boat';
+  /** 사다리를 오르는가 내려가는가 (구명보트는 'up') */
+  dir: 'up' | 'down';
+  /** 칸 좌표 (사다리는 발 딛는 칸, 구명보트는 가운데) */
+  x: number;
+  y: number;
+}
+
 export function deckOfY(y: number): number {
   for (let d = 0; d < WALK_ROWS.length; d++) if (y <= WALK_ROWS[d]) return d;
   return WALK_ROWS.length - 1;
@@ -117,6 +127,8 @@ export class PrepSim {
   private ladderEnds = new Set<number>();
 
   phase: 'peek' | 'run' | 'done' = 'peek';
+  private guideKey = '';
+  private guideCache: GuideTarget | null = null;
   paused = false;
   peekLeft: number;
   elapsed = 0;
@@ -572,6 +584,35 @@ export class PrepSim {
       this.pendingTarget = it ? { type: 'item', uid: it.uid } : null;
     }
     this.bump();
+  }
+
+  /**
+   * 구명보트로 가는 길의 다음 목표: 이 층에서 탈 사다리(발 딛는 칸), 갑판에 올라왔으면 구명보트.
+   * 실제로 걸어갈 수 있는 길을 따라 찾고, 들어갈 수 없는 잠긴 층은 피해 간다.
+   */
+  guideTarget(): GuideTarget | null {
+    if (this.phase !== 'run') return null;
+    const sunk = DECK_NAMES.map((_, d) => (this.isFlooded(d) ? 1 : 0)).join('');
+    const key = `${this.px},${this.py},${sunk}`;
+    if (key === this.guideKey) return this.guideCache;
+    this.guideKey = key;
+    const boat = this.layout.furniture.find((f) => f.kind === 'boat');
+    this.guideCache = null;
+    if (!boat) return null;
+    const here = { x: this.px, y: this.py };
+    const walk = (i: number) => this.walkable(i) && !this.intoFlood(Math.floor(i / W));
+    const path = this.isAdjacent(boat) ? [] : findPath(here, (ax, ay) => this.isAdjacentTile(boat, ax, ay), walk);
+    if (!path) return null;
+    let prev = here;
+    for (const p of path) {
+      if (p.y !== prev.y) {
+        this.guideCache = { kind: 'ladder', dir: p.y < prev.y ? 'up' : 'down', x: prev.x, y: prev.y };
+        return this.guideCache;
+      }
+      prev = p;
+    }
+    this.guideCache = { kind: 'boat', dir: 'up', x: boat.x + boat.w / 2, y: boat.y };
+    return this.guideCache;
   }
 
   private isAdjacentTile(f: Furniture, x: number, y: number): boolean {

@@ -65,6 +65,9 @@ export default function Workbench({
   const [goalId, setGoal] = useState<string | undefined>(tries[0]?.goal);
   const goal = views.find((v) => v.recipe.id === goalId && !v.known);
   const top = useRef<HTMLDivElement>(null);
+  const have = INGREDIENT_IDS.filter((g) => ingredientCount(run, g) > 0);
+  const lack = INGREDIENT_IDS.filter((g) => ingredientCount(run, g) <= 0);
+  const placeOf = (g: IngredientId) => (g === 'wood' ? '캠프 땔감 (나무 하기)' : MAT_PLACES[g].map((z) => ZONE_NAMES[z]).join('·'));
 
   /** 설계도에서 고른 것의 아는 재료를 (있는 만큼) 올리고 작업대로 돌아간다 */
   const pick = (v: RecipeView) => {
@@ -120,22 +123,38 @@ export default function Workbench({
         })}
       </div>
 
-      <div className="wb-tray">
-        {INGREDIENT_IDS.map((g) => {
+      {/* 가진 재료만 앞에. 없는 재료는 접어 두고, 펼치면 어디서 나는지 보인다 */}
+      <div className="wb-tray" aria-label="가진 재료">
+        {have.map((g) => {
           const n = left(g);
-          const info = g === 'wood' ? '캠프 땔감' : MAT_PLACES[g].map((z) => ZONE_NAMES[z]).join('·');
           return (
-            <button key={g} className="wb-ing" disabled={n <= 0 || mix.length >= CRAFT_SLOTS} onClick={() => add(g)} title={`${ingredientName(g)} — ${info}`}>
+            <button key={g} className="wb-ing" disabled={n <= 0 || mix.length >= CRAFT_SLOTS} onClick={() => add(g)} title={`${ingredientName(g)} — ${placeOf(g)}`}>
               <Ingredient id={g} size={28} />
               <span className="wb-ing-name">{ingredientName(g)}</span>
               <span className={`wb-ing-count ${n <= 0 ? 'none' : ''}`}>{n}</span>
             </button>
           );
         })}
+        {have.length === 0 && <p className="small muted wb-none">아직 가진 재료가 없다. 섬을 다니며 일하면 재료가 따라 모인다.</p>}
       </div>
+      {lack.length > 0 && (
+        <details className="wb-lack">
+          <summary>
+            없는 재료 {lack.length}가지 <span className="muted">· 어디서 나나</span>
+          </summary>
+          <ul>
+            {lack.map((g) => (
+              <li key={g}>
+                <Ingredient id={g} size={20} /> <b>{ingredientName(g)}</b> <span className="muted">{placeOf(g)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <button className="btn btn-primary wb-go" disabled={!!why} onClick={() => { onCraft(mix, goal?.recipe.id); setMix([]); }}>
-        만들어 보기
+        작업대 재료로 만들어 보기
+        {!why && <small className="btn-sub">재료 {mix.length}개 · 맞으면 {fmtDuration(CRAFT_MINUTES)}, 틀리면 {fmtDuration(CRAFT_FAIL_MINUTES)}</small>}
       </button>
       {why && mix.length > 0 && why !== blocked && <p className="small bad">{why}</p>}
 
@@ -183,8 +202,9 @@ export default function Workbench({
                         {v.ready ? '재료 올리기' : '재료가 모자라다'}
                       </button>
                     ) : (
+                      // 고르기만 한다: 실제로 만드는 건 위의 '작업대 재료로 만들어 보기'
                       <button className="btn btn-small" disabled={v === goal} onClick={() => pick(v)}>
-                        {v === goal ? '만드는 중' : '이걸 만들어 보기'}
+                        {v === goal ? '✔ 목표로 정함' : '목표로 정하기'}
                       </button>
                     )}
                   </div>

@@ -70,21 +70,17 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
     setTheme(music);
     return () => setTheme(null);
   }, [music]);
-  // 새 날이 밝으면 잠깐 'DAY N' 카드가 떠오른다
+  // 새 날이 밝으면 아침 화면 맨 위에 'DAY N' 띠가 떠오른다 (화면을 덮지 않아 배분 버튼은 바로 눌린다).
+  // 화면 읽기 도구에는 날짜가 바뀐 것을 한 번만 알린다.
   const lastDay = useRef(run.day);
-  const [dawnCard, setDawnCard] = useState<number | null>(null);
+  const [dawnSay, setDawnSay] = useState('');
   useEffect(() => {
     if (run.day !== lastDay.current) {
       lastDay.current = run.day;
       play('dawn');
-      setDawnCard(run.day);
+      setDawnSay(`${run.day}일째 아침. ${WEATHER_INFO[run.weather].name}. ${run.voyage ? '바다에서 맞는 아침' : dawnNote(run, run.day)}`);
     }
   }, [run.day]);
-  useEffect(() => {
-    if (dawnCard === null) return;
-    const id = window.setTimeout(() => setDawnCard(null), 2200);
-    return () => window.clearTimeout(id);
-  }, [dawnCard]);
   useEffect(() => {
     const b = document.body.dataset;
     b.part = part;
@@ -213,6 +209,19 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
         </aside>
 
         <main className="phase">
+          {run.day > 1 && (run.phase === 'morning' || run.phase === 'allocate') && (
+            <div className="dawn-banner" key={run.day}>
+              <div className="dawn-sun" aria-hidden />
+              <div className="dawn-text">
+                <span className="dawn-day">DAY {run.day}</span>
+                <span className="dawn-weather">
+                  <ItemIcon id={WEATHER_ART[run.weather]} size={20} /> {WEATHER_INFO[run.weather].name}
+                  {!run.voyage && ' · 06:00 해가 뜬다'}
+                </span>
+                <span className="dawn-left">{run.voyage ? '바다에서 맞는 아침' : dawnNote(run, run.day)}</span>
+              </div>
+            </div>
+          )}
           <ArcPanel run={run} always={compact} />
           {run.phase === 'allocate' && <AllocationPanel key={`a${run.day}`} run={run} onChange={onChange} />}
           {(run.phase === 'morning' || run.phase === 'evening' || run.phase === 'field' || run.phase === 'voyage') && <EventCard run={run} onChange={onChange} />}
@@ -223,17 +232,9 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
 
       {compact && <MobileNav run={run} view={shown} knownRecipes={known} onView={go} onBag={() => setModal('bag')} onCraft={() => { play('click'); setModal('craft'); }} />}
 
-      {dawnCard !== null && (
-        <div className="dawn-card" aria-live="polite" onClick={() => setDawnCard(null)}>
-          <div className="dawn-sun" aria-hidden />
-          <span className="dawn-day">DAY {dawnCard}</span>
-          <span className="dawn-weather">
-            <ItemIcon id={WEATHER_ART[run.weather]} size={20} /> {WEATHER_INFO[run.weather].name}
-            {!run.voyage && ' · 06:00 해가 뜬다'}
-          </span>
-          <span className="dawn-left">{run.voyage ? '바다에서 맞는 아침' : dawnNote(run, dawnCard)}</span>
-        </div>
-      )}
+      <p className="sr-only" aria-live="polite">
+        {dawnSay}
+      </p>
       {modal && (
         <dialog
           ref={dialog}

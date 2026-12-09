@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import { ITEM_ART_IDS, itemSprite } from '../art/itemArt';
 import type { Dir, PrepSim } from './prepSim';
 import { ART, PLAYER_H, PLAYER_W, drawBoat, drawBubble, drawFurniture, drawPlayerFrames, drawShipBase } from './pixelArt';
-import { CONTAINERS, type ContainerKind, H, W, WALK_ROWS, WATERLINE, idx } from './shipGen';
+import { CONTAINERS, type ContainerKind, DECK_NAMES, H, W, WALK_ROWS, WATERLINE, idx } from './shipGen';
 
 export const TILE = 32;
 const SCALE = TILE / ART;
@@ -70,6 +70,10 @@ export class PrepScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Image;
   /** 둘러보기에서 내 자리를 가리키는 '나' 표시 */
   private youTag!: Phaser.GameObjects.Text;
+  /** 달리는 중: 구명보트로 가는 다음 목표(사다리·보트) 표시와, 화면 밖이면 가장자리 화살표 */
+  private guideG!: Phaser.GameObjects.Graphics;
+  private guideText!: Phaser.GameObjects.Text;
+  private edgeText!: Phaser.GameObjects.Text;
   private mini!: Phaser.Cameras.Scene2D.Camera;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private lastDir: Dir | null = null;
@@ -149,6 +153,9 @@ export class PrepScene extends Phaser.Scene {
     this.top = this.add.graphics().setDepth(9);
     this.plates = this.add.graphics().setDepth(7.95);
     this.youTag = this.pixelText(0, 0, '나', 13, '#ffd84d', PIXEL_FONT).setOrigin(0.5, 1).setDepth(9.1).setVisible(false);
+    this.guideG = this.add.graphics().setDepth(9.15);
+    this.guideText = this.pixelText(0, 0, '', 11, '#ffd84d', PIXEL_FONT).setOrigin(0.5, 1).setDepth(9.2).setVisible(false);
+    this.edgeText = this.pixelText(0, 0, '', 11, '#ffd84d', PIXEL_FONT).setOrigin(0, 0.5).setDepth(9.2).setVisible(false);
 
     for (const r of sim.layout.rooms) {
       const t = this.pixelText(r.x0 * TILE + 6, r.y0 * TILE + 6, r.name, 11, '#ffffff', PIXEL_FONT).setDepth(8);
@@ -197,6 +204,9 @@ export class PrepScene extends Phaser.Scene {
       this.top,
       this.plates,
       this.youTag,
+      this.guideG,
+      this.guideText,
+      this.edgeText,
       ...this.roomLabels.values(),
       ...this.furnLabels.values(),
       ...this.bubbles.values(),
@@ -606,8 +616,13 @@ export class PrepScene extends Phaser.Scene {
       tp.fillTriangle(cx - aw - rim, tipY - ah - rim * 0.6, cx + aw + rim, tipY - ah - rim * 0.6, cx, tipY + rim);
       tp.fillStyle(0xffd84d, 1);
       tp.fillTriangle(cx - aw, tipY - ah, cx + aw, tipY - ah, cx, tipY);
+      // 시작 층도 같이: 둘러보기에서 '어디서 출발해 어디로 올라가야 하나'를 먼저 읽는다
+      const tag = `나 · ${DECK_NAMES[sim.deck]}`;
+      if (this.youTag.text !== tag) this.youTag.setText(tag);
       this.youTag.setPosition(Math.round(cx), tipY - ah - rim).setScale(grow).setVisible(true);
     } else this.youTag.setVisible(false);
+
+    this.drawGuide(t, cx, feet, peek);
 
     // 카메라: 둘러보기 = 전체, 시작 후 = 주인공을 따라감
     const want = peek ? this.overviewZoom() : this.followZoom();
@@ -648,6 +663,76 @@ export class PrepScene extends Phaser.Scene {
     cam.setRotation(this.angle);
   }
 
+
+  /**
+   * 구명보트로 가는 다음 목표를 짚는다. 사다리(노랑)와 구명보트(빨강)를 다른 색으로,
+   * 목표가 화면 밖이면 주인공 높이의 화면 가장자리에 그쪽 화살표를 띄운다. 미니맵에는 고리를 친다.
+   */
+  private drawGuide(t: number, cx: number, feet: number, peek: boolean) {
+    const sim = this.sim;
+    const g = this.guideG;
+    g.clear();
+    this.guideText.setVisible(false);
+    this.edgeText.setVisible(false);
+    const gd = peek || sim.paused ? null : sim.guideTarget();
+    if (!gd) return;
+    const boat = gd.kind === 'boat';
+    const color = boat ? 0xff7a5c : 0xffd84d;
+    const css = boat ? '#ffb4a0' : '#ffd84d';
+    const tx = boat ? gd.x * TILE : gd.x * TILE + TILE / 2;
+    const bob = Math.round(Math.abs(Math.sin(t * 4)) * 4);
+    // 목표 위: 사다리는 오를 쪽을 가리키는 화살표, 구명보트는 내려꽂는 화살표
+    const here = Math.abs(tx - cx) < TILE * (boat ? 2 : 0.75) && gd.y === sim.py;
+    if (!here) {
+      const tipY = boat ? (gd.y - 2) * TILE - 6 - bob : gd.y * TILE - 6 - bob;
+      const w = 9;
+      const hgt = 10;
+      g.fillStyle(0x231d17, 1);
+      if (!boat && gd.dir === 'up') g.fillTriangle(tx - w - 3, tipY + 2, tx + w + 3, tipY + 2, tx, tipY - hgt - 4);
+      else g.fillTriangle(tx - w - 3, tipY - hgt - 2, tx + w + 3, tipY - hgt - 2, tx, tipY + 4);
+      g.fillStyle(color, 1);
+      if (!boat && gd.dir === 'up') g.fillTriangle(tx - w, tipY, tx + w, tipY, tx, tipY - hgt);
+      else g.fillTriangle(tx - w, tipY - hgt, tx + w, tipY - hgt, tx, tipY);
+      if (!boat) {
+        const label = gd.dir === 'up' ? '위층으로' : '아래로';
+        if (this.guideText.text !== label) this.guideText.setText(label);
+        this.guideText.setColor(css).setPosition(Math.round(tx), tipY - hgt - 6).setVisible(true);
+      }
+    }
+    // 화면 밖이면 가장자리 화살표 (주인공 허리 높이)
+    const view = this.cameras.main.worldView;
+    const z = this.cameras.main.zoom;
+    const m = 14 / z;
+    const y = Math.round(feet - (PLAYER_H * SCALE) / 2);
+    const leftSide = tx < view.x + m * 2;
+    const rightSide = tx > view.right - m * 2;
+    if (leftSide || rightSide) {
+      const ax = leftSide ? view.x + m : view.right - m;
+      const s = 9;
+      const dirX = leftSide ? -1 : 1;
+      const label = boat ? '구명보트' : gd.dir === 'up' ? '위층 사다리' : '사다리';
+      if (this.edgeText.text !== label) this.edgeText.setText(label);
+      const textX = Math.round(ax - dirX * (s * 1.4 + 5));
+      this.edgeText
+        .setColor(css)
+        .setOrigin(leftSide ? 0 : 1, 0.5)
+        .setPosition(textX, y)
+        .setVisible(true);
+      // 받침: 화살표 끝부터 글자 끝까지
+      const far = textX - dirX * (this.edgeText.width + 6);
+      const x0 = Math.min(ax + dirX * 4, far);
+      const x1 = Math.max(ax + dirX * 4, far);
+      g.fillStyle(0x231d17, 0.85);
+      g.fillRoundedRect(x0, y - s - 5, x1 - x0, (s + 5) * 2, 6);
+      g.fillStyle(color, 1);
+      g.fillTriangle(ax, y, ax - dirX * s * 1.4, y - s, ax - dirX * s * 1.4, y + s);
+    }
+    // 미니맵: 목표에 고리
+    const mk = this.marker;
+    const ty = boat ? (gd.y - 1) * TILE : gd.y * TILE;
+    mk.lineStyle(TILE * 0.35, color, 0.6 + 0.4 * Math.abs(Math.sin(t * 4)));
+    mk.strokeCircle(tx, ty, TILE * 1.4);
+  }
 }
 
 export function createPrepGame(parent: HTMLElement, sim: PrepSim, ui: PrepUi): Phaser.Game {

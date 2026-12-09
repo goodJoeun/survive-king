@@ -1,35 +1,55 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SetupChoice } from '../../App';
 import { content } from '../../content';
 import type { Difficulty, JobId } from '../../content/types';
 import { randomSeed } from '../../core/rng';
 import { useMedia } from '../../core/touch';
 import type { Meta } from '../../core/save';
+import { DIFFICULTY_NAME } from '../../survival/state';
 import { JobPortrait } from '../components/GameArt';
 import ItemIcon, { ItemSymbol } from '../components/ItemIcon';
+
+/** 이어 할 수 있는 판 (새 판이 섬에 닿으면 지워진다) */
+export interface SavedRunInfo {
+  day: number;
+  difficulty: Difficulty;
+  seed: string;
+  voyage: boolean;
+}
 
 interface Props {
   initial: SetupChoice;
   meta: Meta;
+  existing: SavedRunInfo | null;
   onBack: () => void;
   onStart: (c: SetupChoice) => void;
+  onContinue: () => void;
 }
 
-const DIFFS: { id: Difficulty; name: string; desc: string }[] = [
-  { id: 'easy', name: '쉬움', desc: '둘러보기 20초 · 물건 많음 · 너그러운 섬' },
-  { id: 'normal', name: '보통', desc: '둘러보기 10초 · 날이 갈수록 거칠어지는 섬' },
-  { id: 'hard', name: '어려움', desc: '둘러보기 없음 · 물건 적음 · 물이 귀하고 매서운 섬 (숙련자도 절반만 돌아온다)' },
+const DIFFS: { id: Difficulty; name: string; desc: string; peek: number }[] = [
+  { id: 'easy', name: '쉬움', desc: '둘러보기 20초 · 물건 많음 · 너그러운 섬', peek: 20 },
+  { id: 'normal', name: '보통', desc: '둘러보기 10초 · 날이 갈수록 거칠어지는 섬', peek: 10 },
+  { id: 'hard', name: '어려움', desc: '둘러보기 없음 · 물건 적음 · 물이 귀하고 매서운 섬 (숙련자도 절반만 돌아온다)', peek: 0 },
 ];
 
 /** 테스트용 도구는 플레이어에게 보이지 않는다: 개발 서버이거나 주소에 ?debug 를 붙였을 때만 */
 const TEST_TOOLS = import.meta.env.DEV || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug'));
 
-export default function Setup({ initial, meta, onBack, onStart }: Props) {
+export default function Setup({ initial, meta, existing, onBack, onStart, onContinue }: Props) {
   const [job, setJob] = useState<JobId>(initial.job);
   const [difficulty, setDifficulty] = useState<Difficulty>(initial.difficulty);
   const [seed, setSeed] = useState(initial.seed);
   const [skipPrep, setSkipPrep] = useState(false);
   const touch = useMedia('(pointer: coarse)');
+  // 진행 중인 판이 있으면 시작 버튼을 한 번 더 묻는다: 무엇이 지워지는지 보여 주고 이어 하기도 고를 수 있게
+  const [replacing, setReplacing] = useState(false);
+  const askRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (replacing) askRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+  }, [replacing]);
+  const first = meta.runs === 0;
+  const peek = DIFFS.find((d) => d.id === difficulty)!.peek;
+  const start = () => onStart({ seed, job, difficulty, daily: initial.daily, skipPrep });
 
   return (
     <div className="screen setup-screen">
@@ -80,15 +100,20 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
               {DIFFS.map((d) => (
                 <button key={d.id} className={`seg-btn ${difficulty === d.id ? 'selected' : ''}`} aria-pressed={difficulty === d.id} onClick={() => setDifficulty(d.id)}>
                   {d.name}
+                  {first && d.id === 'easy' && <small className="seg-rec">첫 판 추천</small>}
                 </button>
               ))}
             </div>
             <p className="muted small center">{DIFFS.find((d) => d.id === difficulty)!.desc}</p>
           </section>
 
-          <section className="seed-row">
+          {/* 섬 번호는 대부분 그대로 쓴다: 접어 두고 번호만 보여 준다 (오늘의 섬·도전장도 여기서 확인) */}
+          <details className="seed-row">
+            <summary className="muted small">
+              섬 번호 <b className="selectable">{seed || '—'}</b> <span className="seed-more">바꾸기</span>
+            </summary>
             <label className="muted small" htmlFor="seed">
-              섬 번호 (같은 번호 = 같은 배·같은 섬·같은 운)
+              같은 번호 = 같은 배·같은 섬·같은 운
             </label>
             <div className="seed-input">
               <input
@@ -116,7 +141,7 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
                 섬에서 시작)
               </label>
             )}
-          </section>
+          </details>
 
           <div className="howto">
             <b>조작</b>{' '}
@@ -130,13 +155,29 @@ export default function Setup({ initial, meta, onBack, onStart }: Props) {
             챙긴다.
           </div>
 
-          <button
-            className="btn btn-primary btn-big sticky-cta"
-            disabled={seed.length < 3}
-            onClick={() => onStart({ seed, job, difficulty, daily: initial.daily, skipPrep })}
-          >
-            {skipPrep ? '섬에서 바로 시작' : '배에 오르기 — 60초'}
-          </button>
+          <div className="setup-cta">
+            {replacing && existing ? (
+              <div className="replace-run" ref={askRef} role="group" aria-label="진행 중인 판 바꾸기">
+                <p>
+                  <b>진행 중인 판이 있다</b> — {existing.voyage ? '바다 위' : `${existing.day}일째`} · {DIFFICULTY_NAME[existing.difficulty]} · 섬{' '}
+                  <b className="selectable">{existing.seed}</b>
+                </p>
+                <p className="small">새 판이 섬에 닿는 순간 이 판은 지워진다. 배에서 그만두고 나오면 그대로 남는다.</p>
+                <div className="replace-btns">
+                  <button className="btn btn-big" onClick={onContinue}>
+                    기존 판 이어하기
+                  </button>
+                  <button className="btn btn-primary btn-big" onClick={start}>
+                    새 판 시작
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button className="btn btn-primary btn-big" disabled={seed.length < 3} onClick={() => (existing ? setReplacing(true) : start())}>
+                {skipPrep ? '섬에서 바로 시작' : `배에 오르기 — ${peek ? `둘러보기 ${peek}초 + ` : ''}60초`}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

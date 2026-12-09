@@ -207,6 +207,22 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
         )}
       </div>
 
+      {/* 끝난 이유와 버틴 날 바로 아래에서 다음 판을 고른다. 공유와 기록은 그 아래 */}
+      {/* 쓰러졌으면 같은 섬에서 다시 해 보는 쪽을, 살아남았으면 새 섬을 앞에 */}
+      <div className="ending-buttons ending-again">
+        {(ending.grade === 'dead' ? (['same', 'new'] as const) : (['new', 'same'] as const)).map((k, i) =>
+          k === 'same' ? (
+            <button key={k} className={`btn btn-big ${i === 0 ? 'btn-primary' : ''}`} onClick={onSameSeed}>
+              같은 섬 다시 <small className="btn-sub">섬 {run.seed} · 같은 배, 같은 섬</small>
+            </button>
+          ) : (
+            <button key={k} className={`btn btn-big ${i === 0 ? 'btn-primary' : ''}`} onClick={onRetry}>
+              새 섬 시작
+            </button>
+          ),
+        )}
+      </div>
+
       <section>
         <h3 className="section-title">{run.drifted ? '챙긴 것 (표류 후)' : '챙긴 다섯 가지'}</h3>
         <div className="ending-bag">
@@ -264,6 +280,9 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
           <p className="muted small">
             엔딩 {Object.keys(meta.endings).length}/{content.endings.length} · 숨은 용도 {meta.hiddenFound.length}/{content.items.length}
           </p>
+          <button className="btn btn-small" onClick={onCodex}>
+            <ItemIcon id="ui-book" size={18} /> 도감에서 보기
+          </button>
         </section>
       )}
 
@@ -287,12 +306,6 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
       </section>
 
       <div className="ending-buttons">
-        <button className="btn btn-primary btn-big" onClick={onRetry}>
-          한 판 더
-        </button>
-        <button className="btn btn-big" onClick={onSameSeed}>
-          같은 섬 다시 (섬 {run.seed})
-        </button>
         <div className="row">
           <button className="btn" onClick={onCodex}>
             <ItemIcon id="ui-book" size={20} /> 도감

@@ -268,3 +268,36 @@ describe('준비 단계: 시뮬레이션', () => {
     expect(sim.layout.floorItems.some((f) => f.id === 'knife')).toBe(true);
   });
 });
+
+describe('구명보트 길잡이', () => {
+  /** 길잡이가 가리키는 사다리만 따라 오른다 */
+  function follow(sim: PrepSim): { reached: boolean; deck: number } {
+    sim.startRun();
+    const tick = (n: number) => {
+      for (let i = 0; i < n && sim.phase === 'run'; i++) sim.update(0.05);
+    };
+    for (let hop = 0; hop < 12 && sim.phase === 'run'; hop++) {
+      const g = sim.guideTarget();
+      if (!g) return { reached: false, deck: sim.deck };
+      if (g.kind === 'boat') return { reached: true, deck: sim.deck };
+      sim.tapTile(g.x, g.y);
+      for (let i = 0; i < 400 && (sim.px !== g.x || sim.py !== g.y || sim.stepT < 1); i++) tick(1);
+      sim.interact();
+      for (let i = 0; i < 400 && (sim.stepT < 1 || sim.onLadder() || sim.path.length); i++) tick(1);
+    }
+    return { reached: false, deck: sim.deck };
+  }
+
+  it('시작 선실에서 길잡이만 따라가면 구명보트가 있는 갑판에 닿는다', () => {
+    for (const d of DIFFS) {
+      for (const seed of ['GUIDE1', 'GUIDE2', 'UX-1209', 'JNCX5A']) {
+        const r = follow(new PrepSim(seed, d));
+        expect(r, `${seed} ${d}`).toEqual({ reached: true, deck: 0 });
+      }
+    }
+  });
+
+  it('둘러보기 중에는 아무것도 가리키지 않는다', () => {
+    expect(new PrepSim('GUIDE1', 'normal').guideTarget()).toBeNull();
+  });
+});
