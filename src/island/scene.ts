@@ -10,7 +10,7 @@ import { content } from '../content';
 import type { Cond, EventDef, JobId, PropId, SceneId, Weather, ZoneId } from '../content/types';
 import { ZONE_IDS } from '../content/types';
 import { petPresent } from '../survival/rules';
-import { type BoatKind, type CheckResult, type Person, type RunState, ZONE_EMOJI, ZONE_NAMES } from '../survival/state';
+import { type BoatKind, type CheckResult, type Person, type RunState, ZONE_EMOJI, ZONE_NAMES, hasItem } from '../survival/state';
 import { type PlaceId, SUNSET, jobPlace } from '../survival/world';
 import { type Camp, CAMP_FACILITIES, ITEM_ART, YARD_FACILITIES } from './campArt';
 
@@ -260,7 +260,7 @@ export function stageModel(run: RunState): StageModel | null {
     camp: campModel(run, fire),
     fireside: scene === 'camp' && time === 'evening' && fire,
     reaction: run.current?.resolved?.check?.result ?? null,
-    prop: def.prop ?? null,
+    prop: def.prop && !(def.prop === 'volleyball' && !hasItem(run, 'volleyball')) ? def.prop : null,
     boat: run.voyage?.boat ?? null,
     lamp: !!run.flags.lightOn,
   };

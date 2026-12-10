@@ -58,7 +58,7 @@ export const ENDING_SCENES: Record<string, EndingSceneSpec> = {
   base_lost: { scene: 'camp', prop: 'pirate', evening: true, label: '주인을 잃은 캠프와 바다의 해적선' },
   betrayed: { scene: 'beach', prop: 'pirate', evening: true, weather: 'fog', label: '안개 속 해적선과 아무도 없는 해변' },
   swept: { scene: 'beach', weather: 'storm', prop: 'crate', evening: true, label: '태풍이 휩쓸고 간 해변' },
-  madness: { scene: 'camp', prop: 'volleyball', evening: true, label: '빈 캠프에 남겨진 배구공' },
+  madness: { scene: 'camp', prop: 'volleyball', evening: true, label: '아무도 없는 빈 캠프' },
   still_here: { scene: 'camp', evening: true, label: '아직 끝나지 않은 섬의 저녁' },
 };
 export function endingStage(run: RunState): StageModel {
@@ -74,7 +74,7 @@ export function endingStage(run: RunState): StageModel {
     camp: campModel(run, fire),
     lamp: !!run.flags.lightOn || ending?.id === 'rescue_lighthouse',
     fireside: false, reaction: ending?.grade === 'survived' ? 'crit' : null,
-    prop: spec?.prop ?? null,
+    prop: spec?.prop && !(spec.prop === 'volleyball' && !run.items.some((it) => it.id === 'volleyball')) ? spec.prop : null,
     boat: spec?.boat ?? run.voyage?.boat ?? 'raft',
   };
 }

@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
+import { endingStage } from '../src/island/endingScene';
 import { checkDeath, createRun, endActions, nextDay } from '../src/survival/engine';
 import { applyEffects, evalCond, makeCtx } from '../src/survival/rules';
 import { BALANCE, player, type RunState } from '../src/survival/state';
@@ -136,5 +137,20 @@ describe('결말이 정해진 날의 일지', () => {
     const after = endActions(s);
     expect(after.page.lines.length).toBe(n);
     expect(after.phase).toBe('journal');
+  });
+});
+
+describe('정신 붕괴는 배구공이 없어도 말이 된다', () => {
+  it('배구공을 챙기지 않은 판에서는 글도 그림도 배구공을 내세우지 않는다', () => {
+    expect(content.endingMap['madness'].text).not.toMatch(/^배구공이/);
+    expect(content.eventMap['X15'].text).not.toContain('배구공');
+    const s = run();
+    s.ending = { id: 'madness', day: s.day, titles: [] };
+    expect(endingStage(s).prop).toBeNull();
+    s.items.push({ ...s.items[0], id: 'volleyball', uid: 9999 });
+    expect(endingStage(s).prop).toBe('volleyball');
+    const listen = content.eventMap['X15'].choices.find((c) => c.label === '그 말을 듣는다')!;
+    expect(listen.out!.cases![0].when).toEqual({ has: 'volleyball' });
+    expect(listen.out!.cases![1].text).not.toContain('배구공');
   });
 });

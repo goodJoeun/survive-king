@@ -707,7 +707,7 @@
   prop: volleyball
   scene: camp
   title: 그만 쉬라는 목소리
-  text: 이틀째 아무것도 느껴지지 않는다. 배구공이, 혹은 배구공 비슷한 무엇이 말한다. "이제 그만 쉬어도 돼." 다정한 목소리다. 그게 무섭다.
+  text: 이틀째 아무것도 느껴지지 않는다. 누군가 말한다. 파도인지, 바람인지, 내 목소리인지 모르겠다. "이제 그만 쉬어도 돼." 다정한 목소리다. 그게 무섭다.
   tone: bad
   time: morning
   trigger: true
@@ -736,5 +736,9 @@
         fx: [{ mental: 3 }]
     - label: 그 말을 듣는다
       out:
-        text: 고개를 끄덕였다. 배구공도 고개를 끄덕였다. 바다 쪽으로 걸어가 모래에 누웠다. 편했다.
-        fx: [{ ending: madness }]
+        cases:
+          - when: { has: volleyball }
+            text: 고개를 끄덕였다. 배구공도 고개를 끄덕였다. 바다 쪽으로 걸어가 모래에 누웠다. 편했다.
+            fx: [{ ending: madness }]
+          - text: 고개를 끄덕였다. 목소리도 고개를 끄덕인 것 같았다. 바다 쪽으로 걸어가 모래에 누웠다. 편했다.
+            fx: [{ ending: madness }]

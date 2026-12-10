@@ -1696,7 +1696,7 @@ function runNight(ctx: Ctx): void {
   checkDeath(ctx);
   if (p.mental <= 0) {
     p.zeroMentalDays++;
-    if (p.zeroMentalDays === 1) night('night.madness_warn', {}, 'alert');
+    if (p.zeroMentalDays === 1) night(hasItem(s, 'volleyball') ? 'night.madness_warn' : 'night.madness_warn_alone', {}, 'alert');
     if (p.zeroMentalDays === 2) s.chains.push({ id: 'X15', day: s.day + 1 });
     if (p.zeroMentalDays >= BALANCE.madnessDays && !s.pendingEnding) s.pendingEnding = { id: 'madness' };
   } else p.zeroMentalDays = 0;
