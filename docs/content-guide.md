@@ -95,6 +95,7 @@
 | 체온·젖음·잠자리 | `{ warm: 12 }` `{ allWarm: 10 }` `{ wet: 40 }` `{ bedAt: cave }` (오늘 밤은 여기서 잔다) |
 | 모두 / 동료 | `{ allHp: 5 }` `{ allMental: 10 }` `{ compMental: -5 }` `{ trust: -8 }` |
 | 상태이상 | `{ status: injury }` `{ cure: injury }` |
+| 독사에 물림 | `{ bite: snake }` — 어느 사건이든 이것 하나만 쓴다: 체력 -4(BALANCE.snakeBite, 짐승에게 다친 것으로 셈) + 부상. 뱀 사건에 `hp`·`status`를 따로 적지 않는다 |
 | 물건 | `{ gain: rope }` `{ gain: random }` `{ gain: wreck }` `{ gain: lost }` `{ lose: random }` `{ use: flare }` · 낚아채기 `{ steal: random }` `{ recover: 1 }` `{ lose: stolen }` |
 | 섬 재료 | `{ mat: herb, count: 2 }` (fiber, vine, stone, shell, scrap, herb, bamboo, clay, resin, hide). `count` 가 음수면 쓴다 |
 | 연쇄 | `{ chain: D2, delay: 0 }` (0 = 오늘 바로, `[3, 6]` = 3~6일 뒤 무작위) |

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ItemIcon, { ItemSymbol, PixelText } from './ItemIcon';
 import { FACILITY_ART, WEATHER_ART } from '../../art/uiArt';
 import type { FacilityId } from '../../content/types';
+import { content } from '../../content';
 import { PersonIcon } from './GameArt';
 import { WEATHERS } from '../../content/types';
 import { play, type Sfx } from '../../core/sfx';
@@ -13,11 +14,13 @@ import {
   PLACE_DESC,
   PLACE_EMOJI,
   PLACE_NAMES,
+  PLACE_TO,
   SUNSET,
   dayPart,
   findRoute,
   fmtClock,
   fmtDuration,
+  herePlace,
   isDark,
   isKnown,
   lowTides,
@@ -47,6 +50,7 @@ import { nightForecast } from '../../survival/climate';
 import { type Allocation, type CompanionJob, JOB_INFO, type RunState, SEASON_INFO, WEATHER_INFO, bal, seasonOf } from '../../survival/state';
 import { CAT_NAME, deltaList } from '../format';
 import EventStage from './EventStage';
+import { eventScene } from '../../island/scene';
 import { previewRoute } from './IslandMap';
 
 const actionSound: Record<ActionOption['kind'], Sfx> = {
@@ -312,6 +316,13 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
 
 const RESULT_NAME = { crit: '대성공!', ok: '성공', fail: '실패', fumble: '대실패…' } as const;
 
+/** 사건 카드 머리의 장소: 무대와 지도의 '지금 여기'가 같다. 다른 곳으로 가는 사건이면 어디서 어디로인지 적는다 */
+function eventWhere(run: RunState, id: string): string {
+  const here = herePlace(run);
+  const scene = eventScene(run, content.eventMap[id]);
+  return scene === here ? `${PLACE_NAMES[here]}에서` : `${PLACE_NAMES[here]}에서 ${PLACE_TO[scene as PlaceId] ?? '바다로'}`;
+}
+
 export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const v = eventView(run);
   const pick = (index: number) => {
@@ -351,10 +362,10 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
           {run.phase === 'voyage'
             ? `바다 위 · ${run.day - (run.voyage?.startDay ?? run.day)}일째`
             : run.phase === 'morning'
-            ? `아침 · ${fmtClock(DAWN + 15)}`
+            ? `아침 · ${fmtClock(DAWN + 15)} · ${eventWhere(run, v.id)}`
             : run.phase === 'field'
-              ? `${fmtClock(run.clock)} · ${PLACE_NAMES[run.loc]}에서 · ⏱ 30분쯤`
-              : `저녁 · ${fmtClock(Math.max(run.clock, SUNSET))}`}
+              ? `${fmtClock(run.clock)} · ${eventWhere(run, v.id)} · ⏱ 30분쯤`
+              : `저녁 · ${fmtClock(Math.max(run.clock, SUNSET))} · ${eventWhere(run, v.id)}`}
         </span>
       </div>
       <EventStage run={run} />

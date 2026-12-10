@@ -247,7 +247,7 @@
         text: 놈은 불을 싫어했다. 나도 놈이 싫었다. 합의가 됐다.
       fail:
         text: 놈이 불보다 빨랐다.
-        fx: [{ hp: -8 }, { status: poisoning }]
+        fx: [{ bite: snake }]
     - label: 손전등을 비추고 막대로 걷어 낸다
       need: { has: flashlight }
       use: flashlight
@@ -256,7 +256,7 @@
         text: 눈이 마주쳤다. 놈이 먼저 눈을 피했다.
       fail:
         text: 손전등이 하필 지금 깜빡였다.
-        fx: [{ hp: -8 }, { status: poisoning }]
+        fx: [{ bite: snake }]
     - label: 고양이에게 맡긴다
       need: { pet: cat }
       out:
@@ -269,7 +269,7 @@
         fx: [{ mental: -4 }]
       fail:
         text: 종아리가 따끔했다. 그리고 뜨거워졌다.
-        fx: [{ hp: -9 }, { status: poisoning }]
+        fx: [{ bite: snake }]
 
 - id: U7
   cat: U

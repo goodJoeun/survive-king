@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
 import { PROP_IDS, SCENE_IDS } from '../src/content/types';
-import { WEAR_DAYS, campModel, lookFor, madeItems, placeStage, sceneFor, stageModel, wearOf } from '../src/island/scene';
+import { WEAR_DAYS, campModel, eventScene, lookFor, madeItems, placeStage, stageModel, wearOf } from '../src/island/scene';
 import { CAMP_FACILITIES, ITEM_ART, YARD_H, campSpot, drawCampBack, drawCampYard, drawFresh, type Camp, type Spot } from '../src/island/campArt';
 import { createRun } from '../src/survival/engine';
 import type { Person, RunState } from '../src/survival/state';
@@ -22,31 +22,39 @@ function mate(over: Partial<Person> = {}): Person {
 }
 
 describe('사건 무대 배경', () => {
-  it('scene 을 적은 사건은 그대로 쓴다', () => {
-    expect(sceneFor(content.eventMap.B5, [])).toBe('cave');
-    expect(sceneFor(content.eventMap.F2, ['explore:beach', 'at:beach'])).toBe('wreck');
+  const at = (phase: RunState['phase'], loc: RunState['loc'], bed?: RunState['bed']) => ({ phase, loc, bed });
+
+  it('scene 에 구역을 적은 사건은 그곳으로 간다', () => {
+    expect(eventScene(at('evening', 'camp'), content.eventMap.B5)).toBe('cave');
+    expect(eventScene(at('evening', 'camp'), content.eventMap.F2)).toBe('wreck');
   });
 
-  it('조건에 걸린 오늘 행동의 구역을 고른다', () => {
-    // H7 발목 염좌: 어느 구역이든 탐험하다 삐끗한 그곳
-    expect(sceneFor(content.eventMap.H7, ['explore:peak', 'at:peak'])).toBe('peak');
-    expect(sceneFor(content.eventMap.C2, ['fish', 'at:beach'])).toBe('beach');
-    // any 안쪽의 today 도 본다
-    expect(sceneFor({ cat: 'F', when: { any: [{ today: ['gather:wreck'] }, { dayMin: 5 }] } }, ['gather:wreck', 'at:wreck'])).toBe('wreck');
+  it("그 밖의 사건은 지도의 '지금 여기'에서 벌어진다: 오늘 어디를 다녀왔든, 무슨 분류든", () => {
+    // 정글에서 뱀을 밟은 날도, 저녁에 캠프로 돌아왔으면 저녁 사건은 캠프에서
+    expect(eventScene(at('evening', 'camp'), content.eventMap.E8)).toBe('camp');
+    expect(eventScene(at('evening', 'camp'), content.eventMap.D1)).toBe('camp');
+    // 낮의 현장 사건은 서 있는 곳, 밖에서 자는 밤은 그곳, 아침엔 잔 곳
+    expect(eventScene(at('field', 'jungle'), content.eventMap.E8)).toBe('jungle');
+    expect(eventScene(at('evening', 'cave', 'cave'), content.eventMap.G2)).toBe('cave');
+    expect(eventScene(at('morning', 'cave'), content.eventMap.G2)).toBe('cave');
+    // 폭풍을 피해 동굴로 옮긴 밤 (잠자리만 정해지고 아직 캠프에 서 있다)
+    expect(eventScene(at('evening', 'camp', 'cave'), content.eventMap.G2)).toBe('cave');
+    // 'camp'라고 적은 사건은 '우리가 머무는 곳'
+    const campScene = content.events.find((e) => e.scene === 'camp')!;
+    expect(eventScene(at('evening', 'wreck', 'wreck'), campScene)).toBe('wreck');
   });
 
-  it('단서가 없으면 분류 기본값: 바다·구조는 해변, 탐험은 마지막으로 간 곳, 나머지는 캠프', () => {
-    expect(sceneFor({ cat: 'C' }, [])).toBe('beach');
-    expect(sceneFor({ cat: 'D' }, ['explore:jungle', 'at:jungle'])).toBe('beach');
-    expect(sceneFor({ cat: 'B' }, ['explore:palm', 'at:palm', 'gather:jungle', 'at:jungle'])).toBe('jungle');
-    expect(sceneFor({ cat: 'B' }, ['rest'])).toBe('camp');
-    expect(sceneFor({ cat: 'G' }, ['explore:cave', 'at:cave'])).toBe('camp');
+  it('배를 띄운 뒤에는 바다 위, 되돌아온 해변만 해변', () => {
+    expect(eventScene(at('voyage', 'beach'), content.eventMap.G2)).toBe('sea');
+    expect(eventScene(at('voyage', 'beach'), content.eventMap.V9R)).toBe('beach');
   });
 
   it('모든 사건이 그릴 수 있는 무대로 떨어진다', () => {
-    const days = [[], ['fish', 'at:beach'], ...SCENE_IDS.filter((s) => s !== 'camp').map((z) => [`explore:${z}`, `gather:${z}`, `at:${z}`])];
+    const places = SCENE_IDS.filter((s) => s !== 'sea') as RunState['loc'][];
     for (const ev of content.events) {
-      for (const today of days) expect(SCENE_IDS, ev.id).toContain(sceneFor(ev, today));
+      for (const phase of ['morning', 'field', 'evening', 'voyage'] as const) {
+        for (const loc of places) expect(SCENE_IDS, ev.id).toContain(eventScene(at(phase, loc), ev));
+      }
     }
   });
 });

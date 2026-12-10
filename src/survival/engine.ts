@@ -8,7 +8,7 @@ import type { ChoiceDef, Cond, Difficulty, Effect, EventDef, HurtKind, JobId, Ou
 import { WEATHERS, ZONE_IDS, type Season } from '../content/types';
 import { Rng } from '../core/rng';
 import { addLine, fixJosa, pickLine } from './journal';
-import { chillAlert, nightForecast, NIGHT_HARM, isWetWeather } from './climate';
+import { chillAlert, coverOf, nightForecast, NIGHT_HARM, isWetWeather } from './climate';
 import {
   addBeacon,
   addStatus,
@@ -70,7 +70,7 @@ import { passTime, returnToCamp } from './actions';
 import { activeArcs, endArc, prepDef, prepDone, syncArcs } from './arcs';
 import { depart, leadershipOf, spyOf } from './party';
 import { seaSpeed } from './voyage';
-import { DAY_START, SUNSET, WEATHER_SHIFTS, fmtClock, fmtDuration } from './world';
+import { DAY_START, SUNSET, WEATHER_SHIFTS, fmtClock, fmtDuration, happensAt, herePlace, todayTags } from './world';
 
 const clone = (s: RunState): RunState => structuredClone(s);
 
@@ -277,6 +277,7 @@ function startDay(s: RunState, first = false): void {
   s.dayGood = false;
   s.morningQueue = [];
   s.eveningQueue = [];
+  s.fieldQueue = undefined;
   s.queueActors = {};
   s.current = null;
   s.fedToday = false;
@@ -443,7 +444,8 @@ function actorAvailable(s: RunState, actor: string): boolean {
   return comps.some((m) => m.trait === actor);
 }
 
-function isEligible(ctx: Ctx, ev: EventDef): boolean {
+/** anywhere: 오늘 한 일에 묶인 곳은 따지지 않는다 (저녁 뽑기가 따로 본다) */
+function isEligible(ctx: Ctx, ev: EventDef, anywhere = false): boolean {
   const s = ctx.s;
   if (ev.trigger) return false;
   const last = s.seen[ev.id];
@@ -452,6 +454,8 @@ function isEligible(ctx: Ctx, ev: EventDef): boolean {
     if (s.day - last < ev.repeat) return false;
   }
   if (s.morningQueue.includes(ev.id) || s.eveningQueue.includes(ev.id)) return false;
+  // 오늘 한 일에 걸린 사건은 그 일을 한 곳에서만: 저녁에 캠프로 돌아온 뒤 정글의 뱀을 만나지 않는다
+  if (!anywhere && !happensAt(ev.when, s.today, herePlace(s))) return false;
   if (ev.actor) {
     // 성향 필수 사건은 그 성향의 동료가 있어야 한다
     const comps = companions(s);
@@ -477,10 +481,10 @@ function eventWeight(s: RunState, ev: EventDef): number {
   return w;
 }
 
-function drawRandom(ctx: Ctx, time: 'morning' | 'evening'): string | undefined {
+function drawRandom(ctx: Ctx, time: 'morning' | 'evening', skip?: Set<string>): string | undefined {
   const s = ctx.s;
   const pool = content.events.filter(
-    (ev) => !ev.priority && ev.cat !== 'U' && (ev.time ?? 'evening') === time && isEligible(ctx, ev),
+    (ev) => !ev.priority && ev.cat !== 'U' && (ev.time ?? 'evening') === time && !skip?.has(ev.id) && isEligible(ctx, ev, true),
   );
   return ctx.rng.weighted(pool, (ev) => eventWeight(s, ev))?.id;
 }
@@ -891,7 +895,9 @@ export function continueEvent(state: RunState): RunState {
     ctx.notes = [];
     checkDeath(ctx);
     s.current = null;
+    const next = s.pendingEnding ? undefined : s.fieldQueue?.shift();
     if (s.flags.brink) setCurrent(ctx, 'R9');
+    else if (next && content.eventMap[next]) setCurrent(ctx, next);
     else s.phase = 'actions';
   } else if (s.phase === 'evening') {
     // 밤사이 쓰러졌다가 고비를 넘긴 아침: 밤 정산은 이미 끝났다
@@ -1142,32 +1148,48 @@ export function rawEating(s: RunState): boolean {
   return !cooked && !hasItem(s, 'salt') && !hasItem(s, 'burner');
 }
 
+/** 아침 배분의 한 줄: 실제로 나눈 것과 남은 것에 맞는 문장을 고른다 */
+export function rationKey(
+  s: RunState,
+  meal: { food: number; foodWanted: number; water: number; waterWanted: number; mine: number },
+): 'none' | 'water_only' | 'food_only' | 'partial' | 'enough' | 'full' | 'full_last' {
+  if (meal.food + meal.water === 0) return 'none';
+  if (meal.food === 0) return 'water_only';
+  if (meal.water === 0) return 'food_only';
+  if (meal.food < meal.foodWanted || meal.water < meal.waterWanted) return 'partial';
+  // '배가 부르다'는 내가 먹었고 정말 배가 찼을 때만
+  if (meal.mine === 0 || player(s).hunger < 60) return 'enough';
+  return s.res.food + s.res.ramen + s.res.rice === 0 ? 'full_last' : 'full';
+}
+
 export function applyAllocation(state: RunState, alloc: Allocation): RunState {
   if (state.phase !== 'allocate') return state;
   const s = clone(state);
   const ctx = makeCtx(s);
   s.lastAllocation = alloc;
   const eaten = new Set<string>();
-  let fed = 0;
-  let wanted = 0;
+  // 먹을 것과 마실 것을 따로 센다: 물만 나눈 아침에 '배가 부르다'고 쓰지 않게
+  const meal = { food: 0, foodWanted: 0, water: 0, waterWanted: 0, mine: 0 };
   for (const m of s.people) {
     for (let i = 0; i < Math.min(MAX_PORTIONS, portions(alloc.food[m.id])); i++) {
-      wanted++;
+      meal.foodWanted++;
       const k = consumeFood(ctx, m);
       if (k) {
-        fed++;
+        meal.food++;
+        if (m.isPlayer) meal.mine++;
         eaten.add(k);
       }
     }
     for (let i = 0; i < Math.min(MAX_PORTIONS, portions(alloc.water[m.id])); i++) {
-      wanted++;
+      meal.waterWanted++;
       if (s.res.water > 0) {
         changeRes(ctx, 'water', -1);
         changeGauge(ctx, m, 'thirst', bal(s).waterRestore);
-        fed++;
+        meal.water++;
       }
     }
   }
+  const fed = meal.food + meal.water;
   if (portions(alloc.food.pet) > 0 && s.pet && petPresent(s)) {
     const before = { ...s.res };
     if (s.res.food > 0) changeRes(ctx, 'food', -1);
@@ -1193,9 +1215,10 @@ export function applyAllocation(state: RunState, alloc: Allocation): RunState {
     addStatus(ctx, player(s), 'poisoning');
     addLine(s, `불에 익히지 않은 것을 먹고 배가 뒤틀린다. ${ctx.notes.splice(0).join(' ')}`, 'alert');
   }
-  let line = pickLine(ctx, fed === 0 ? 'ration.none' : fed < wanted ? 'ration.partial' : 'ration.full');
+  const key = rationKey(s, meal);
+  let line = pickLine(ctx, `ration.${key}`);
   if (s.res.water === 0 && s.people.some((m) => m.thirst < 40)) line += ' 그런데 물이 한 방울도 없다. 오늘은 물부터 구해야 한다.';
-  else if (s.res.food + s.res.ramen === 0 && s.people.some((m) => m.hunger < 40)) line += ' 먹을 것이 바닥났다.';
+  else if (key !== 'full_last' && s.res.food + s.res.ramen === 0 && s.people.some((m) => m.hunger < 40)) line += ' 먹을 것이 바닥났다.';
   if (eaten.has('ramen')) line += ' ' + pickLine(ctx, 'ration.ramen');
   if (eaten.has('rice')) line += ' ' + pickLine(ctx, 'ration.rice');
   if (s.flags.cookSad) {
@@ -1270,16 +1293,29 @@ function companionsReturn(ctx: Ctx): void {
 /** 현장 사건 하나를 겪는 데 드는 시간(분) */
 export const FIELD_EVENT_MINUTES = 30;
 
+/** 꼭 벌어져야 하는 사건이 방금 한 일에 걸렸으면 (처음 들어선 등대) 그 자리에서 바로 겪는다 */
+export function startOnSite(ctx: Ctx, tags: string[]): boolean {
+  const s = ctx.s;
+  if (s.phase !== 'actions' || s.current || !tags.length) return false;
+  const ev = content.events.find(
+    (e) => e.priority && (e.time ?? 'evening') === 'evening' && todayTags(e.when).some((t) => tags.includes(t)) && isEligible(ctx, e),
+  );
+  if (!ev) return false;
+  s.flags.drawn = (s.flags.drawn ?? 0) + 1;
+  startNow(ctx, ev.id);
+  return true;
+}
+
 export function startFieldEvent(ctx: Ctx, tags: string[], chance: number): boolean {
   const s = ctx.s;
   if (s.phase !== 'actions' || s.current || !tags.length) return false;
   if ((s.flags.fieldEvents ?? 0) >= 2) return false;
-  if ((s.flags.drawn ?? 0) >= (s.flags.eventBudget ?? 1) + 1) return false;
-  if (!ctx.rng.chance(chance)) return false;
+  if ((s.flags.drawn ?? 0) >= (s.flags.eventBudget ?? 1) + bal(s).fieldEventSlack) return false;
+  if (!ctx.rng.chance(Math.min(1, chance * bal(s).fieldEventMul))) return false;
+  // 오늘 한 일에 걸린 사건 (any 안쪽의 조건까지): 저녁에는 그 자리에 없으면 오지 않으므로 여기서 뽑는다
   const pool = content.events.filter((ev) => {
-    if (ev.priority || (ev.time ?? 'evening') !== 'evening' || !ev.when?.today) return false;
-    const want = Array.isArray(ev.when.today) ? ev.when.today : [ev.when.today];
-    return want.some((t) => tags.includes(t)) && isEligible(ctx, ev);
+    if (ev.priority || (ev.time ?? 'evening') !== 'evening') return false;
+    return todayTags(ev.when).some((t) => tags.includes(t)) && isEligible(ctx, ev);
   });
   const pick = ctx.rng.weighted(pool, (ev) => eventWeight(s, ev));
   if (!pick) return false;
@@ -1324,9 +1360,16 @@ export function endActions(state: RunState): RunState {
   }
   let budget = (s.flags.eventBudget ?? 1) - (s.flags.drawn ?? 0);
   if (s.eveningQueue.length === 0 && s.morningQueue.length === 0) budget = Math.max(budget, 1);
+  // 오늘 한 일에 묶인 사건(정글의 뱀)이 뽑혔는데 지금 그곳에 없으면 그 몫은 조용히 지나간다.
+  // 다른 사건으로 채우지 않는다: 그러면 캠프의 사건(원숭이 도둑, 멧돼지)만 잦아진다. 묶인 사건은 낮의 현장에서 겪는다
+  const passed = new Set<string>();
   for (let i = 0; i < budget; i++) {
-    const id = drawRandom(ctx, 'evening');
+    const id = drawRandom(ctx, 'evening', passed);
     if (!id) break;
+    if (!happensAt(content.eventMap[id].when, s.today, herePlace(s))) {
+      passed.add(id);
+      continue;
+    }
     s.eveningQueue.push(id);
   }
   // 아침에 조짐이 보였던 위기. 사건 예산과 따로 센다 (구조·발견 사건을 밀어내지 않게)
@@ -1393,22 +1436,23 @@ function runNight(ctx: Ctx): void {
   const bed = s.bed ?? 'camp';
   const cold = nightForecast(s, bed);
   const fireLit = cold.fire;
+  const fireDied = !fireLit && bed === 'camp' && s.facilities.includes('campfire');
   if (fireLit) changeRes(ctx, 'wood', -1);
-  else if (bed === 'camp' && s.facilities.includes('campfire')) {
+  else if (fireDied) {
     if (s.res.wood > 0) addLine(s, '빗줄기에 모닥불이 죽었다. 젖은 장작에서 김만 올랐다.', 'alert');
     else night('night.fire_out', {}, 'alert');
     changeGauge(ctx, p, 'mental', -3);
   }
   if (bed !== 'camp') {
     s.flags[`slept_${bed}`] = (s.flags[`slept_${bed}`] ?? 0) + 1;
-    night(`night.bed_${bed}`);
+    night(`night.bed_${bed}${bed === 'cave' && fireLit ? '_fire' : ''}`);
     // 비워 둔 캠프에는 손님이 온다
     if (s.res.food >= 3 && !s.facilities.includes('fence') && !s.facilities.includes('storehouse') && rng.chance(0.18)) {
       changeRes(ctx, 'food', -rng.int(1, 3));
       night('night.empty_camp', {}, 'alert');
     }
   }
-  nightChill(ctx, cold);
+  nightChill(ctx, cold, fireDied);
   // 급히 지은 집은 비바람에 무너진다
   for (const [f, storm, rain] of [['lean_to', 0.4, 0.07], ['shelter', hasItem(s, 'tent') ? 0.06 : 0.14, 0.02]] as const) {
     if (!s.facilities.includes(f) || s.facilities.includes('hut')) continue;
@@ -1715,8 +1759,11 @@ function runNight(ctx: Ctx): void {
     else if (p.hunger < 30) night('night.hungry');
     else if (p.statuses.some((st) => st.id === 'depression')) night('night.depression');
     else if (alone && rng.chance(0.5)) night('night.lonely');
-    else if (p.health > 50 && p.mental > 50) night('night.good');
-    if (petPresent(s) && rng.chance(0.45)) night(`night.${s.pet!.kind}`, {}, 'bonus');
+    else if (p.health > 50 && p.mental > 50) night(CLEAR_SKY.has(s.weather) && rng.chance(0.5) ? 'night.good_sunset' : 'night.good');
+    if (petPresent(s) && rng.chance(0.45)) {
+      const shiver = s.pet!.kind === 'dog' && (cold.level === 'cold' || cold.level === 'frozen');
+      night(`night.${s.pet!.kind}${shiver ? '_cold' : ''}`, {}, 'bonus');
+    }
     if (alone && hasItem(s, 'volleyball') && rng.chance(0.3)) night('night.volleyball', {}, 'bonus');
     if (hasItem(s, 'diary')) night('diary_bonus', {}, 'bonus');
   }
@@ -1743,8 +1790,19 @@ function runNight(ctx: Ctx): void {
   s.phase = 'journal';
 }
 
+/** 노을이 보이는 날씨 */
+const CLEAR_SKY = new Set<Weather>(['sunny', 'hot']);
+
+/** 포근한 밤의 한 줄: 무엇이 따뜻하게 했는지에 맞춘다. 불이 꺼진 밤에 불을, 덮을 것이 없는데 이불을 말하지 않는다 */
+export function cozyKey(s: RunState, f: Pick<ReturnType<typeof nightForecast>, 'fire'>, fireDied: boolean): { key: string; item?: string } {
+  if (f.fire) return { key: 'night.cozy_fire' };
+  const item = coverOf(s);
+  if (item) return { key: fireDied ? 'night.cozy_cover_dark' : 'night.cozy_cover', item };
+  return { key: fireDied ? 'night.cozy_dark' : 'night.cozy' };
+}
+
 /** 추운 밤: 체온이 밤의 온기에 맞춰지고, 추우면 체력이 깎이며 감기·저체온이 온다 */
-function nightChill(ctx: Ctx, f: ReturnType<typeof nightForecast>): void {
+function nightChill(ctx: Ctx, f: ReturnType<typeof nightForecast>, fireDied: boolean): void {
   const s = ctx.s;
   const b = bal(s);
   // 섬에 온 첫 사흘은 몸에 남은 온기로 버틴다
@@ -1762,7 +1820,10 @@ function nightChill(ctx: Ctx, f: ReturnType<typeof nightForecast>): void {
     } else if (f.level === 'chilly' && wetNight && !m.statuses.some((x) => x.id === 'cold') && ctx.rng.chance(b.coldChance[0] * 0.4)) addStatus(ctx, m, 'cold');
   }
   const p = player(s);
-  if (f.level !== 'fine') addLine(s, pickLine(ctx, `night.${f.level}${wetNight && f.level !== 'cozy' ? '_wet' : ''}`), f.level === 'cozy' ? 'night' : 'alert');
+  if (f.level === 'cozy') {
+    const { key, item } = cozyKey(s, f, fireDied);
+    addLine(s, pickLine(ctx, key, item ? { item } : {}), 'night');
+  } else if (f.level !== 'fine') addLine(s, pickLine(ctx, `night.${f.level}${wetNight ? '_wet' : ''}`), 'alert');
   if (hurt) addLine(s, `${f.bed.name}에서 보낸 밤이 ${f.word.replace(/다$/, '')}다 (온기 ${f.warm}, 체력 -${hurt}).`, 'alert');
   if (ctx.notes.length) addLine(s, ctx.notes.splice(0).join(' '), 'alert');
   // 자는 동안 옷이 마른다

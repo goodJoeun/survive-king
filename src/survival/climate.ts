@@ -177,6 +177,16 @@ export function nightForecast(s: RunState, place: PlaceId = s.bed ?? 'camp'): Ni
   return { warm, level, word: NIGHT_WORD[level], bed, fire, parts };
 }
 
+/** 덮고 자는 것 (입는 것은 빼고). 일지에 '이불 속'이라고 쓸 수 있는 물건 */
+export const COVER_ITEMS = ['sleeping_bag', 'blanket', 'grass_blanket'] as const;
+
+/** 가진 것 가운데 가장 따뜻한 덮을 것의 이름. 없으면 undefined */
+export function coverOf(s: RunState): string | undefined {
+  return COVER_ITEMS.map((id) => content.itemMap[id])
+    .filter((d) => d && s.items.some((it) => it.id === d.id))
+    .sort((a, b) => (b.warm ?? 0) - (a.warm ?? 0))[0]?.name;
+}
+
 /** 지금 갈 수 있는 잠자리 가운데 캠프보다 확실히 나은 곳인가 */
 export function betterBed(s: RunState, place: PlaceId): boolean {
   return place !== 'camp' && nightForecast(s, place).warm >= nightForecast(s, 'camp').warm + 8;

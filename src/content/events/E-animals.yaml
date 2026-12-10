@@ -271,7 +271,7 @@
         text: 한 걸음, 또 한 걸음. 뱀도 한 걸음 물러섰다. 평화 협정 체결.
       fail:
         text: 물렸다. 상처가 부어오른다.
-        fx: [{ status: infection }, { hp: -5 }]
+        fx: [{ bite: snake }]
     - label: 막대기로 쫓는다
       check: { base: 50, kind: physical }
       ok:
@@ -279,7 +279,7 @@
         fx: [{ res: { food: 2 } }]
       fail:
         text: 뱀은 막대기를 무서워하지 않았다. 물렸다.
-        fx: [{ status: infection }, { hp: -8 }]
+        fx: [{ bite: snake }]
     - label: 물린 척 구급상자부터 챙긴다
       need: { has: first_aid }
       out:

@@ -8,7 +8,7 @@ import { content } from '../content';
 import type { CheckDef, FacilityDef, FacilityId, MatId, Mod, RuleId, ZoneId } from '../content/types';
 import { WEATHERS } from '../content/types';
 import { activeArcs, prepDef, syncArcs } from './arcs';
-import { checkDeath, endActions, startFieldEvent, startNow } from './engine';
+import { checkDeath, endActions, startFieldEvent, startNow, startOnSite } from './engine';
 import { BED_PLACES, betterBed, canFire, fireBlock, hasFireSource, isWetWeather, nightForecast, warmTarget, wetRate } from './climate';
 import { cookFire, dishBlock, dishDesc, doCook, menu, potId } from './cook';
 import { CRAFT_MINUTES, craftBlock, doCraft, gatherFromDig, gatherFromSurvey, gatherFromTask, ingredientCount, INGREDIENT_IDS, taskMatHint } from './craft';
@@ -1685,7 +1685,9 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
   // 현장 사건: 방금 한 일에 걸린 사건이 그 자리에서 벌어진다
   if (s.flags.brink) startNow(ctx, 'R9');
   else if (ctx.urgent) startNow(ctx, ctx.urgent.event, ctx.urgent.actorId);
-  else if (fieldChance && !s.pendingEnding) startFieldEvent(ctx, s.today.slice(tagsBefore), fieldChance);
+  else if (!s.pendingEnding && startOnSite(ctx, s.today.slice(tagsBefore))) {
+    // 꼭 벌어져야 하는 일이 먼저
+  } else if (fieldChance && !s.pendingEnding) startFieldEvent(ctx, s.today.slice(tagsBefore), fieldChance);
   commit(ctx);
   // 이곳에서 밤을 보내기로 했으면 바로 저녁이 온다
   if (kind === 'sleep' && s.phase === 'actions' && !s.pendingEnding) return { state: endActions(s), report };

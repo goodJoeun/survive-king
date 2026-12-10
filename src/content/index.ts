@@ -128,7 +128,7 @@ const EFFECT_KEYS = new Set([
   'weatherNext', 'ending', 'found', 'moment', 'if', 'fx', 'else', 'spring', 'exile', 'steal', 'recover', 'mat',
   'leadership', 'actorTrust', 'leader', 'arc', 'arcDelay', 'endArc', 'prepare', 'sabotage', 'suspect', 'spy',
   'expel', 'flee', 'rescueLeft', 'loseLeft', 'voyage', 'hull', 'dist', 'revive', 'die', 'how',
-  'warm', 'allWarm', 'wet', 'bedAt', 'path', 'undo', 'seaReturn', 'beacon', 'shipKind',
+  'warm', 'allWarm', 'wet', 'bedAt', 'path', 'undo', 'seaReturn', 'beacon', 'shipKind', 'bite',
 ]);
 const PRIMARY_EFFECT_KEYS = [...EFFECT_KEYS].filter(
   (k) => !['delay', 'value', 'by', 'days', 'count', 'fx', 'else', 'how'].includes(k),
@@ -229,6 +229,7 @@ export function validateContent(c: Content = content): string[] {
       if ('gain' in e && !SPECIAL_GAIN.has(e.gain as string) && !itemOk(e.gain)) err(where, `gain: 없는 물건 '${String(e.gain)}'`);
       if ('lose' in e && e.lose !== 'random' && e.lose !== 'stolen' && !itemOk(e.lose)) err(where, `lose: 없는 물건 '${String(e.lose)}'`);
       if ('mat' in e && !c.matMap[e.mat as string]) err(where, `mat: 없는 재료 '${String(e.mat)}'`);
+      if ('bite' in e && e.bite !== 'snake') err(where, `bite: 'snake'만 쓸 수 있다 (${String(e.bite)})`);
       if ('use' in e && !itemOk(e.use)) err(where, `use: 없는 물건 '${String(e.use)}'`);
       if ('found' in e && !itemOk(e.found)) err(where, `found: 없는 물건 '${String(e.found)}'`);
       if ('chain' in e && !c.eventMap[e.chain as string]) err(where, `chain: 없는 사건 '${String(e.chain)}'`);

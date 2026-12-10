@@ -221,7 +221,7 @@
         fx: [{ mental: 3 }]
       fail:
         text: 팔목에 두 개의 점. 작고 정확한 점.
-        fx: [{ status: poisoning }, { hp: -8 }]
+        fx: [{ bite: snake }]
     - label: 잡아서 저녁거리로
       need: { has: knife }
       check: { base: 52, kind: physical }
@@ -230,7 +230,7 @@
         fx: [{ res: { food: 2 } }, { found: knife }]
       fail:
         text: 뱀이 나보다 먼저 저녁거리를 골랐다.
-        fx: [{ status: poisoning }, { hp: -10 }]
+        fx: [{ bite: snake }]
     - label: 자리를 양보한다
       out:
         text: 오늘 이 대나무는 저쪽 것이다. 대나무는 많고 손목은 두 개다.

@@ -1,17 +1,17 @@
 /**
  * 사건 무대에 무엇을 세울지 정한다 (그림은 islandArt.ts, 여기는 DOM 없이 계산만).
- * - 어디서: 사건의 scene → 오늘 실제로 한 행동 중 사건 조건에 걸린 구역 → 분류별 기본값
+ * - 어디서: 내가 있는 곳 (아침엔 잔 곳, 낮엔 서 있는 곳, 저녁엔 돌아온 캠프나 오늘 밤 잘 곳). scene 에 구역을 적은 사건만 그리로 간다
  * - 누가: 캠프에서는 일행 전원, 다른 구역에서는 주인공과 사건 주인공(actor)만
  * - 어떤 모습: 직업·동료 유형은 옷으로, 상태이상과 게이지는 자세와 소품으로
  * - 어떤 반응: 판정 결과(대성공·성공·실패·대실패)와 저녁 모닥불 자리
  * - 얼마나 지났나: 날짜에 따라 그을리고, 머리가 자라고, 옷이 해진다
  */
 import { content } from '../content';
-import type { Cond, EventDef, JobId, PropId, SceneId, Weather, ZoneId } from '../content/types';
+import type { EventDef, JobId, PropId, SceneId, Weather, ZoneId } from '../content/types';
 import { ZONE_IDS } from '../content/types';
 import { petPresent } from '../survival/rules';
 import { type BoatKind, type CheckResult, type Person, type RunState, ZONE_EMOJI, ZONE_NAMES, hasItem } from '../survival/state';
-import { type PlaceId, SUNSET, jobPlace } from '../survival/world';
+import { type PlaceId, SUNSET, herePlace, jobPlace } from '../survival/world';
 import { type Camp, CAMP_FACILITIES, ITEM_ART, YARD_FACILITIES } from './campArt';
 
 export type Outfit = JobId | 'generic' | 'crew' | 'cook' | 'expert' | 'hermit';
@@ -81,49 +81,16 @@ export const SCENE_LABEL: Record<SceneId, { name: string; emoji: string }> = {
   >),
 };
 
-/** 조건에 적힌 '오늘 한 행동' 태그를 any 안쪽까지 모은다 */
-function todayTags(cond: Cond | undefined): string[] {
-  if (!cond) return [];
-  const own = cond.today === undefined ? [] : Array.isArray(cond.today) ? cond.today : [cond.today];
-  return [...own, ...(cond.any ?? []).flatMap(todayTags)];
-}
-
-function tagZone(tag: string): ZoneId | null {
-  if (tag === 'fish' || tag === 'dig') return 'beach';
-  const z = /^(?:explore|gather|at):(.+)$/.exec(tag)?.[1];
-  return z && (ZONE_IDS as string[]).includes(z) ? (z as ZoneId) : null;
-}
-
-/** 오늘 마지막으로 간 구역 */
-function lastZone(today: string[]): ZoneId | null {
-  for (let i = today.length - 1; i >= 0; i--) {
-    if (today[i].startsWith('at:')) {
-      const z = tagZone(today[i]);
-      if (z) return z;
-    }
-  }
-  return null;
-}
-
-export function sceneFor(def: Pick<EventDef, 'scene' | 'cat' | 'when'>, today: string[]): SceneId {
-  if (def.scene) return def.scene;
-  const did = new Set(today);
-  for (const tag of todayTags(def.when)) {
-    const z = did.has(tag) ? tagZone(tag) : null;
-    if (z) return z;
-  }
-  switch (def.cat) {
-    case 'B':
-      return lastZone(today) ?? 'camp';
-    case 'C':
-    case 'D':
-    case 'L':
-      return 'beach';
-    case 'V':
-      return 'sea';
-    default:
-      return 'camp';
-  }
+/**
+ * 사건이 벌어지는 곳. 지도에 '지금 여기'로 보이는 곳과 같다:
+ * 아침엔 잔 곳, 낮의 현장 사건은 서 있는 곳, 저녁엔 돌아온 캠프나 오늘 밤 잘 곳.
+ * scene 에 구역을 적은 사건만 그곳으로 간다 (구조선이 닿은 해변, 불을 켜러 오른 등대). 'camp'는 '우리가 머무는 곳'이다.
+ * 배를 띄운 뒤에는 바다 위 (되돌아온 해변 V9R 만 빼고)
+ */
+export function eventScene(run: Pick<RunState, 'phase' | 'bed' | 'loc'>, def: Pick<EventDef, 'id' | 'scene'>): SceneId {
+  if (run.phase === 'voyage' && def.id !== 'V9R') return 'sea';
+  if (def.scene && def.scene !== 'camp') return def.scene;
+  return herePlace(run);
 }
 
 function strHash(s: string): number {
@@ -219,11 +186,7 @@ const GATHER = new Set(['R1', 'R3', 'R3B', 'R3F', 'R5', 'R5F', 'R8', 'R8B', 'D8'
 export function stageModel(run: RunState): StageModel | null {
   const def = run.current ? content.eventMap[run.current.id] : undefined;
   if (!def || run.people.length === 0) return null;
-  // 낮의 현장 사건은 지금 서 있는 곳이 무대다
-  // 배를 띄운 뒤에는 어떤 사건이든 바다 위에서 겪는다
-  const usual = run.phase === 'field' && !def.scene ? (run.loc as SceneId) : sceneFor(def, run.today);
-  // 다른 곳에서 밤을 보내면 캠프의 사건도 그곳에서 겪는다
-  const scene: SceneId = run.phase === 'voyage' && def.id !== 'V9R' ? 'sea' : usual === 'camp' && !def.scene && run.bed && run.phase === 'evening' ? (run.bed as SceneId) : usual;
+  const scene = eventScene(run, def);
   const me = run.people[0];
   const actor = run.people.find((p) => p.id === run.current?.actorId && p !== me);
   // 캠프면 일행 전원, 낮의 현장이면 그곳에서 일하던 동료도 함께 선다
@@ -231,8 +194,8 @@ export function stageModel(run: RunState): StageModel | null {
     const job = run.jobs?.[p.id];
     return run.phase === 'field' && !!job && jobPlace(run, job) === scene;
   };
-  // 전야·결말의 날처럼 모두가 모이는 사건도 일행 전원이 선다
-  const together = scene === 'camp' || scene === 'sea' || (!!run.bed && scene === run.bed) || GATHER.has(def.id);
+  // 아침·저녁에 머무는 곳(캠프, 밖에서 잔 곳)에는 일행 전원이. 전야·결말의 날처럼 모두가 모이는 사건도
+  const together = (run.phase !== 'field' && scene === herePlace(run)) || scene === 'sea' || GATHER.has(def.id);
   const others = run.people.filter((p) => p !== me && p !== actor && (together || workingHere(p)));
   const cast = [me, ...(actor ? [actor] : []), ...others].map((p) => ({
     id: p.id,

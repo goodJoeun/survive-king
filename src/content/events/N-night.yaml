@@ -320,9 +320,9 @@
   cat: N
   scene: camp
   title: 별이 쏟아지는 포근한 밤
-  text: 바람이 자고, 불은 낮게 타고, 이불은 말랐다. 오랜만에 몸 어디도 시리지 않다.
+  text: 바람이 자고, 불은 낮게 타고, 잠자리는 보송하다. 오랜만에 몸 어디도 시리지 않다.
   tone: good
-  when: { weather: [sunny, cloudy, hot], not: { nightMax: 64 }, dayMin: 3 }
+  when: { weather: [sunny, cloudy, hot], not: { nightMax: 64 }, fire: true, dayMin: 3 }
   repeat: 6
   choices:
     - label: 늦게까지 불을 본다

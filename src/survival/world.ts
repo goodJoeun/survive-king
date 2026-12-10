@@ -4,7 +4,8 @@
  * - 오솔길: 두 장소 사이를 맑은 날 걸어서 가는 시간(분). 날씨·부상·어둠이 길을 늘린다.
  * - 시계: 하루는 06:00에 밝고 18:30에 해가 진다. 해가 지면 캠프로 돌아가 저녁을 맞는다.
  */
-import type { Weather, ZoneId } from '../content/types';
+import type { Cond, Weather, ZoneId } from '../content/types';
+import { ZONE_IDS } from '../content/types';
 import { type CompanionJob, ZONE_EMOJI, ZONE_NAMES, type RunState } from './state';
 
 export type PlaceId = 'camp' | ZoneId;
@@ -12,6 +13,47 @@ export const PLACE_IDS: PlaceId[] = ['camp', 'beach', 'palm', 'jungle', 'cave', 
 
 export const PLACE_NAMES: Record<PlaceId, string> = { camp: '캠프', ...ZONE_NAMES };
 export const PLACE_EMOJI: Record<PlaceId, string> = { camp: '🏕️', ...ZONE_EMOJI };
+
+// ─────────────── 사건이 벌어지는 곳 ───────────────
+
+/** 조건에 적힌 '오늘 한 행동' 태그를 any 안쪽까지 모은다 */
+export function todayTags(cond: Cond | undefined): string[] {
+  if (!cond) return [];
+  const own = cond.today === undefined ? [] : Array.isArray(cond.today) ? cond.today : [cond.today];
+  return [...own, ...(cond.any ?? []).flatMap(todayTags)];
+}
+
+/** 이 행동을 한 구역 (낚시·땅파기는 해변). 캠프에서 하는 일이면 null */
+export function tagZone(tag: string): ZoneId | null {
+  if (tag === 'fish' || tag === 'dig') return 'beach';
+  const z = /^(?:explore|gather|at):(.+)$/.exec(tag)?.[1];
+  return z && (ZONE_IDS as string[]).includes(z) ? (z as ZoneId) : null;
+}
+
+/**
+ * 오늘 한 일에 걸린 사건은 그 일을 한 구역에 묶인다 (정글에서 밟은 뱀, 야자나무에서 떨어진 코코넛).
+ * 조건에 걸린 오늘 행동들이 벌어진 구역을 돌려준다. 비어 있으면 어디서든 벌어질 수 있는 사건이다
+ */
+export function boundZones(cond: Cond | undefined, today: string[]): ZoneId[] {
+  const did = new Set(today);
+  const out = new Set<ZoneId>();
+  for (const t of todayTags(cond)) {
+    const z = did.has(t) ? tagZone(t) : null;
+    if (z) out.add(z);
+  }
+  return [...out];
+}
+
+/** 내가 있는 곳: 오늘 밤 잘 곳이 정해졌으면 그곳 (폭풍을 피해 동굴로 옮겼다), 아니면 서 있는 곳 */
+export function herePlace(s: Pick<RunState, 'bed' | 'loc'>): PlaceId {
+  return s.bed ?? s.loc ?? 'camp';
+}
+
+/** 지금 있는 곳에서 이 사건이 벌어질 수 있는가: 오늘 한 일에 묶인 사건은 그 구역에 있을 때만 */
+export function happensAt(cond: Cond | undefined, today: string[], here: PlaceId): boolean {
+  const zones = boundZones(cond, today);
+  return zones.length === 0 || zones.includes(here as ZoneId);
+}
 
 /** '…(으)로' 조사를 붙인 이름 */
 export const PLACE_TO: Record<PlaceId, string> = {

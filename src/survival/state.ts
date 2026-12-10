@@ -160,6 +160,14 @@ export const BALANCE = {
   climaxHarm: 0.5,
   /** 고비를 넘겼을 때의 체력 */
   reviveHealth: 25,
+  /**
+   * 낮의 현장 사건: 행동마다 정해진 확률에 곱하는 값, 하루 사건 장수를 넘겨 더 뽑을 수 있는 장수.
+   * 오늘 한 일에 묶인 사건(정글의 뱀, 야자숲의 코코넛)은 그 자리에서만 벌어지므로 현장에서 넉넉히 뽑는다
+   */
+  fieldEventMul: 2,
+  fieldEventSlack: 1,
+  /** 독사에 물리면 어느 사건에서든 똑같이: 체력이 이만큼 깎이고 물린 자리가 부상이 된다 */
+  snakeBite: -4,
   /** 항해: 하루 한 장, 다섯 장 뒤 마지막 장면 */
   seaLegs: 5,
   seaSpeed: 12,
@@ -526,6 +534,8 @@ export interface RunState {
   today: string[];
   morningQueue: string[];
   eveningQueue: string[];
+  /** 낮의 현장 사건이 곧바로 이어 부른 사건: 저녁까지 미루지 않고 그 자리에서 겪는다 */
+  fieldQueue?: string[];
   current: ActiveEvent | null;
   /** 큐에 들어간 연쇄 사건의 주인공 (사건 id → 동료 id) */
   queueActors: Record<string, string>;

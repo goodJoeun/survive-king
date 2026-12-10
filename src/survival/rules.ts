@@ -607,12 +607,25 @@ function scheduleChain(ctx: Ctx, id: string, delayRaw: unknown): void {
   else if (typeof delayRaw === 'number') delay = delayRaw;
   if (delay <= 0) {
     const def = content.eventMap[id];
-    if (ctx.queue === 'morning' && def?.time === 'morning') s.morningQueue.unshift(id);
+    // 낮의 현장에서 이어지는 일은 그 자리에서 (발자국을 따라가니 사람이, 동굴 소리를 쫓아가니 상자가)
+    if (s.phase === 'field') (s.fieldQueue ??= []).unshift(id);
+    else if (ctx.queue === 'morning' && def?.time === 'morning') s.morningQueue.unshift(id);
     else s.eveningQueue.unshift(id);
     if (ctx.actor) s.queueActors[id] = ctx.actor.id;
     return;
   }
   s.chains.push({ id, day: s.day + delay, actorId: ctx.actor?.id });
+}
+
+/**
+ * 독사에 물렸다: 어느 사건에서 물렸든 결과는 하나다. 체력이 깎이고(짐승에게 다친 것으로 센다) 물린 자리가 부상이 된다.
+ * 위기 사건이라고 덜 다치지 않는다 (같은 날이면 같은 상처)
+ */
+function snakeBite(ctx: Ctx): void {
+  const p = player(ctx.s);
+  const sub = { ...ctx, hurtKind: 'beast' as const, crisis: false, climax: false };
+  changeGauge(sub, p, 'health', harm(sub, bal(ctx.s).snakeBite));
+  addStatus(ctx, p, 'injury');
 }
 
 export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
@@ -654,7 +667,8 @@ export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
     else if ('trust' in e) {
       for (const m of companions(s)) m.trust = clamp(m.trust + (e.trust as number));
       if (companions(s).length) addDelta(ctx, 'trust', e.trust as number);
-    } else if ('status' in e) addStatus(ctx, p, e.status as StatusId);
+    } else if ('bite' in e) snakeBite(ctx);
+    else if ('status' in e) addStatus(ctx, p, e.status as StatusId);
     else if ('cure' in e) cureStatus(ctx, p, e.cure as StatusId);
     else if ('gain' in e) gainItem(ctx, e.gain as string);
     else if ('mat' in e) {
