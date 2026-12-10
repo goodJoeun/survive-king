@@ -52,5 +52,7 @@ describe('보물섬의 주인', () => {
     expect(done.phase).toBe('ended');
     expect(done.ending?.id).toBe('treasure');
     expect(content.endingMap['treasure'].branch).toBe('rescue');
+    // 헬기로도 뗏목으로도 이 결말에 닿는다: 글이 구조선을 전제하면 안 된다
+    expect(content.endingMap['treasure'].text).not.toMatch(/갑판|선원/);
   });
 });
