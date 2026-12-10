@@ -60,7 +60,7 @@
   cat: C
   prop: whale
   title: 고래 사체
-  text: 해변에 거대한 고래가 떠밀려 왔다. 슬프고, 냄새나고, 맛있어 보인다. 셋 다 사실이다.
+  text: 해변에 거대한 고래가 떠밀려 왔다. 슬프고, 냄새나고, 맛있어 보인다. 셋 다 사실이다. 소금이나 훈제대 없이는 오래 못 갈 고기다.
   tone: neutral
   when: { today: [explore:beach, gather:beach, fish], dayMin: 4 }
   choices:
@@ -68,10 +68,14 @@
       out:
         cases:
           - when: { any: [{ has: salt }, { facility: smoker }] }
-            text: 고기를 잔뜩 챙겨 소금에 절이고 훈제했다. 한동안 배고플 일은 없다.
+            text: 고기를 잔뜩 챙겨 소금에 절이고 훈제했다. 한동안 배고플 일은 없다. 피 냄새를 맡고 상어가 모여들었다. 사흘은 바다에 들어갈 수 없다.
             fx: [{ res: { food: 8 } }, { timer: shark, days: 3 }, { if: { has: salt }, fx: [{ found: salt }] }]
-          - text: 고기를 잔뜩 챙겼다. 보존할 방법이 없어 절반은 다음 날 썩었다.
-            fx: [{ res: { food: 4 } }, { timer: shark, days: 3 }, { if: { chance: 0.3 }, fx: [{ status: poisoning }] }]
+          # 보존하지 못한 고기는 열에 셋꼴로 탈이 난다: 탈이 났으면 글이 그렇다고 말한다
+          - when: { any: [{ chance: 0.3 }] }
+            text: 고기를 잔뜩 챙겼다. 보존할 방법이 없어 절반은 금세 상했고, 아까워서 먹은 한 점이 탈을 냈다. 앞바다에는 상어가 모여들었다.
+            fx: [{ res: { food: 4 } }, { timer: shark, days: 3 }, { status: poisoning }]
+          - text: 고기를 잔뜩 챙겼다. 보존할 방법이 없어 절반은 다음 날 썩었다. 피 냄새를 맡고 상어가 모여들었다. 사흘은 바다에 들어갈 수 없다.
+            fx: [{ res: { food: 4 } }, { timer: shark, days: 3 }]
     - label: 그냥 둔다
       out:
         text: 경건하게 묵념했다. 냄새는 일주일 갔다.
@@ -178,9 +182,9 @@
         text: 해파리 사이를 요리조리 피해 조개를 캤다. 오늘의 나는 무적이다.
         fx: [{ res: { food: 2 } }]
       fail:
-        text: 쏘였다. 바다가 나를 공식적으로 거절했다.
+        text: 쏘였다. 바다가 나를 공식적으로 거절했다. 해파리는 사흘쯤 더 머문다.
         fx: [{ hp: -10 }, { timer: jelly, days: 3 }]
     - label: 피한다
       out:
-        text: 사흘간 바다에 들어가지 않기로 했다. 해파리들의 바다다.
+        text: 오늘은 물러났다. 해파리는 사흘쯤 머문다. 그동안 낚시를 하면 쏘일 수 있다. 해파리들의 바다다.
         fx: [{ timer: jelly, days: 3 }]
