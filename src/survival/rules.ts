@@ -906,7 +906,10 @@ export type DeathCause = (typeof HURT_ENDING)[HurtKind] | 'poisoned';
 /** 몸이 무너진 까닭: 요즘 가장 크게 다친 원인. 기록이 없는 옛 저장은 게이지와 상태로 정한다 */
 export function deathCause(s: RunState): DeathCause {
   const p = player(s);
-  const worst = (Object.entries(s.hurt ?? {}) as [HurtKind, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const hurts = (Object.entries(s.hurt ?? {}) as [HurtKind, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  // 이미 물을 마셨고 배를 채웠다면 며칠 전의 갈증·굶주림은 사인이 아니다 (다른 원인이 있을 때만 가린다)
+  const stale = (k: HurtKind) => (k === 'thirst' && p.thirst > 30) || (k === 'hunger' && p.hunger > 30);
+  const worst = (hurts.find(([k]) => !stale(k)) ?? hurts[0])?.[0];
   if (worst === 'illness' && p.statuses.some((x) => x.id === 'poisoning')) return 'poisoned';
   if (worst) return HURT_ENDING[worst];
   if (p.thirst <= 0) return 'dehydrate';

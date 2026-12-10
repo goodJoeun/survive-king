@@ -184,6 +184,13 @@ describe('무엇 때문에 죽었나', () => {
     expect(die((s) => ((s.hurt = { illness: 20 }), player(s).statuses.push({ id: 'poisoning', days: 1 })))).toBe('poisoned');
   });
 
+  it('목을 축인 뒤에 쓰러졌으면 며칠 전의 갈증은 사인이 아니다', () => {
+    const hungry = (s: RunState) => ((s.hurt = { thirst: 30, hunger: 12, illness: 5 }), (player(s).thirst = 67), (player(s).hunger = 0));
+    expect(die(hungry)).toBe('starve');
+    // 아직 목이 타는 중이면 그대로 탈수다
+    expect(die((s) => (hungry(s), (player(s).thirst = 0)))).toBe('dehydrate');
+  });
+
   it('기록이 없는 옛 저장은 예전처럼 게이지로 정한다', () => {
     expect(die((s) => ((s.hurt = undefined), (player(s).thirst = 0)))).toBe('dehydrate');
     expect(die((s) => ((s.hurt = undefined), (player(s).thirst = 50), (player(s).hunger = 0)))).toBe('starve');
