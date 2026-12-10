@@ -1375,6 +1375,12 @@ function runNight(ctx: Ctx): void {
     endAtSea(ctx);
     return;
   }
+  // 결말이 이미 정해졌으면 (섬을 떠났다, 쓰러졌다) 그날 밤은 없다: 마지막 장면이 일지의 마지막 줄이다
+  if (s.pendingEnding) {
+    s.current = null;
+    s.phase = 'journal';
+    return;
+  }
   const night = (key: string, vars: Record<string, string | number> = {}, kind: 'night' | 'alert' | 'bonus' = 'night') =>
     addLine(s, pickLine(ctx, key, vars), kind);
 

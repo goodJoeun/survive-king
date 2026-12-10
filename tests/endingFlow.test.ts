@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
-import { checkDeath, createRun } from '../src/survival/engine';
+import { checkDeath, createRun, endActions, nextDay } from '../src/survival/engine';
 import { applyEffects, evalCond, makeCtx } from '../src/survival/rules';
 import { BALANCE, player, type RunState } from '../src/survival/state';
 
@@ -105,3 +105,36 @@ describe('원숭이 왕', () => {
 function crownFx() {
   return content.eventMap['E1K'].choices.find((c) => c.label === '왕관을 쓴다')!.out!.fx!;
 }
+
+describe('결말이 정해진 날의 일지', () => {
+  it('섬을 떠난 날에는 밤의 일상(쥐, 그물, 잠자리)이 뒤따르지 않는다', () => {
+    const s = run();
+    s.phase = 'actions';
+    s.facilities = ['campfire', 'shelter'];
+    s.res.food = 9;
+    s.res.wood = 3;
+    s.pendingEnding = { id: 'pirate' };
+    const before = { food: s.res.food, wood: s.res.wood, hunger: player(s).hunger };
+    const n = s.page.lines.length;
+    const after = endActions(s);
+    expect(after.phase).toBe('journal');
+    expect(after.page.lines.length).toBe(n);
+    expect({ food: after.res.food, wood: after.res.wood, hunger: player(after).hunger }).toEqual(before);
+    const done = nextDay(after);
+    expect(done.phase).toBe('ended');
+    expect(done.ending?.id).toBe('pirate');
+  });
+
+  it('낮에 쓰러진 날에도 평온한 밤의 한 줄이 붙지 않는다', () => {
+    const s = run();
+    s.phase = 'actions';
+    s.flags.lastStand = 1;
+    player(s).health = 0;
+    checkDeath(makeCtx(s));
+    expect(s.pendingEnding).toBeDefined();
+    const n = s.page.lines.length;
+    const after = endActions(s);
+    expect(after.page.lines.length).toBe(n);
+    expect(after.phase).toBe('journal');
+  });
+});
