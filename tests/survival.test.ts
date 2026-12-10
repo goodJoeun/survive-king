@@ -494,6 +494,15 @@ describe('뗏목은 지었다고 떠나지 못한다', () => {
     expect(json).toContain('V9R');
   });
 
+  it('마지막 판정의 대실패 한 번으로 멀쩡한 배가 가라앉지는 않는다', () => {
+    const row = content.eventMap.V9.choices[0];
+    const lost = (row.fumble!.cases ?? []).filter((c) => JSON.stringify(c.fx).includes('raft_lost'));
+    expect(lost.length).toBe(1);
+    expect(lost[0].when).toEqual({ hullMax: 12 });
+    expect(JSON.stringify(row.fumble!.cases!.at(-1)!.fx)).toContain('raft_other_island');
+    expect(row.fumble!.cases!.at(-1)!.when).toBeUndefined();
+  });
+
   it('바다에 있는 동안 우기의 끝이 다가왔으면, 돌아온 섬에서 그것을 맞는다', () => {
     const s = dock();
     s.day = 35;

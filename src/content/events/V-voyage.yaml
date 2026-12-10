@@ -767,9 +767,14 @@
             fx: [{ chain: V9R, delay: 0 }]
           - text: 밤새 저어 닿은 곳은 육지였다. 불빛은 바위에 비친 달이었다. 발자국은 우리 것뿐이었다.
             fx: [{ ending: raft_other_island }]
+      # 대실패 한 번에 멀쩡한 배가 가라앉지는 않는다: 삼켜지는 것은 이미 물이 새던 배뿐이다
       fumble:
-        text: 마지막 노가 부러졌다. 불빛이 하나, 둘, 꺼졌다. 처음부터 없었던 것처럼.
-        fx: [{ ending: raft_lost }]
+        cases:
+          - when: { hullMax: 12 }
+            text: 마지막 노가 부러졌다. 불빛이 하나, 둘, 꺼졌다. 새던 배가 더는 버티지 못했다.
+            fx: [{ ending: raft_lost }]
+          - text: 마지막 노가 부러졌다. 불빛이 하나, 둘, 꺼졌다. 처음부터 없었던 것처럼. 날이 밝자 물결이 우리를 낯선 모래톱에 내려놓았다.
+            fx: [{ ending: raft_other_island }]
     - label: 마지막 조명탄을 쏜다
       need: { has: flare }
       use: flare
