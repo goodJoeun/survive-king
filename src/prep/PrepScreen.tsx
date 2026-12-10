@@ -319,16 +319,19 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
     const fonts = document.fonts
       ? Promise.all([document.fonts.load('11px Galmuri11'), document.fonts.load('9px Galmuri9')]).catch(() => undefined)
       : Promise.resolve();
-    // 고른 그래픽의 렌더러만 내려받는다 (2D = Phaser, 3D = Three.js). 3D가 뜨지 않으면 2D로
+    // 고른 그래픽의 렌더러만 내려받는다 (2D = Phaser, 3D 입체 = Three.js). 3D가 뜨지 않으면 2D로
     const make2D = () => import('./PrepScene').then((m) => m.createPrepGame(host.current!, sim, uiRef.current));
-    const make = (): Promise<PrepRenderer> =>
-      graphicsMode() === '3d'
-        ? import('./PrepScene3D').then((m) => m.createPrep3D(host.current!, sim, uiRef.current)).catch((e) => {
-            console.warn('3D 화면을 열지 못해 2D로 엽니다', e);
-            host.current?.replaceChildren();
-            return make2D();
-          })
-        : make2D();
+    const fallback = (e: unknown) => {
+      console.warn('3D 화면을 열지 못해 2D로 엽니다', e);
+      sim.free = false;
+      host.current?.replaceChildren();
+      return make2D();
+    };
+    const make = (): Promise<PrepRenderer> => {
+      const mode = graphicsMode();
+      if (mode === '3d') return import('./PrepWorld3D').then((m) => m.createPrepWorld3D(host.current!, sim, uiRef.current)).catch(fallback);
+      return make2D();
+    };
     void Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))])
       .then(() => (alive ? make() : null))
       .then((g) => {

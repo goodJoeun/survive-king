@@ -41,7 +41,7 @@ function hash(x: number, y: number, k = 0): number {
 
 // ─────────────── 방 ───────────────
 
-interface RoomStyle {
+export interface RoomStyle {
   wall: string;
   wall2: string;
   wains: string;
@@ -53,7 +53,8 @@ interface RoomStyle {
   pattern: 'stripe' | 'tile' | 'metal' | 'damask' | 'pipes' | 'window' | 'none';
 }
 
-const STYLE: Record<RoomId, RoomStyle> = {
+/** 방 종류별 색 (2D 그림과 3D 입체 화면의 바닥·벽이 같은 색을 쓴다) */
+export const ROOM_STYLE: Record<RoomId, RoomStyle> = {
   my_cabin: { wall: '#ecd8ac', wall2: '#dfc48e', wains: '#a8743f', wainsHi: '#c58d52', floor: '#b9875a', floorHi: '#cf9d6c', floorDk: '#7c5333', porthole: true, pattern: 'stripe' },
   next_cabin: { wall: '#cfe0cf', wall2: '#b7cdb8', wains: '#8a6446', wainsHi: '#a8805e', floor: '#a4785a', floorHi: '#bb8e6c', floorDk: '#6c4a33', porthole: true, pattern: 'stripe' },
   corridor: { wall: '#e6d2a6', wall2: '#d4bd8c', wains: '#7a4a2c', wainsHi: '#9a623c', floor: '#9c2f36', floorHi: '#b8434a', floorDk: '#5a1f24', pattern: 'stripe' },
@@ -88,7 +89,7 @@ function porthole(ctx: Ctx, cx: number, cy: number, under: boolean, tx: number) 
 /** 방 안 한 칸 (벽지). row: 0 천장 쪽, 1 가운데, 2 걷는 줄 */
 function roomTile(ctx: Ctx, room: Room, ox: number, oy: number, tx: number, ty: number) {
   const row = ty - room.y0;
-  const s = STYLE[room.kind];
+  const s = ROOM_STYLE[room.kind];
   if (room.open) {
     if (row === 2) railing(ctx, ox, oy, tx, room);
     return;
@@ -210,7 +211,7 @@ function slabTile(
   belowInside: boolean,
   at: (x: number, y: number) => T,
 ) {
-  const s = above ? STYLE[above.kind] : STYLE.corridor;
+  const s = above ? ROOM_STYLE[above.kind] : ROOM_STYLE.corridor;
   // 구조재 (아래가 방이면 강철 들보, 아니면 바깥 선체 판)
   if (belowInside) {
     r(ctx, '#3a3038', ox, oy, ART, ART);

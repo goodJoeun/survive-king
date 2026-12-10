@@ -101,6 +101,12 @@ export interface ContextAction {
 
 type Target = { type: 'furniture'; fid: number } | { type: 'item'; uid: number } | null;
 
+/**
+ * 3D 입체 화면(자유 이동)에서 지금 손이 닿는 것. 앞뒤(z)로도 걷는 화면은 칸 좌표만으로는 무엇 앞에 섰는지 알 수 없어
+ * 렌더러가 매 프레임 정해 준다. 줍기·뒤지기·사다리·구명보트 규칙은 2D와 같은 메서드를 그대로 탄다.
+ */
+export type Focus = { type: 'item'; uid: number } | { type: 'furniture'; fid: number } | { type: 'ladder'; x: number } | null;
+
 const BASE_ANNOUNCE: { at: number; text: string }[] = [
   { at: 0, text: '“승객 여러분, 침착하게… 아니, 그냥 뛰세요.”' },
   { at: 8, text: '“구명보트는 맨 위 갑판에 있습니다. 일찍 오시는 분께 비상 보관함을 드립니다.”' },
@@ -151,6 +157,13 @@ export class PrepSim {
   heldAlt: Dir | null = null;
   path: { x: number; y: number }[] = [];
   pendingTarget: Target = null;
+  /**
+   * 3D 입체(자유 이동) 화면: 좌우·앞뒤 걷기는 렌더러가 하고 발밑 칸만 freeStep으로 알려 준다.
+   * 이 칸 좌표로 방·침수·길잡이·사다리를 2D와 똑같이 따지므로 판의 규칙은 같다. 사다리는 여기서 탄다.
+   */
+  free = false;
+  /** 자유 이동에서 손 닿는 것 (렌더러가 정한다) */
+  focus: Focus = null;
 
   bag: string[] = [];
   searching: { fid: number; t: number; dur: number } | null = null;
@@ -431,8 +444,11 @@ export class PrepSim {
     this.heldDir = dir;
     this.heldAlt = dir ? alt : null;
     if (dir) {
-      this.path = [];
-      this.pendingTarget = null;
+      // 자유 이동에서 path는 사다리 타는 중인 길뿐이다: 방향키로 끊으면 사다리 가운데 멈춘다
+      if (!this.free) {
+        this.path = [];
+        this.pendingTarget = null;
+      }
       if (this.searching && !steady) {
         this.searching = null;
         this.bump();
@@ -472,6 +488,8 @@ export class PrepSim {
         return;
       }
       this.path.shift();
+    } else if (this.free) {
+      return;
     } else if (this.heldDir) {
       next = this.stepTo(this.heldDir);
       // 비스듬히 밀 때: 사다리가 없거나 물에 잠겼으면 옆으로 걷는다
@@ -507,6 +525,12 @@ export class PrepSim {
   private onArrive() {
     // One contact per two tiles keeps running footsteps clear of the countdown.
     if ((this.px + this.py) % 2 === 0) this.onEvent?.(this.py === this.fromY ? 'deck' : 'rung');
+    this.noteRoom();
+    if (this.path.length === 0 && this.pendingTarget) this.resolveTarget();
+  }
+
+  /** 들어선 방을 기록한다: 처음 들어간 방이면 이름을 띄운다 */
+  private noteRoom() {
     const r = this.currentRoom();
     if (r) {
       this.lastRoom = r;
@@ -515,7 +539,33 @@ export class PrepSim {
         this.say(r.name, 1.2);
       }
     }
-    if (this.path.length === 0 && this.pendingTarget) this.resolveTarget();
+  }
+
+  // ─────────── 3D 자유 이동 ───────────
+  /** 지금 걸을 수 있는가: 뒤지는 중·메뉴·사다리 위·일시정지에는 서 있는다 */
+  freeCanWalk(): boolean {
+    return this.phase === 'run' && !this.paused && !this.searching && !this.busy() && this.stepT >= 1 && this.path.length === 0 && !this.onLadder();
+  }
+
+  /** 걷기 빠르기 (칸/초): 2D에서 한 칸 걷는 시간과 같은 규칙 — 무거운 짐, 무릎까지 찬 물 */
+  freeSpeed(): number {
+    const wade = this.waterLevel(this.deck) * WADE_SLOW;
+    return 1 / (BASE_STEP * (1 + HEAVY_SLOW * this.heavyCount) * (1 + wade));
+  }
+
+  /** 렌더러가 옮긴 발밑 칸 x (같은 층 걷는 줄 안에서). 처음 들어간 방은 2D처럼 이름을 띄운다 */
+  freeStep(x: number) {
+    if (!this.free || this.phase !== 'run' || x === this.px || this.stepT < 1) return;
+    if (x < 0 || x >= W || !this.walkable(idx(x, this.py))) return;
+    this.fromX = this.px;
+    this.fromY = this.py;
+    this.px = x;
+    this.noteRoom();
+  }
+
+  /** 발소리 (자유 이동은 칸이 아니라 걸은 거리로 친다) */
+  footstep() {
+    this.onEvent?.('deck');
   }
 
   private resolveTarget() {
@@ -661,24 +711,55 @@ export class PrepSim {
   // ─────────── 상호작용 ───────────
   contextAction(): ContextAction {
     if (this.phase !== 'run') return { kind: 'none', label: '' };
+    if (this.free) return this.freeContext();
     const sunk = this.isFlooded(this.deck);
     const it = this.itemAt(this.px, this.py);
     if (it && this.stepT >= 1 && !sunk) return { kind: 'pickup', label: `줍기: ${this.itemLabel(it.id)}` };
     const f = this.adjacentFurniture();
-    if (f && sunk && f.kind !== 'boat') return { kind: 'empty', label: '물에 잠겼다. 사다리로 올라가자!' };
-    if (f) {
-      if (f.kind === 'boat') return { kind: 'board', label: '구명보트 타기' };
-      if (!f.searched) return { kind: 'search', label: `뒤지기: ${CONTAINERS[f.kind].name}` };
-      if (f.contents.length) return { kind: 'open', label: `열기: ${CONTAINERS[f.kind].name} (${f.contents.length})` };
-      return { kind: 'empty', label: `${CONTAINERS[f.kind].name}: 비었다` };
-    }
+    if (f) return this.furnitureAction(f, sunk);
     const ld = this.ladderDir();
     if (ld) return { kind: 'climb', label: ld === 'up' ? '사다리 오르기 ↑' : '사다리 내려가기 ↓' };
     return { kind: 'none', label: '' };
   }
 
+  private furnitureAction(f: Furniture, sunk: boolean): ContextAction {
+    if (sunk && f.kind !== 'boat') return { kind: 'empty', label: '물에 잠겼다. 사다리로 올라가자!' };
+    if (f.kind === 'boat') return { kind: 'board', label: '구명보트 타기' };
+    if (!f.searched) return { kind: 'search', label: `뒤지기: ${CONTAINERS[f.kind].name}` };
+    if (f.contents.length) return { kind: 'open', label: `열기: ${CONTAINERS[f.kind].name} (${f.contents.length})` };
+    return { kind: 'empty', label: `${CONTAINERS[f.kind].name}: 비었다` };
+  }
+
+  /** 자유 이동: 렌더러가 정한 손 닿는 것 */
+  private freeContext(): ContextAction {
+    const fc = this.focus;
+    if (!fc || this.stepT < 1) return { kind: 'none', label: '' };
+    const sunk = this.isFlooded(this.deck);
+    if (fc.type === 'item') {
+      const it = this.layout.floorItems.find((i) => i.uid === fc.uid);
+      return it && !sunk ? { kind: 'pickup', label: `줍기: ${this.itemLabel(it.id)}` } : { kind: 'none', label: '' };
+    }
+    if (fc.type === 'furniture') {
+      const f = this.layout.furniture.find((x) => x.fid === fc.fid);
+      return f ? this.furnitureAction(f, sunk) : { kind: 'none', label: '' };
+    }
+    const ld = this.ladderDirAt(fc.x);
+    return ld ? { kind: 'climb', label: ld === 'up' ? '사다리 오르기 ↑' : '사다리 내려가기 ↓' } : { kind: 'none', label: '' };
+  }
+
+  /** 이 층 걷는 줄의 x에서 사다리를 탈 수 있는 방향 */
+  ladderDirAt(x: number): 'up' | 'down' | null {
+    if (this.tileAt(x, this.py - 1) === T.Ladder) return 'up';
+    if (this.tileAt(x, this.py + 1) === T.Ladder) return 'down';
+    return null;
+  }
+
   adjacentFurniture(): Furniture | undefined {
     if (this.stepT < 1) return undefined;
+    if (this.free) {
+      const fc = this.focus;
+      return fc?.type === 'furniture' ? this.layout.furniture.find((x) => x.fid === fc.fid) : undefined;
+    }
     return this.furnitureAt(this.px, this.py);
   }
 
@@ -691,6 +772,10 @@ export class PrepSim {
     }
     if (this.pendingSwap || this.confirmBoard) return;
     const sunk = this.isFlooded(this.deck);
+    if (this.free) {
+      this.freeInteract(sunk);
+      return;
+    }
     const it = this.itemAt(this.px, this.py);
     if (it && !sunk) {
       this.pickupFloor(it.uid);
@@ -703,6 +788,26 @@ export class PrepSim {
     }
     const ld = this.ladderDir();
     if (ld) this.climb(ld);
+  }
+
+  private freeInteract(sunk: boolean) {
+    const fc = this.focus;
+    if (!fc) return;
+    if (fc.type === 'item') {
+      if (!sunk && this.layout.floorItems.some((i) => i.uid === fc.uid)) this.pickupFloor(fc.uid);
+      return;
+    }
+    if (fc.type === 'furniture') {
+      const f = this.layout.furniture.find((x) => x.fid === fc.fid);
+      if (f && !(sunk && f.kind !== 'boat')) this.useFurniture(f);
+      return;
+    }
+    // 사다리: 그 사다리 칸에 서서 끝까지 오르내린다
+    const ld = this.ladderDirAt(fc.x);
+    if (!ld) return;
+    this.fromX = this.px = fc.x;
+    this.fromY = this.py;
+    this.climb(ld);
   }
 
   private useFurniture(f: Furniture) {

@@ -4,7 +4,7 @@ import { content } from '../../content';
 import type { Difficulty, JobId } from '../../content/types';
 import { randomSeed } from '../../core/rng';
 import { useMedia } from '../../core/touch';
-import { type GraphicsMode, canUse3D, recommendedMode, setGraphicsMode, useGraphicsMode } from '../../core/graphics';
+import { type GraphicsMode, canUse3D, fast3D, recommendedMode, setGraphicsMode, useGraphicsMode } from '../../core/graphics';
 import type { Meta } from '../../core/save';
 import { DIFFICULTY_NAME } from '../../survival/state';
 import { JobPortrait } from '../components/GameArt';
@@ -97,6 +97,7 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
   const gfx = useGraphicsMode();
   const gfxRec = recommendedMode();
   const can3d = canUse3D();
+  const fast = fast3D();
   // 진행 중인 판이 있으면 시작 버튼을 한 번 더 묻는다: 무엇이 지워지는지 보여 주고 이어 하기도 고를 수 있게
   const [replacing, setReplacing] = useState(false);
   const askRef = useRef<HTMLDivElement>(null);
@@ -207,7 +208,7 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
                   key={g.id}
                   className={`seg-btn ${gfx === g.id ? 'selected' : ''}`}
                   aria-pressed={gfx === g.id}
-                  disabled={g.id === '3d' && !can3d}
+                  disabled={g.id !== '2d' && !can3d}
                   onClick={() => setGraphicsMode(g.id)}
                 >
                   {g.name}
@@ -218,8 +219,10 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
             <p className="diff-note">
               {!can3d
                 ? '이 브라우저는 3D를 그릴 수 없어 2D로 한다.'
-                : gfxRec === '3d'
-                  ? '배에서 물건 챙기는 60초만 바뀐다. 마우스·키보드면 3D 입체 배를 추천.'
+                : !fast
+                  ? '배에서 물건 챙기는 60초만 바뀐다. 이 브라우저는 그래픽 가속이 꺼져 있어 3D가 끊긴다 — 2D를 추천.'
+                  : gfxRec === '3d'
+                  ? '배에서 물건 챙기는 60초만 바뀐다. 마우스·키보드면 방 안을 걸어 다니는 3D 입체를 추천.'
                   : '배에서 물건 챙기는 60초만 바뀐다. 터치 화면에서는 2D가 더 잘 보인다.'}{' '}
               규칙과 결과는 같다.
             </p>

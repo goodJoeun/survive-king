@@ -312,3 +312,72 @@ describe('구명보트 길잡이', () => {
     expect(new PrepSim('GUIDE1', 'normal').guideTarget()).toBeNull();
   });
 });
+
+describe('3D 입체 화면 (자유 이동)', () => {
+  const freeSim = (seed: string) => {
+    const sim = new PrepSim(seed, 'hard');
+    sim.free = true;
+    return sim;
+  };
+
+  it('걷기는 렌더러 몫: 방향키를 눌러도 칸이 바뀌지 않고, freeStep으로 옮긴 칸에서 방을 기록한다', () => {
+    const sim = freeSim('FREE-WALK');
+    const x0 = sim.px;
+    sim.setDir('right');
+    for (let t = 0; t < 1; t += 0.05) sim.update(0.05);
+    expect(sim.px).toBe(x0);
+    // 같은 층 옆 방 첫 칸까지 한 칸씩 옮긴다
+    const here = sim.currentRoom()!;
+    const next = sim.layout.rooms.find((r) => r.deck === here.deck && r.x0 === here.x1 + 2);
+    const other = next ?? sim.layout.rooms.find((r) => r.deck === here.deck && r.x1 === here.x0 - 2)!;
+    const goal = other === next ? other.x0 : other.x1;
+    const step = goal > sim.px ? 1 : -1;
+    for (let x = sim.px + step; x !== goal + step; x += step) sim.freeStep(x);
+    expect(sim.px).toBe(goal);
+    expect(sim.currentRoom()?.key).toBe(other.key);
+    expect(sim.visited.has(other.key)).toBe(true);
+    // 벽 너머(걸을 수 없는 칸)로는 옮겨지지 않는다
+    sim.freeStep(0);
+    expect(sim.px).toBe(goal);
+  });
+
+  it('손 닿는 것은 렌더러가 정하고, 줍기·뒤지기는 2D와 같은 규칙을 탄다', () => {
+    const sim = freeSim('FREE-ACT');
+    expect(sim.contextAction().kind).toBe('none');
+    const f = sim.layout.furniture.find((x) => x.kind !== 'boat' && !x.searched && x.y === sim.py)!;
+    sim.focus = { type: 'furniture', fid: f.fid };
+    expect(sim.contextAction()).toMatchObject({ kind: 'search' });
+    sim.interact();
+    for (let t = 0; t < 2.5; t += 0.05) sim.update(0.05);
+    expect(f.searched).toBe(true);
+    sim.dismissMenus();
+    const it = sim.layout.floorItems[0];
+    sim.focus = { type: 'item', uid: it.uid };
+    expect(sim.contextAction().kind).toBe('pickup');
+    sim.interact();
+    expect(sim.bag).toContain(it.id);
+  });
+
+  it('사다리는 그 칸에 서서 끝까지 오르고, 방향키를 눌러도 사다리 가운데 멈추지 않는다', () => {
+    const sim = freeSim('FREE-LADDER');
+    const l = sim.layout.ladders.find((x) => x.bottom === sim.deck)!;
+    const { head } = ladderEnds(l);
+    sim.focus = { type: 'ladder', x: l.x };
+    expect(sim.contextAction()).toMatchObject({ kind: 'climb', label: '사다리 오르기 ↑' });
+    sim.interact();
+    expect(sim.freeCanWalk()).toBe(false);
+    sim.update(0.1);
+    sim.setDir('left');
+    for (let t = 0; t < 3; t += 0.05) sim.update(0.05);
+    expect({ x: sim.px, y: sim.py }).toEqual(head);
+    expect(sim.freeCanWalk()).toBe(true);
+  });
+
+  it('걷기 빠르기는 2D 한 칸 시간과 같고, 무거운 짐을 들면 느려진다', () => {
+    const sim = freeSim('FREE-SPEED');
+    expect(sim.freeSpeed()).toBeCloseTo(1 / BASE_STEP, 5);
+    const heavy = content.items.find((i) => i.heavy)!;
+    sim.bag.push(heavy.id);
+    expect(sim.freeSpeed()).toBeLessThan(1 / BASE_STEP);
+  });
+});
