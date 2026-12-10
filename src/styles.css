@@ -531,6 +531,13 @@ body:has(.title-screen) { background: #163f43; transition: none; }
   background: var(--ink);
   color: var(--mustard);
 }
+.seg-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.gfx-row {
+  margin-top: 16px;
+}
 .seed-row {
   margin-top: 16px;
   display: flex;
@@ -952,6 +959,78 @@ body:has(.title-screen) { background: #163f43; transition: none; }
   place-items: center;
   color: #fff;
   font-size: 18px;
+}
+/* 3D 배 화면: 캔버스 위에 띄우는 이름표 (3D 안에 글자를 그리면 흐려지므로 글자는 HTML로) */
+.p3-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.p3-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-family: var(--pixel);
+  font-size: 12px;
+  line-height: 1.25;
+  color: #fff6dc;
+  text-shadow:
+    -2px 0 var(--ink),
+    2px 0 var(--ink),
+    0 -2px var(--ink),
+    0 2px var(--ink),
+    -1px -1px var(--ink),
+    1px 1px var(--ink),
+    -1px 1px var(--ink),
+    1px -1px var(--ink);
+  will-change: transform;
+}
+.p3-label.small {
+  font-family: Galmuri9, var(--pixel);
+  font-size: 11px;
+}
+.p3-label.room {
+  padding: 1px 5px 2px;
+  background: rgba(35, 29, 23, 0.72);
+  color: #fff;
+  font-size: 13px;
+}
+.p3-label.boat {
+  font-size: 13px;
+}
+.p3-label.you,
+.p3-label.guide {
+  color: #ffd84d;
+  font-size: 14px;
+}
+/* 둘러보기의 '나 · 층' 표시: 글자 아래 화살표가 주인공 머리를 가리킨다 */
+.p3-label.you {
+  white-space: pre;
+  text-align: center;
+  line-height: 1.1;
+}
+.p3-label.edge {
+  padding: 5px 10px;
+  margin: 0 6px;
+  background: rgba(35, 29, 23, 0.85);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.p3-label.bar {
+  width: 44px;
+  height: 10px;
+  margin-bottom: 4px;
+  padding: 2px;
+  background: #fff6dc;
+  border: 2px solid var(--ink);
+  box-sizing: border-box;
+}
+.p3-label.bar > i {
+  display: block;
+  height: 100%;
+  background: #4cb05a;
 }
 .px-sign {
   position: absolute;

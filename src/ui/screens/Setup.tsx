@@ -4,6 +4,7 @@ import { content } from '../../content';
 import type { Difficulty, JobId } from '../../content/types';
 import { randomSeed } from '../../core/rng';
 import { useMedia } from '../../core/touch';
+import { type GraphicsMode, canUse3D, recommendedMode, setGraphicsMode, useGraphicsMode } from '../../core/graphics';
 import type { Meta } from '../../core/save';
 import { DIFFICULTY_NAME } from '../../survival/state';
 import { JobPortrait } from '../components/GameArt';
@@ -79,6 +80,11 @@ const DIFFS: DiffInfo[] = [
   },
 ];
 
+const GFX: { id: GraphicsMode; name: string }[] = [
+  { id: '2d', name: '2D 도트' },
+  { id: '3d', name: '3D 입체' },
+];
+
 /** 테스트용 도구는 플레이어에게 보이지 않는다: 개발 서버이거나 주소에 ?debug 를 붙였을 때만 */
 const TEST_TOOLS = import.meta.env.DEV || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug'));
 
@@ -88,6 +94,9 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
   const [seed, setSeed] = useState(initial.seed);
   const [skipPrep, setSkipPrep] = useState(false);
   const touch = useMedia('(pointer: coarse)');
+  const gfx = useGraphicsMode();
+  const gfxRec = recommendedMode();
+  const can3d = canUse3D();
   // 진행 중인 판이 있으면 시작 버튼을 한 번 더 묻는다: 무엇이 지워지는지 보여 주고 이어 하기도 고를 수 있게
   const [replacing, setReplacing] = useState(false);
   const askRef = useRef<HTMLDivElement>(null);
@@ -187,6 +196,33 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
               </dl>
               <p className="diff-note">{info.note}</p>
             </div>
+          </section>
+
+          {/* 배에서 물건 챙기는 60초만 2D/3D가 갈린다. 규칙이 같아 어느 쪽으로 해도 판은 같다 */}
+          <section className="gfx-row">
+            <h3 className="section-title">배 그래픽</h3>
+            <div className="seg">
+              {GFX.map((g) => (
+                <button
+                  key={g.id}
+                  className={`seg-btn ${gfx === g.id ? 'selected' : ''}`}
+                  aria-pressed={gfx === g.id}
+                  disabled={g.id === '3d' && !can3d}
+                  onClick={() => setGraphicsMode(g.id)}
+                >
+                  {g.name}
+                  {gfxRec === g.id && <small className="seg-rec">이 기기 추천</small>}
+                </button>
+              ))}
+            </div>
+            <p className="diff-note">
+              {!can3d
+                ? '이 브라우저는 3D를 그릴 수 없어 2D로 한다.'
+                : gfxRec === '3d'
+                  ? '배에서 물건 챙기는 60초만 바뀐다. 마우스·키보드면 3D 입체 배를 추천.'
+                  : '배에서 물건 챙기는 60초만 바뀐다. 터치 화면에서는 2D가 더 잘 보인다.'}{' '}
+              규칙과 결과는 같다.
+            </p>
           </section>
 
           {/* 섬 번호는 대부분 그대로 쓴다: 접어 두고 번호만 보여 준다 (오늘의 섬·도전장도 여기서 확인) */}

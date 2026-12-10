@@ -306,8 +306,11 @@ function ladderRails(ctx: Ctx, ox: number, oy: number, y0: number, y1: number) {
   }
 }
 
-/** 배 단면 전체 (하늘·바다 칸은 투명하게 비워 둔다) */
-export function drawShipBase(layout: ShipLayout): HTMLCanvasElement {
+/**
+ * 배 단면 전체 (하늘·바다 칸은 투명하게 비워 둔다).
+ * 3D 화면은 굴뚝과 사다리를 입체로 따로 세우므로 뒷벽 그림에서는 뺀다 (flat: false)
+ */
+export function drawShipBase(layout: ShipLayout, flat = true): HTMLCanvasElement {
   const [c, ctx] = canvas(W * ART, H * ART);
   const { tiles, roomOf } = layout;
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? T.Out : tiles[idx(x, y)]);
@@ -335,14 +338,14 @@ export function drawShipBase(layout: ShipLayout): HTMLCanvasElement {
         case T.Ladder:
           if (room) {
             roomTile(ctx, room, ox, oy, x, y);
-            ladderRails(ctx, ox, oy, 0, ART);
+            if (flat) ladderRails(ctx, ox, oy, 0, ART);
           } else {
             // 바닥판 구멍
             slabTile(ctx, ox, oy, x, y, roomAt(x, y - 1), true, at);
             r(ctx, '#15111a', ox + 1, oy, ART - 2, ART);
             r(ctx, INK, ox, oy, 1, ART);
             r(ctx, INK, ox + ART - 1, oy, 1, ART);
-            ladderRails(ctx, ox, oy, 0, ART);
+            if (flat) ladderRails(ctx, ox, oy, 0, ART);
           }
           break;
         case T.Wall:
@@ -364,17 +367,19 @@ export function drawShipBase(layout: ShipLayout): HTMLCanvasElement {
     }
   }
 
-  // 굴뚝 (바깥 갑판 한가운데, 먼 쪽 난간보다 앞)
-  drawFunnel(ctx, layout.funnelX * ART);
+  if (flat) {
+    // 굴뚝 (바깥 갑판 한가운데, 먼 쪽 난간보다 앞)
+    drawFunnel(ctx, layout.funnelX * ART);
 
-  // 사다리 머리: 위층 바닥 위로 손잡이가 튀어나와 있다
-  for (const l of layout.ladders) {
-    const { head } = ladderEnds(l);
-    const ox = head.x * ART;
-    const oy = head.y * ART;
-    ladderRails(ctx, ox, oy, 7, ART);
-    r(ctx, INK, ox + 2, oy + 6, 4, 2);
-    r(ctx, INK, ox + 10, oy + 6, 4, 2);
+    // 사다리 머리: 위층 바닥 위로 손잡이가 튀어나와 있다
+    for (const l of layout.ladders) {
+      const { head } = ladderEnds(l);
+      const ox = head.x * ART;
+      const oy = head.y * ART;
+      ladderRails(ctx, ox, oy, 7, ART);
+      r(ctx, INK, ox + 2, oy + 6, 4, 2);
+      r(ctx, INK, ox + 10, oy + 6, 4, 2);
+    }
   }
 
   // 조타실 지붕 위 돛대

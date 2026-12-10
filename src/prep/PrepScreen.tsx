@@ -7,7 +7,8 @@ import SoundButton from '../ui/components/SoundButton';
 import { play, setTheme } from '../core/sfx';
 import { fixJosa } from '../survival/journal';
 import { BOARD_BONUS_STEP, boardingBonus } from '../survival/state';
-import { type MenuKey, type PrepUi, createPrepGame } from './PrepScene';
+import type { MenuKey, PrepRenderer, PrepUi } from './prepUi';
+import { graphicsMode } from '../core/graphics';
 import Stick from './Stick';
 import type { StickDir } from './stickDir';
 import { useBack } from '../core/back';
@@ -312,17 +313,30 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
 
   useEffect(() => {
     sim.onEvent = (e) => play(e === 'flood' ? 'warn' : e);
-    let game: { destroy: (b: boolean) => void } | null = null;
+    let game: PrepRenderer | null = null;
     let alive = true;
     // 도트 글꼴이 준비된 뒤 캔버스 글자를 만든다
     const fonts = document.fonts
       ? Promise.all([document.fonts.load('11px Galmuri11'), document.fonts.load('9px Galmuri9')]).catch(() => undefined)
       : Promise.resolve();
-    void Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]).then(() => {
-      if (!alive) return;
-      game = createPrepGame(host.current!, sim, uiRef.current);
-      setReady(true);
-    });
+    // 고른 그래픽의 렌더러만 내려받는다 (2D = Phaser, 3D = Three.js). 3D가 뜨지 않으면 2D로
+    const make2D = () => import('./PrepScene').then((m) => m.createPrepGame(host.current!, sim, uiRef.current));
+    const make = (): Promise<PrepRenderer> =>
+      graphicsMode() === '3d'
+        ? import('./PrepScene3D').then((m) => m.createPrep3D(host.current!, sim, uiRef.current)).catch((e) => {
+            console.warn('3D 화면을 열지 못해 2D로 엽니다', e);
+            host.current?.replaceChildren();
+            return make2D();
+          })
+        : make2D();
+    void Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))])
+      .then(() => (alive ? make() : null))
+      .then((g) => {
+        if (!g) return;
+        if (!alive) return g.destroy(true);
+        game = g;
+        setReady(true);
+      });
     // 개발 모드 디버그 훅: 콘솔에서 __prepSim 으로 상태를 보고 조작할 수 있다
     if (import.meta.env.DEV) Object.assign(window, { __prepSim: sim, __prepUi: uiRef.current });
     const onVis = () => {

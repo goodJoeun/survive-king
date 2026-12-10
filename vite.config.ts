@@ -12,8 +12,8 @@ export default defineConfig({
     chunkSizeWarningLimit: 2000,
     rollupOptions: {
       output: {
-        // Phaser는 준비 단계에서만 쓰므로 별도 청크로 분리
-        manualChunks: (id) => (id.includes('node_modules/phaser') ? 'phaser' : undefined),
+        // Phaser(2D)·Three.js(3D)는 준비 단계에서 고른 쪽만 쓰므로 각각 별도 청크로 분리
+        manualChunks: (id) => (id.includes('node_modules/phaser') ? 'phaser' : id.includes('node_modules/three') ? 'three' : undefined),
       },
     },
   },

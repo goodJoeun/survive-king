@@ -6,6 +6,7 @@
 import Phaser from 'phaser';
 import { ITEM_ART_IDS, itemSprite } from '../art/itemArt';
 import type { Dir, PrepSim } from './prepSim';
+import type { PrepUi } from './prepUi';
 import { ART, PLAYER_H, PLAYER_W, drawBoat, drawBubble, drawFurniture, drawPlayerFrames, drawShipBase } from './pixelArt';
 import { CONTAINERS, type ContainerKind, DECK_NAMES, H, W, WALK_ROWS, WATERLINE, idx } from './shipGen';
 
@@ -20,19 +21,7 @@ const DIALOG_ESTIMATE = 150;
 const PEEK_LABEL_ON_SCREEN = 1.4;
 const PEEK_LABEL_MAX = 3.5;
 
-export type MenuKey = 'up' | 'down' | 'a' | 'b';
-
-/** React HUD와 주고받는 통로 */
-export interface PrepUi {
-  menuOpen(): boolean;
-  /** 열린 메뉴를 닫는다. 일시정지·결과처럼 닫히면 안 되는 메뉴면 false */
-  dismissMenu(): boolean;
-  /** 화면 아래에서 대화창·메뉴가 덮고 있는 높이(px) */
-  bottomInset(): number;
-  /** 열린 메뉴 상자가 캔버스에서 차지하는 자리(px). 메뉴가 없으면 null */
-  menuRect(): { left: number; right: number; top: number; bottom: number } | null;
-  menuKey(k: MenuKey): void;
-}
+export type { MenuKey, PrepUi } from './prepUi';
 
 export const PIXEL_FONT = 'Galmuri11, "Malgun Gothic", sans-serif';
 const PIXEL_FONT_SMALL = 'Galmuri9, Galmuri11, "Malgun Gothic", sans-serif';
