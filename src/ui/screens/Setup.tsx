@@ -26,11 +26,57 @@ interface Props {
   onContinue: () => void;
 }
 
-const DIFFS: { id: Difficulty; name: string; desc: string; peek: number }[] = [
-  { id: 'easy', name: '쉬움', desc: '둘러보기 20초 · 물건 많음 · 너그러운 섬', peek: 20 },
-  { id: 'normal', name: '보통', desc: '둘러보기 10초 · 날이 갈수록 거칠어지는 섬', peek: 10 },
-  { id: 'hard', name: '어려움', desc: '둘러보기 없음 · 물건 적음 · 물이 귀하고 매서운 섬 (숙련자도 절반만 돌아온다)', peek: 0 },
-  { id: 'survivalist', name: '생존 전문가', desc: '둘러보기 없음 · 물건 아주 적음 · 배가 더 빨리 잠기는 메마른 섬 (전문가도 운이 따라야 돌아온다)', peek: 0 },
+interface DiffInfo {
+  id: Difficulty;
+  name: string;
+  /** 한 줄로 말하는 섬의 성격 */
+  tagline: string;
+  /** 배(60초 준비)에서 달라지는 것 */
+  ship: string[];
+  /** 섬에서 달라지는 것 */
+  island: string[];
+  /** 누구에게 맞는가 */
+  note: string;
+  peek: number;
+}
+
+const DIFFS: DiffInfo[] = [
+  {
+    id: 'easy',
+    name: '쉬움',
+    tagline: '너그러운 섬',
+    ship: ['둘러보기 20초', '물건 많음'],
+    island: ['물·식량이 천천히 준다', '날이 가도 사건 피해가 늘지 않는다'],
+    note: '처음이라면 여기서 섬을 익히자',
+    peek: 20,
+  },
+  {
+    id: 'normal',
+    name: '보통',
+    tagline: '날이 갈수록 거칠어지는 섬',
+    ship: ['둘러보기 10초', '물건 보통'],
+    island: ['물이 조금 귀하다', '날이 갈수록 다치면 더 아프다'],
+    note: '섬이 익숙해졌다면',
+    peek: 10,
+  },
+  {
+    id: 'hard',
+    name: '어려움',
+    tagline: '물이 귀하고 매서운 섬',
+    ship: ['둘러보기 없음', '물건 적음'],
+    island: ['처음부터 물이 귀하다', '회복이 더디다', '배가 드물게 지나간다'],
+    note: '숙련자도 절반만 돌아온다',
+    peek: 0,
+  },
+  {
+    id: 'survivalist',
+    name: '생존 전문가',
+    tagline: '모든 것이 모자란 섬',
+    ship: ['둘러보기 없음', '물건 아주 적음', '더 빨리 잠긴다'],
+    island: ['첫날부터 다치면 더 아프다', '고비가 일찍, 자주 온다', '구조가 더 드물다'],
+    note: '전문가도 운이 따라야 돌아온다',
+    peek: 0,
+  },
 ];
 
 /** 테스트용 도구는 플레이어에게 보이지 않는다: 개발 서버이거나 주소에 ?debug 를 붙였을 때만 */
@@ -49,7 +95,9 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
     if (replacing) askRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
   }, [replacing]);
   const first = meta.runs === 0;
-  const peek = DIFFS.find((d) => d.id === difficulty)!.peek;
+  const level = Math.max(0, DIFFS.findIndex((d) => d.id === difficulty));
+  const info = DIFFS[level];
+  const peek = info.peek;
   const start = () => onStart({ seed, job, difficulty, daily: initial.daily, skipPrep });
 
   return (
@@ -105,7 +153,40 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
                 </button>
               ))}
             </div>
-            <p className="muted small center">{DIFFS.find((d) => d.id === difficulty)!.desc}</p>
+            {/* 고른 난이도가 무엇을 바꾸는지: 배와 섬으로 나눠 짧게 */}
+            <div className={`diff-card diff-${info.id}`} aria-live="polite">
+              <div className="diff-head">
+                <span className="diff-meter" role="img" aria-label={`위험도 ${level + 1} / ${DIFFS.length}`}>
+                  {DIFFS.map((d, i) => (
+                    <i key={d.id} className={i <= level ? 'on' : ''} />
+                  ))}
+                </span>
+                <b className="diff-tagline">{info.tagline}</b>
+              </div>
+              <dl className="diff-facts">
+                <dt>
+                  <ItemIcon id="ui-ship" size={18} /> 배
+                </dt>
+                <dd className="chips">
+                  {info.ship.map((t) => (
+                    <span key={t} className="chip">
+                      {t}
+                    </span>
+                  ))}
+                </dd>
+                <dt>
+                  <ItemIcon id="ui-island" size={18} /> 섬
+                </dt>
+                <dd className="chips">
+                  {info.island.map((t) => (
+                    <span key={t} className="chip">
+                      {t}
+                    </span>
+                  ))}
+                </dd>
+              </dl>
+              <p className="diff-note">{info.note}</p>
+            </div>
           </section>
 
           {/* 섬 번호는 대부분 그대로 쓴다: 접어 두고 번호만 보여 준다 (오늘의 섬·도전장도 여기서 확인) */}
@@ -144,17 +225,75 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
             )}
           </details>
 
-          <div className="howto">
-            <b>조작</b>{' '}
-            {touch ? (
-              <>조이스틱을 누른 채 밀면 그쪽으로 걷는다 (떼지 않고 방향을 바꿔도 된다) · 비스듬히 밀면 걷다가 사다리를 탄다 · Ⓐ로 뒤지기·줍기 · 화면을 눌러도 걸어간다 · </>
-            ) : (
-              <>←→/AD 또는 화면 탭으로 이동 · ↑↓/WS로 사다리 오르내리기 · Space/Z로 뒤지기·줍기 · </>
-            )}
-            60초 안에 맨 위 갑판의{' '}
-            <ItemIcon id="ui-lifebuoy" size={16} /> 구명보트에 타면 된다. 배는 아래층부터 물에 잠기니 아래층은 먼저 들르자. 일찍 탈수록 비상 보관함(물·식량)을 더
-            챙긴다.
-          </div>
+          {/* 배에서 할 일: 목표 → 조작 → 요령 순으로, 한 줄에 하나씩 */}
+          <section className="howto" aria-label="배에서 할 일">
+            <p className="howto-goal">
+              <ItemIcon id="ui-lifebuoy" size={22} />
+              <span>
+                <b>60초 안에</b> 맨 위 갑판의 구명보트에 타면 된다
+              </span>
+            </p>
+            <ul className="howto-keys">
+              {touch ? (
+                <>
+                  <li>
+                    <span className="keys">조이스틱</span>누른 채 밀면 걷는다 (떼지 않고 방향을 바꿔도 된다)
+                  </li>
+                  <li>
+                    <span className="keys">비스듬히</span>걷다가 사다리를 탄다
+                  </li>
+                  <li>
+                    <span className="keys">
+                      <kbd>A</kbd>
+                    </span>
+                    뒤지기·줍기
+                  </li>
+                  <li>
+                    <span className="keys">화면 누르기</span>그곳으로 걸어간다
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li>
+                    <span className="keys">
+                      <kbd>←</kbd>
+                      <kbd>→</kbd>
+                      <span className="or">/</span>
+                      <kbd>A</kbd>
+                      <kbd>D</kbd>
+                    </span>
+                    걷기 (화면을 눌러도 걸어간다)
+                  </li>
+                  <li>
+                    <span className="keys">
+                      <kbd>↑</kbd>
+                      <kbd>↓</kbd>
+                      <span className="or">/</span>
+                      <kbd>W</kbd>
+                      <kbd>S</kbd>
+                    </span>
+                    사다리 오르내리기
+                  </li>
+                  <li>
+                    <span className="keys">
+                      <kbd>Space</kbd>
+                      <span className="or">/</span>
+                      <kbd>Z</kbd>
+                    </span>
+                    뒤지기·줍기
+                  </li>
+                </>
+              )}
+            </ul>
+            <ul className="howto-tips">
+              <li>
+                <ItemIcon id="ui-tide" size={16} /> 배는 아래층부터 잠긴다 — 아래층을 먼저 들르자
+              </li>
+              <li>
+                <ItemIcon id="ui-clock" size={16} /> 일찍 탈수록 비상 보관함(물·식량)을 더 챙긴다
+              </li>
+            </ul>
+          </section>
 
           <div className="setup-cta">
             {replacing && existing ? (

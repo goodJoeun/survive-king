@@ -566,8 +566,127 @@ body:has(.title-screen) { background: #163f43; transition: none; }
   margin: 18px 0;
   font-size: 13px;
   padding: 12px 14px;
-  line-height: 1.7;
   background: #fff8e0;
+  word-break: keep-all;
+}
+.howto ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.howto-goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.howto-keys {
+  /* 왼쪽 칸(키)은 가장 긴 키 묶음만큼, 줄마다 같은 너비로 */
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0 !important;
+  border-block: 2px dashed var(--paper3);
+}
+.howto-keys li {
+  display: contents;
+}
+.howto-keys .keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  font-weight: 700;
+}
+.howto-keys kbd {
+  margin: 0;
+}
+.howto-keys .or {
+  color: var(--muted);
+  font-weight: 400;
+  padding: 0 1px;
+}
+.howto-tips {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px !important;
+  color: var(--ink2);
+}
+.howto-tips li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 난이도 설명 카드: 위험도 눈금, 한 줄 성격, 배·섬에서 달라지는 것 */
+.diff-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--paper);
+  border: var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  word-break: keep-all;
+}
+.diff-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.diff-tagline {
+  font-size: 16px;
+}
+.diff-meter {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+}
+.diff-meter i {
+  width: 10px;
+  height: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--paper2);
+}
+.diff-meter i.on {
+  background: var(--good);
+}
+.diff-normal .diff-meter i.on {
+  background: var(--mustard);
+}
+.diff-hard .diff-meter i.on {
+  background: var(--red);
+}
+.diff-survivalist .diff-meter i.on {
+  background: var(--ink);
+}
+.diff-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 8px 10px;
+  margin: 0;
+}
+.diff-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 24px;
+}
+.diff-facts dd {
+  margin: 0;
+}
+.diff-facts .chip {
+  white-space: normal;
+  font-weight: 600;
+}
+.diff-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 /* 시작 버튼: 넓은 화면은 오른쪽 열에 붙어 따라오고, 좁은 화면은 화면 아래에 늘 떠 있다 */
 .setup-cta {
