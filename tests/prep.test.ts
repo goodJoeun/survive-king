@@ -5,7 +5,7 @@ import { content } from '../src/content';
 import { createRun } from '../src/survival/engine';
 import { boardingBonus } from '../src/survival/state';
 
-const DIFFS = ['easy', 'normal', 'hard'] as const;
+const DIFFS = ['easy', 'normal', 'hard', 'survivalist'] as const;
 
 /** 시작점에서 가장 가까운 안 가 본 방을 차례로 들른 뒤 구명보트까지 가는 칸 수 (가로, 세로) */
 function tourSteps(sim: PrepSim): { flat: number; climb: number } {
@@ -42,9 +42,9 @@ describe('준비 단계: 배 생성 (옆에서 본 단면)', () => {
     expect(JSON.stringify(a)).not.toBe(JSON.stringify(c));
   });
 
-  it('200개 시드: 방 16개, 물건 22~30개, 필수품 포함, 모든 칸이 이어져 있다', () => {
+  it('200개 시드: 방 16개, 물건 19~30개, 필수품 포함, 모든 칸이 이어져 있다', () => {
     for (let i = 0; i < 200; i++) {
-      const diff = DIFFS[i % 3];
+      const diff = DIFFS[i % 4];
       const ship = generateShip(`GEN${i}`, diff);
       expect(W).toBe(48);
       expect(ship.rooms.length).toBe(16);
@@ -59,7 +59,7 @@ describe('준비 단계: 배 생성 (옆에서 본 단면)', () => {
         expect(r.y1).toBe(WALK_ROWS[r.deck]);
         expect(r.y1 - r.y0).toBe(2);
       }
-      const [lo, hi] = diff === 'easy' ? [28, 30] : diff === 'hard' ? [22, 25] : [25, 28];
+      const [lo, hi] = diff === 'easy' ? [28, 30] : diff === 'hard' ? [22, 25] : diff === 'survivalist' ? [19, 21] : [25, 28];
       expect(ship.itemIds.length).toBeGreaterThanOrEqual(lo);
       expect(ship.itemIds.length).toBeLessThanOrEqual(hi);
       const tags = ship.itemIds.map((id) => content.itemMap[id].tag);
@@ -99,7 +99,7 @@ describe('준비 단계: 배 생성 (옆에서 본 단면)', () => {
     let worst = 0;
     let best = Infinity;
     for (let i = 0; i < 120; i++) {
-      const sim = new PrepSim(`TOUR${i}`, DIFFS[i % 3]);
+      const sim = new PrepSim(`TOUR${i}`, DIFFS[i % 4]);
       const { flat, climb } = tourSteps(sim);
       const secs = flat * BASE_STEP + climb * BASE_STEP * (1 + CLIMB_SLOW);
       worst = Math.max(worst, secs);
@@ -112,12 +112,23 @@ describe('준비 단계: 배 생성 (옆에서 본 단면)', () => {
 });
 
 describe('준비 단계: 시뮬레이션', () => {
-  it('난이도별 둘러보기 시간 (쉬움 20 / 보통 10 / 어려움 0)', () => {
+  it('난이도별 둘러보기 시간 (쉬움 20 / 보통 10 / 어려움·생존 전문가 0)', () => {
     expect(new PrepSim('P', 'easy').peekLeft).toBe(20);
     expect(new PrepSim('P', 'normal').peekLeft).toBe(10);
-    const hard = new PrepSim('P', 'hard');
-    expect(hard.peekLeft).toBe(0);
-    expect(hard.phase).toBe('run');
+    for (const d of ['hard', 'survivalist'] as const) {
+      const sim = new PrepSim('P', d);
+      expect(sim.peekLeft).toBe(0);
+      expect(sim.phase).toBe('run');
+    }
+  });
+
+  it('생존 전문가는 어려움보다 물건이 적고 배가 더 빨리 잠긴다', () => {
+    for (const [i, [hard, survivalist]] of FLOODS.hard.map((f, k) => [f, FLOODS.survivalist[k]] as const).entries()) {
+      expect(survivalist.start, `${i}`).toBeLessThan(hard.start);
+      expect(survivalist.full, `${i}`).toBeLessThan(hard.full);
+    }
+    const avg = (d: 'hard' | 'survivalist') => Array.from({ length: 30 }, (_, i) => generateShip(`FEW${i}`, d).itemIds.length).reduce((a, b) => a + b) / 30;
+    expect(avg('survivalist')).toBeLessThan(avg('hard'));
   });
 
   it('60초가 지나면 보트를 놓치고, 반려동물 말고 물건 2개를 잃는다', () => {

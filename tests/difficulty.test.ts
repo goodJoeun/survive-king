@@ -132,7 +132,7 @@ describe('야위어 가는 섬', () => {
 });
 
 describe('난이도별 섬 규칙', () => {
-  const D = ['easy', 'normal', 'hard'] as const;
+  const D = ['easy', 'normal', 'hard', 'survivalist'] as const;
   const at = (difficulty: (typeof D)[number], patch: (s: RunState) => void = () => {}) => {
     const s = run();
     s.difficulty = difficulty;
@@ -141,13 +141,15 @@ describe('난이도별 섬 규칙', () => {
   };
 
   it('어려울수록 물·식량이 빨리 줄고, 구역이 느리게 찬다', () => {
-    const [e, n, h] = D.map((d) => RULES[d]);
+    const [e, n, h, x] = D.map((d) => RULES[d]);
     for (const k of ['thirstDrain', 'hungerDrain'] as const) {
       expect(n[k]).toBeGreaterThan(e[k]);
       expect(h[k]).toBeGreaterThan(n[k]);
+      expect(x[k]).toBeGreaterThan(h[k]);
     }
     expect(n.harvestRegrow).toBeLessThan(e.harvestRegrow);
     expect(h.harvestRegrow).toBeLessThan(n.harvestRegrow);
+    expect(x.harvestRegrow).toBeLessThan(h.harvestRegrow);
     const night = D.map((d) => {
       const s = at(d, (x) => ((x.day = 5), (x.page.day = 5), (player(x).thirst = 90)));
       return player(toJournal(s)).thirst;
@@ -167,6 +169,9 @@ describe('난이도별 섬 규칙', () => {
     for (const day of [12, 25]) expect(hurt('hard', day)).toBe(Math.round(10 * byDay(RULES.hard.eventHarm, day, 1)));
     expect(hurt('hard', 25)).toBeGreaterThan(hurt('hard', 12));
     expect(hurt('normal', 25)).toBeGreaterThan(hurt('normal', 1));
+    // 생존 전문가는 첫날부터 더 아프고, 어느 날이든 어려움보다 아프다
+    expect(hurt('survivalist', 1)).toBeGreaterThan(10);
+    for (const day of [1, 5, 12, 25]) expect(hurt('survivalist', day), `${day}일째`).toBeGreaterThan(hurt('hard', day));
   });
 
   it('날이 가면 운이 아닌 판정이 어려워진다 (운 판정은 그대로)', () => {
@@ -197,6 +202,7 @@ describe('난이도별 섬 규칙', () => {
       expect(healed(d, 'shelter'), `${d} 쉼터`).toEqual([RULES[d].naturalHeal + RULES[d].shelterHeal, RULES[d].naturalHeal + RULES[d].shelterHeal]);
     }
     expect(healed('hard', 'hut')[0]).toBeLessThan(healed('easy', 'hut')[0]);
+    expect(healed('survivalist', 'hut')[0]).toBeLessThan(healed('hard', 'hut')[0]);
   });
 
   it('증류와 물 마시기: 선택지에 적힌 값 그대로 얻는다', () => {

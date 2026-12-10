@@ -11,7 +11,7 @@ import { RULES, byDay, player, type RunState } from '../src/survival/state';
 
 const CRISES = content.events.filter((e) => e.cat === 'U');
 
-function run(seed = 'CRISIS', difficulty: 'easy' | 'normal' | 'hard' = 'hard'): RunState {
+function run(seed = 'CRISIS', difficulty: 'easy' | 'normal' | 'hard' | 'survivalist' = 'hard'): RunState {
   const s = createRun({ seed, job: 'chef', difficulty, bag: [], lostItems: [], drifted: false, prepTimeLeft: 0 });
   s.current = null;
   s.morningQueue = [];
@@ -24,7 +24,7 @@ function run(seed = 'CRISIS', difficulty: 'easy' | 'normal' | 'hard' = 'hard'): 
 }
 
 /** day 일째 아침을 맞는다 */
-function morning(day: number, seed: string, difficulty: 'easy' | 'normal' | 'hard' = 'hard', patch: (s: RunState) => void = () => {}): RunState {
+function morning(day: number, seed: string, difficulty: 'easy' | 'normal' | 'hard' | 'survivalist' = 'hard', patch: (s: RunState) => void = () => {}): RunState {
   const s = run(seed, difficulty);
   s.day = day - 1;
   patch(s);
@@ -120,18 +120,19 @@ describe('조짐 → 그날 저녁', () => {
   });
 
   it('첫 며칠은 없고, 어려울수록·날이 갈수록 잦다', () => {
-    const rate = (d: 'easy' | 'normal' | 'hard', day: number) => Array.from({ length: 120 }, (_, i) => morning(day, `RATE${i}`, d)).filter((s) => s.crisis).length;
-    for (const d of ['easy', 'normal', 'hard'] as const) {
+    const rate = (d: 'easy' | 'normal' | 'hard' | 'survivalist', day: number) => Array.from({ length: 120 }, (_, i) => morning(day, `RATE${i}`, d)).filter((s) => s.crisis).length;
+    for (const d of ['easy', 'normal', 'hard', 'survivalist'] as const) {
       expect(byDay(RULES[d].crisisChance, 2, 1)).toBe(0);
       expect(rate(d, 2)).toBe(0);
       expect(rate(d, 25)).toBeGreaterThan(rate(d, 8) * 0.9);
     }
     // 어느 날이든 어려울수록 잦고, 날이 갈수록 줄지 않는다
-    const chance = (d: 'easy' | 'normal' | 'hard', day: number) => byDay(RULES[d].crisisChance, day, 0);
+    const chance = (d: 'easy' | 'normal' | 'hard' | 'survivalist', day: number) => byDay(RULES[d].crisisChance, day, 0);
     for (let day = 2; day <= 40; day++) {
+      expect(chance('survivalist', day), `${day}일째`).toBeGreaterThanOrEqual(chance('hard', day));
       expect(chance('hard', day), `${day}일째`).toBeGreaterThanOrEqual(chance('normal', day));
       expect(chance('normal', day), `${day}일째`).toBeGreaterThanOrEqual(chance('easy', day));
-      for (const d of ['easy', 'normal', 'hard'] as const) expect(chance(d, day)).toBeGreaterThanOrEqual(chance(d, day - 1));
+      for (const d of ['easy', 'normal', 'hard', 'survivalist'] as const) expect(chance(d, day)).toBeGreaterThanOrEqual(chance(d, day - 1));
     }
     expect(rate('hard', 22)).toBeGreaterThan(rate('easy', 22));
   });

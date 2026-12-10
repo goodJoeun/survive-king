@@ -57,6 +57,10 @@ export const FLOODS: Record<Difficulty, FloodStage[]> = {
     { deck: 3, start: 15, full: 25 },
     { deck: 2, start: 32, full: 42 },
   ],
+  survivalist: [
+    { deck: 3, start: 12, full: 21 },
+    { deck: 2, start: 27, full: 36 },
+  ],
 };
 
 /** 칸의 y로 층 번호 (사다리 칸은 아래층에 속한다) */

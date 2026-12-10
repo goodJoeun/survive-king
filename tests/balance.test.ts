@@ -10,7 +10,7 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 const N = Number(env.N ?? 60);
 
 describe.skipIf(!env.BALANCE && import.meta.env.MODE !== 'balance')('밸런스', () => {
-  for (const d of (env.D?.split(',') ?? ['easy', 'normal', 'hard']) as Difficulty[]) {
+  for (const d of (env.D?.split(',') ?? ['easy', 'normal', 'hard', 'survivalist']) as Difficulty[]) {
     for (const k of (env.S?.split(',') ?? ['expert', 'normal', 'novice']) as Skill[]) {
       it(
         `${d} × ${k}`,

@@ -226,7 +226,7 @@ describe('수색 단서와 국면', () => {
 describe('난이도와 절정', () => {
   it('막바지 절정 사건은 난이도에 따라 더 아프지만, 한 번의 실패로 멀쩡한 몸이 쓰러지지는 않는다', () => {
     const worst: Record<string, number> = {};
-    for (const difficulty of ['easy', 'normal', 'hard'] as const) {
+    for (const difficulty of ['easy', 'normal', 'hard', 'survivalist'] as const) {
       worst[difficulty] = 0;
       for (const id of ['T4', 'T5']) {
         for (let i = 0; i < 40; i++) {
@@ -249,6 +249,9 @@ describe('난이도와 절정', () => {
     expect(worst.normal).toBeGreaterThan(worst.easy);
     expect(worst.hard).toBeGreaterThan(worst.normal);
     expect(worst.hard).toBeLessThan(75);
+    // 생존 전문가 난이도에서도 한 번의 실패로 멀쩡한 몸(체력 100)이 쓰러지지는 않는다
+    expect(worst.survivalist).toBeGreaterThanOrEqual(worst.hard);
+    expect(worst.survivalist).toBeLessThan(100);
   });
 
   it('바다에서도 어려울수록 빨리 마른다', () => {
@@ -263,6 +266,7 @@ describe('난이도와 절정', () => {
       return player(s).thirst;
     };
     expect(dry('hard')).toBeLessThan(dry('easy'));
+    expect(dry('survivalist')).toBeLessThan(dry('hard'));
   });
 
   it('해 두지 않은 준비는 잠긴 선택지로 보인다', () => {

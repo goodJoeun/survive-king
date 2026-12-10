@@ -264,12 +264,61 @@ export const DIFFICULTY: Record<Difficulty, Partial<Balance>> = {
     hutHeal: 5,
     rescueWeight: 0.6,
   },
+  // 생존 전문가: 모든 것이 모자란 섬. 처음부터 다치면 더 아프고, 고비가 일찍 자주 오며, 배는 거의 지나가지 않는다.
+  // 잘 고르고 잘 버텨도 운이 따라야 돌아온다
+  survivalist: {
+    thirstDrain: 25,
+    hungerDrain: 20,
+    thirstPerHour: [1.5, 2.1, 3.1],
+    hungerPerHour: [0.9, 1.4, 2.1],
+    waterRestore: 33,
+    foodRestore: 27,
+    nightCold: 4,
+    chillHarm: 0.95,
+    coldChance: [0.22, 0.42],
+    rawRisk: 0.08,
+    wearHome: 1.6,
+    distillWater: 1,
+    harvestRegrow: 0.52,
+    harvestLate: [
+      [6, 0.7],
+      [11, 0.42],
+      [16, 0.24],
+      [22, 0.12],
+    ],
+    eventHarm: [
+      [1, 1.2],
+      [5, 1.8],
+      [10, 2.8],
+      [15, 3.9],
+      [21, 5.2],
+    ],
+    crisisChance: [
+      [1, 0],
+      [4, 0.3],
+      [9, 0.38],
+      [14, 0.45],
+    ],
+    crisisGap: 2,
+    crisisHarm: 0.4,
+    wearyCheck: [
+      [6, 7],
+      [12, 14],
+      [18, 22],
+    ],
+    naturalHeal: 1,
+    shelterHeal: 2,
+    hutHeal: 4,
+    rescueWeight: 0.45,
+    graceDays: 3,
+  },
 };
 
 export const RULES: Record<Difficulty, Balance> = {
   easy: { ...BALANCE, ...DIFFICULTY.easy },
   normal: { ...BALANCE, ...DIFFICULTY.normal },
   hard: { ...BALANCE, ...DIFFICULTY.hard },
+  survivalist: { ...BALANCE, ...DIFFICULTY.survivalist },
 };
 
 /** 이 판의 난이도에 맞는 수치 */
@@ -277,7 +326,7 @@ export function bal(s: { difficulty: Difficulty }): Balance {
   return RULES[s.difficulty] ?? RULES.normal;
 }
 
-export const DIFFICULTY_NAME: Record<Difficulty, string> = { easy: '쉬움', normal: '보통', hard: '어려움' };
+export const DIFFICULTY_NAME: Record<Difficulty, string> = { easy: '쉬움', normal: '보통', hard: '어려움', survivalist: '생존 전문가' };
 
 export interface StatusEntry {
   id: StatusId;

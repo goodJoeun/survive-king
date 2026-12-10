@@ -403,7 +403,7 @@ function tryGenerate(seed: string, attempt: number, difficulty: Difficulty): Shi
   for (let i = 0; i < W * H; i++) if (walk(i) && !reach.has(i)) return null;
 
   // 물건 배치
-  const count = difficulty === 'easy' ? rng.int(28, 30) : difficulty === 'hard' ? rng.int(22, 25) : rng.int(25, 28);
+  const count = difficulty === 'easy' ? rng.int(28, 30) : difficulty === 'hard' ? rng.int(22, 25) : difficulty === 'survivalist' ? rng.int(19, 21) : rng.int(25, 28);
   const itemIds = chooseItems(rng, count);
   const floorItems: FloorItem[] = [];
   let uid = 1;

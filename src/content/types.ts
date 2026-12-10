@@ -107,7 +107,7 @@ export type RuleId =
   | 'watch';
 
 export type JobId = 'office' | 'chef' | 'reservist';
-export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'survivalist';
 export type CompanionTemplate = 'generic' | 'crew' | 'cook' | 'expert' | 'hermit';
 
 export interface ItemDef {

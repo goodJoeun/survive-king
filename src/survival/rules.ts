@@ -1171,7 +1171,7 @@ export function rollCheck(ctx: Ctx, chance: number, label: string): CheckResult 
   if (result === 'fumble') {
     const lastFumble = s.flags.lastFumbleDay;
     const cooling = lastFumble !== undefined && s.day - lastFumble < BALANCE.fumbleCooldown;
-    if (s.day <= BALANCE.graceDays || cooling) result = 'fail';
+    if (s.day <= bal(s).graceDays || cooling) result = 'fail';
     else s.flags.lastFumbleDay = s.day;
   }
   s.flags.failStreak = result === 'ok' || result === 'crit' ? 0 : (s.flags.failStreak ?? 0) + 1;

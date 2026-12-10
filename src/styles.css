@@ -524,6 +524,8 @@ body:has(.title-screen) { background: #163f43; transition: none; }
   border-radius: 9px;
   cursor: pointer;
   font-weight: 700;
+  /* 좁은 화면에서 '생존 전문가'가 '생존 / 전문가'로, 낱말 사이에서만 줄을 바꾼다 */
+  word-break: keep-all;
 }
 .seg-btn.selected {
   background: var(--ink);

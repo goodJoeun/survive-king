@@ -30,6 +30,7 @@ const DIFFS: { id: Difficulty; name: string; desc: string; peek: number }[] = [
   { id: 'easy', name: '쉬움', desc: '둘러보기 20초 · 물건 많음 · 너그러운 섬', peek: 20 },
   { id: 'normal', name: '보통', desc: '둘러보기 10초 · 날이 갈수록 거칠어지는 섬', peek: 10 },
   { id: 'hard', name: '어려움', desc: '둘러보기 없음 · 물건 적음 · 물이 귀하고 매서운 섬 (숙련자도 절반만 돌아온다)', peek: 0 },
+  { id: 'survivalist', name: '생존 전문가', desc: '둘러보기 없음 · 물건 아주 적음 · 배가 더 빨리 잠기는 메마른 섬 (전문가도 운이 따라야 돌아온다)', peek: 0 },
 ];
 
 /** 테스트용 도구는 플레이어에게 보이지 않는다: 개발 서버이거나 주소에 ?debug 를 붙였을 때만 */
