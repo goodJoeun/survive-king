@@ -305,13 +305,14 @@
   cat: D
   prop: ship
   title: 구조선 도착
-  text: 구조선이다. 진짜다. 선원들이 모래를 밟고 걸어온다. 그런데 구명정 자리가 부족하다. 이 섬에서 고르는 마지막 선택이다.
+  text: 구조선이다. 진짜다. 선원들이 모래를 밟고 걸어온다. 구명정은 작아서 여럿이 타기엔 빠듯하다. 이 섬에서 고르는 마지막 선택이다.
   tone: good
   time: morning
   trigger: true
   choices:
+    # 자리가 모자란 것은 셋 이상일 때뿐이다: 혼자거나 둘이면 그냥 탄다
     - label: 모두 탄다
-      need: { any: [{ people: 2 }, { pet: any }] }
+      need: { people: 3 }
       check: { base: 50, kind: luck, mods: [{ prep: ship.float, add: 45 }, { prep: ship.pack, add: 8 }] }
       ok:
         text: 다 같이 끼여 앉았다. 구명정이 가라앉을 듯 말 듯 출발했다. 아무도 남지 않았다.
@@ -320,12 +321,12 @@
         text: 정원 초과. 결국 한 명이 다음 배를 기다리기로 했다. 그 사람이 손을 흔들었다.
         fx: [{ leave: random, how: stayed }, { mental: -10 }, { ending: rescue }]
     - label: 금화 상자를 두고 모두 탄다
-      need: { people: 2, res: { gold: 20 } }
+      need: { people: 3, res: { gold: 20 } }
       out:
         text: 상자 자리에 사람을 태웠다. 해변에 남은 상자가 점점 작아졌다. 주머니에 남은 몇 닢이 유난히 무겁다.
         fx: [{ res: { gold: -25 } }, { flag: treasureLeft }, { mental: 5 }, { moment: 금화 상자 대신 동료를 태웠다 }, { ending: rescue }]
     - label: 한 사람이 남아야 한다
-      need: { people: 2 }
+      need: { people: 3 }
       out:
         text: 자리를 세고, 사람을 세고, 다시 자리를 셌다. 하나가 모자랐다. 다들 바닥을 봤다.
         fx: [{ chain: D8B, delay: 0 }]
@@ -339,6 +340,7 @@
         text: 들켰다. 선원이 녀석을 안고 놓아주지 않았다. 어쨌든 같이 가는 건 같다.
         fx: [{ ending: rescue }]
     - label: 탄다
+      need: { peopleMax: 2 }
       out:
         text: 구명정에 올랐다. 섬이 점점 작아졌다.
         fx: [{ ending: rescue }]

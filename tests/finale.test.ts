@@ -156,6 +156,22 @@ describe('배', () => {
     s.arcs!.ship!.done = ['float'];
     expect(computeChance(makeCtx(s), all.check!).chance).toBeGreaterThan(85);
   });
+
+  it('구명정 자리가 모자란 것은 셋 이상일 때뿐이고, 그때는 그냥 탈 수 없다', () => {
+    const labels = (n: number) => {
+      const s = run();
+      for (let i = 1; i < n; i++) s.people.push({ ...mate(), id: `m${i}` });
+      return content.eventMap['D8'].choices.filter((c) => !c.need || evalCond(makeCtx(s), c.need)).map((c) => c.label);
+    };
+    for (const n of [1, 2]) {
+      expect(labels(n)).toContain('탄다');
+      expect(labels(n)).not.toContain('한 사람이 남아야 한다');
+      expect(labels(n)).not.toContain('모두 탄다');
+    }
+    expect(labels(3)).toContain('모두 탄다');
+    expect(labels(3)).toContain('한 사람이 남아야 한다');
+    expect(labels(3)).not.toContain('탄다');
+  });
 });
 
 describe('수색 단서와 국면', () => {
