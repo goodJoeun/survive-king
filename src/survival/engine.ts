@@ -1085,13 +1085,17 @@ function portionsFor(gauge: number, restore: number, drain: number, available: n
   return n;
 }
 
+/**
+ * 기본 배분: 가장 굶주린 사람부터. 다만 주인공이 쓰러지면 판이 끝나므로,
+ * 몸이 위태로운 주인공은 물·식량을 맨 먼저 받는다.
+ */
 export function defaultAllocation(s: RunState): Allocation {
   const alloc: Allocation = { food: {}, water: {} };
   let food = foodSupply(s);
   let water = s.res.water;
   const fr = foodRestore(s);
-  // 가장 굶주린 사람부터
-  const order = [...s.people].sort((a, b) => a.hunger + a.thirst - (b.hunger + b.thirst));
+  const need = (m: Person) => m.hunger + m.thirst - (m.isPlayer && m.health <= BALANCE.allocPlayerFirstHp ? 1000 : 0);
+  const order = [...s.people].sort((a, b) => need(a) - need(b));
   for (const m of order) {
     const f = portionsFor(m.hunger, fr, expectedDrain(s, 'food'), food);
     alloc.food[m.id] = f;
@@ -1104,6 +1108,18 @@ export function defaultAllocation(s: RunState): Allocation {
     alloc.food.pet = s.pet.hunger < 60 && food > 0 ? 1 : 0;
   }
   return alloc;
+}
+
+/**
+ * 물이 사람 수만큼도 없는데 물 구하러 가는 동료가 없으면, 맡길 만한 사람을 짚어 준다 (나를 돕던 사람부터).
+ * 아침 배분 화면에서 한 번 눌러 맡길 수 있게 한다.
+ */
+export function waterJobHint(s: RunState): Person | null {
+  const mates = companions(s);
+  if (!mates.length || s.res.water >= s.people.length) return null;
+  const jobOf = (m: Person) => s.jobs?.[m.id] ?? 'help';
+  if (mates.some((m) => jobOf(m) === 'water')) return null;
+  return mates.find((m) => jobOf(m) === 'help') ?? mates.find((m) => jobOf(m) !== 'rest') ?? null;
 }
 
 /** 옛 세이브(true/false)도 몫 수로 읽는다 */

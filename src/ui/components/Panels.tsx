@@ -43,6 +43,7 @@ import {
   portions,
   rawEating,
   setCompanionJob,
+  waterJobHint,
   usableItems,
 } from '../../survival/engine';
 import { petPresent } from '../../survival/rules';
@@ -264,6 +265,27 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
       {run.people.length > 1 && (
         <div className="jobs">
           <h4 className="jobs-title">동료에게 오늘 일 맡기기</h4>
+          {(() => {
+            const who = waterJobHint(run);
+            if (!who) return null;
+            return (
+              <p className="water-hint">
+                <ItemIcon id="resource_water" size={20} />
+                <span>
+                  <b>물이 사람 수보다 적다.</b> 물 구하러 가는 사람이 없다.{' '}
+                  <button
+                    className="btn btn-small"
+                    onClick={() => {
+                      play('click');
+                      onChange(setCompanionJob(run, who.id, 'water'));
+                    }}
+                  >
+                    {who.name}에게 물 구하기 맡기기
+                  </button>
+                </span>
+              </p>
+            );
+          })()}
           {run.people.slice(1).map((m) => {
             const cur = run.jobs?.[m.id] ?? 'help';
             return (

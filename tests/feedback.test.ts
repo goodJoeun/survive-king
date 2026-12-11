@@ -10,6 +10,8 @@ import {
   continueEvent,
   createRun,
   defaultAllocation,
+  setCompanionJob,
+  waterJobHint,
   endActions,
   eventView,
   nextDay,
@@ -49,6 +51,30 @@ describe('배급 (17)', () => {
     expect(player(next).hunger).toBe(11 + 2 * bal(s).foodRestore);
     expect(next.res.food).toBe(3);
     expect(next.res.water).toBe(5);
+  });
+
+  it('몸이 위태로운 주인공은 기본 배분에서 물을 맨 먼저 받는다', () => {
+    const s = run();
+    s.weather = 'sunny';
+    s.people.push({ ...player(s), id: 'a', name: '가', isPlayer: false });
+    player(s).thirst = 3;
+    s.people[1].thirst = 0;
+    s.res.water = 1;
+    // 몸이 멀쩡하면 더 마른 사람이 먼저다
+    expect(defaultAllocation(s).water).toEqual({ p: 0, a: 1 });
+    player(s).health = 11;
+    expect(defaultAllocation(s).water).toEqual({ p: 1, a: 0 });
+  });
+
+  it('물이 사람 수보다 적은데 물 구하는 동료가 없으면 맡길 사람을 짚어 준다', () => {
+    const s = run();
+    expect(waterJobHint(s)).toBeNull(); // 혼자면 맡길 사람이 없다
+    s.people.push({ ...player(s), id: 'a', name: '가', isPlayer: false }, { ...player(s), id: 'b', name: '나', isPlayer: false });
+    s.res.water = 1;
+    expect(waterJobHint(s)?.id).toBe('a');
+    expect(waterJobHint(setCompanionJob(s, 'a', 'water'))).toBeNull();
+    s.res.water = 3;
+    expect(waterJobHint(s)).toBeNull();
   });
 
   it('옛 저장의 참/거짓 배급도 읽는다', () => {

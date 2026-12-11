@@ -73,6 +73,7 @@ export const BALANCE = {
   checkMin: 5,
   checkMax: 95,
   critRange: 5, // 굴림 0~4: 대성공
+  allocPlayerFirstHp: 35, // 주인공 체력이 이 아래면 기본 배분에서 물·식량을 맨 먼저 받는다
   fumbleFrom: 95, // 굴림 95~99: 대실패
   charmFumbleFrom: 97,
   cursedFumbleFrom: 90,
