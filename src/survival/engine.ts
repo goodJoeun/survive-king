@@ -265,6 +265,7 @@ function startDay(s: RunState, first = false): void {
   s.forcedWeather = undefined;
   // 대태풍이 오는 날은 하늘도 안다
   if (s.arcs?.storm && s.arcs.storm.due <= s.day) s.weather = 'storm';
+  s.flags.rainToday = s.weather === 'rain' || s.weather === 'storm' ? 1 : 0;
   syncArcs(s);
   s.today = [];
   s.flags.labor = 0;
@@ -1164,6 +1165,27 @@ export function waterJobHint(s: RunState): Person | null {
   return mates.find((m) => jobOf(m) === 'help') ?? mates.find((m) => jobOf(m) !== 'rest') ?? null;
 }
 
+/**
+ * 오늘 밤 빗물받이에 고일 물. 낮에 비가 그쳤어도 내린 만큼은 고인다
+ * (종일 비 2, 폭풍 1 — 바람에 쏟긴다, 오다 그친 비 1. 냄비 +1, 물통 두 배).
+ */
+export function rainCatch(s: RunState): number {
+  if (!s.facilities.includes('rain_catcher')) return 0;
+  const now = s.weather === 'rain' || s.weather === 'storm';
+  if (!now && !s.flags.rainToday) return 0;
+  let w = s.weather === 'rain' ? 2 : 1;
+  if (hasItem(s, 'pot')) w += 1;
+  if (hasItem(s, 'water_jug')) w *= 2;
+  return w;
+}
+
+/** 아침 예보에 덧붙이는 빗물 안내: 빗물받이가 있을 때만 물이 생긴다 */
+export function rainHint(s: RunState): string | null {
+  if (s.weather !== 'rain' && s.weather !== 'storm') return null;
+  const n = rainCatch(s);
+  return n > 0 ? `오늘 밤 빗물받이에 물이 ${n}쯤 고인다.` : '빗물받이가 없어 빗물을 받지 못한다 (건설: 자재 2).';
+}
+
 /** 옛 세이브(true/false)도 몫 수로 읽는다 */
 export function portions(v: number | boolean | undefined): number {
   return typeof v === 'boolean' ? (v ? 1 : 0) : (v ?? 0);
@@ -1719,11 +1741,10 @@ function runNight(ctx: Ctx): void {
   }
 
   // 시설 생산
-  if ((s.weather === 'rain' || s.weather === 'storm') && s.facilities.includes('rain_catcher')) {
-    let w = s.weather === 'rain' ? 2 : 1;
-    if (hasItem(s, 'pot')) w += 1;
-    if (hasItem(s, 'water_jug')) w *= 2;
-    changeRes(ctx, 'water', w);
+  const rain = rainCatch(s);
+  if (rain > 0) {
+    changeRes(ctx, 'water', rain);
+    addLine(s, `🪣 빗물받이에 빗물이 고였다 (물 +${rain}).`, 'bonus');
   }
   if (s.facilities.includes('garden') && s.gardenDay !== undefined && s.day - s.gardenDay >= BALANCE.gardenDays) {
     const n = rng.int(1, 4);
@@ -1771,7 +1792,7 @@ function runNight(ctx: Ctx): void {
     if (charged.length) perk('solar_charger', `햇볕에 ${charged.join('·')} 1칸 충전`);
   }
   // 거름망이 된 방수포·냄비: 빗물받이 보탬
-  if ((s.weather === 'rain' || s.weather === 'storm') && s.facilities.includes('rain_catcher')) {
+  if (rainCatch(s) > 0) {
     if (hasItem(s, 'pot')) perk('pot', '냄비로 빗물 +1');
     if (hasItem(s, 'water_jug')) perk('water_jug', '물통에 빗물 두 배');
   }

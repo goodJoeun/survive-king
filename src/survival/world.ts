@@ -305,7 +305,7 @@ export const WEATHER_SHIFTS: Record<Weather, [Weather, number, number, number, s
 export const WEATHER_HINT: Record<Weather, string> = {
   sunny: '해가 쨍하다. 손거울 신호가 잘 보인다.',
   cloudy: '선선하다. 일하기 좋은 날.',
-  rain: '길이 미끄럽다 (숲길 +25%). 밖에서 일하면 옷이 젖어 체온이 떨어진다. 목은 덜 마르고, 빗물받이가 찬다.',
+  rain: '길이 미끄럽다 (숲길 +25%). 밖에서 일하면 옷이 젖어 체온이 떨어진다. 목은 덜 마른다.',
   storm: '비바람 속 이동은 1.5배, 갯바위 길은 위험하다. 흠뻑 젖고 밤이 매섭게 춥다 — 지붕이 없으면 동굴이라도 찾자.',
   hot: '땡볕. 목이 1.6배 빨리 마른다. 한낮에 힘든 일을 하면 쓰러질 수 있다.',
   fog: '앞이 안 보인다. 숲길 +35%, 탐험이 어렵고 신호는 소용없다. 축축한 밤이라 으슬으슬하다.',

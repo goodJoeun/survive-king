@@ -217,6 +217,7 @@ export function passTime(ctx: Ctx, minutes: number, effort: Effort): void {
     const to = WEATHERS[s.flags.wxTo ?? 0];
     const shift = WEATHER_SHIFTS[s.weather].find(([w]) => w === to);
     s.weather = to;
+    if (to === 'rain' || to === 'storm') s.flags.rainToday = 1;
     s.page.weatherLater = to;
     delete s.flags.wxAt;
     delete s.flags.wxTo;

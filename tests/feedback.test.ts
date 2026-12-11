@@ -12,6 +12,8 @@ import {
   defaultAllocation,
   setCompanionJob,
   waterJobHint,
+  rainCatch,
+  rainHint,
   endActions,
   eventView,
   nextDay,
@@ -104,6 +106,22 @@ describe('배급 (17)', () => {
     const after = performAction(s, rest.kind, rest.arg).state;
     expect(player(after).statuses.some((x) => x.id === 'heatstroke')).toBe(false);
     expect(after.skipNext).toBe(0);
+  });
+
+  it('낮에 그친 비도 빗물받이에는 고이고, 아침 안내는 빗물받이가 있을 때만 물을 약속한다', () => {
+    const s = run();
+    s.weather = 'rain';
+    s.flags.rainToday = 1;
+    expect(rainCatch(s)).toBe(0);
+    expect(rainHint(s)).toMatch(/빗물받이가 없어/);
+    s.facilities.push('rain_catcher');
+    expect(rainCatch(s)).toBe(2);
+    expect(rainHint(s)).toMatch(/물이 2쯤 고인다/);
+    s.weather = 'cloudy'; // 한낮에 그쳤다
+    expect(rainCatch(s)).toBe(1);
+    expect(rainHint(s)).toBeNull();
+    s.flags.rainToday = 0;
+    expect(rainCatch(s)).toBe(0);
   });
 
   it('옛 저장의 참/거짓 배급도 읽는다', () => {

@@ -44,6 +44,7 @@ import {
   rawEating,
   setCompanionJob,
   waterJobHint,
+  rainHint,
   usableItems,
 } from '../../survival/engine';
 import { petPresent } from '../../survival/rules';
@@ -198,7 +199,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
           <span className="fc-weather"><ItemIcon id={WEATHER_ART[run.weather]} size={48} /></span>
           <div>
             <b>오늘의 섬 · {WEATHER_INFO[run.weather].name}</b>
-            <p className="small">{WEATHER_HINT[run.weather]}</p>
+            <p className="small">{WEATHER_HINT[run.weather]}{rainHint(run) ? ` ${rainHint(run)}` : ''}</p>
           </div>
         </div>
         <div className="fc-row">
