@@ -12,6 +12,7 @@ import {
   defaultAllocation,
   setCompanionJob,
   waterJobHint,
+  adviceIsRight,
   rainCatch,
   rainHint,
   endActions,
@@ -144,6 +145,18 @@ describe('배급 (17)', () => {
       }
     }
     expect(hurtAgain).toBe(true);
+  });
+
+  it('전문가의 조언: 같은 말은 그 섬에서 늘 같은 쪽이고, 절반만 맞는다', () => {
+    const n = (content.lines.expert_advice as string[]).length;
+    for (const seed of ['FB', 'VG7N8U', 'X1']) {
+      const truth = Array.from({ length: n }, (_, i) => adviceIsRight(seed, i, n));
+      expect(truth.filter(Boolean).length).toBe(Math.floor(n / 2));
+      expect(Array.from({ length: n }, (_, i) => adviceIsRight(seed, i, n))).toEqual(truth);
+    }
+    // 섬이 다르면 맞는 말도 달라진다
+    const sig = (seed: string) => Array.from({ length: n }, (_, i) => Number(adviceIsRight(seed, i, n))).join('');
+    expect(new Set(['A', 'B', 'C', 'D', 'E', 'F'].map(sig)).size).toBeGreaterThan(1);
   });
 
   it('옛 저장의 참/거짓 배급도 읽는다', () => {

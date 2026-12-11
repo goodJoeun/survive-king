@@ -348,8 +348,13 @@ function startDay(s: RunState, first = false): void {
   // 자칭 생존 전문가의 조언 (절반은 틀린다)
   const expert = companions(s).find((m) => m.template === 'expert');
   if (expert) {
-    const advice = ctx.rng.pick(content.lines.expert_advice as string[]);
-    const right = ctx.rng.chance(0.5);
+    const all = content.lines.expert_advice as string[];
+    let i = all.indexOf(ctx.rng.pick(all));
+    ctx.rng.chance(0.5); // 예전의 맞고 틀림 굴림: 난수 흐름을 그대로 둔다
+    if (i === s.flags.adviceLast) i = (i + 1) % all.length; // 이틀 내리 같은 말은 하지 않는다
+    s.flags.adviceLast = i;
+    const advice = all[i];
+    const right = adviceIsRight(s.seed, i, all.length);
     s.flags.adviceMod = right ? 8 : -8;
     const line = pickLine(ctx, right ? 'night.expert_right' : 'night.expert_wrong', { name: expert.name, advice });
     addLine(s, line, 'bonus');
@@ -1184,6 +1189,22 @@ export function rainHint(s: RunState): string | null {
   if (s.weather !== 'rain' && s.weather !== 'storm') return null;
   const n = rainCatch(s);
   return n > 0 ? `오늘 밤 빗물받이에 물이 ${n}쯤 고인다.` : '빗물받이가 없어 빗물을 받지 못한다 (건설: 자재 2).';
+}
+
+/**
+ * 전문가의 조언은 섬마다 절반이 맞고 절반이 틀리되, 같은 말은 그 섬에서 늘 같은 쪽이다
+ * (어제 틀렸던 말이 오늘 맞으면 조언이 아니라 동전 던지기다).
+ */
+export function adviceIsRight(seed: string, index: number, total: number): boolean {
+  const score = (i: number) => {
+    let h = 2166136261;
+    for (const c of `${seed}#advice${i}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return (h >>> 0) + i / 1000;
+  };
+  const mine = score(index);
+  let below = 0;
+  for (let i = 0; i < total; i++) if (i !== index && score(i) < mine) below++;
+  return below < Math.floor(total / 2);
 }
 
 /** 옛 세이브(true/false)도 몫 수로 읽는다 */
