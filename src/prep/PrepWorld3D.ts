@@ -40,6 +40,11 @@ const RADIUS = 0.27;
 const REACH = 0.62;
 const ITEM_REACH = 0.62;
 const LADDER_REACH = 0.72;
+/** 화살표로 사다리 타기: 사다리 가운데에서 이만큼 안이면 붙잡는다, 이만큼 안이면 사다리 쪽으로 끌어 준다 */
+const GRAB_X = 0.6;
+const PULL_X = 0.8;
+/** 화면 안쪽(↑)으로 이만큼 이상 밀고 있어야 사다리로 들어가는 것으로 본다 (↑+옆 대각선 포함) */
+const PUSH_IN = -0.55;
 const PLAYER_TOP = 1.56;
 const FOV = 32;
 const PEEK_PITCH = 0.12;
@@ -649,6 +654,8 @@ class PrepWorld3D implements PrepRenderer {
   private stepDist = 0;
   private wasClimbing = false;
   private exitLeft = 0;
+  /** 방금 탄 사다리 x: ↑를 계속 누른 채 내리자마자 되돌아 타지 않게, 손을 떼거나 비켜설 때까지 잠근다 */
+  private ladderLatch: number | null = null;
   private auto: Auto | null = null;
   private feetY = 0;
 
@@ -1603,6 +1610,7 @@ class PrepWorld3D implements PrepRenderer {
       sim.focus = null;
       this.auto = this.auto?.act?.type === 'ladder' ? null : this.auto;
       this.wasClimbing = true;
+      this.ladderLatch = sim.px;
       return;
     }
     this.feetY = floorY(sim.deck);
@@ -1627,7 +1635,12 @@ class PrepWorld3D implements PrepRenderer {
     if (sim.heldDir) this.auto = null;
     if (canWalk) {
       want = this.held();
-      if (want) want = this.doorAssist(dv, want);
+      if (!want || want.z > PUSH_IN || (this.ladderLatch !== null && Math.abs(this.px - this.ladderLatch - 0.5) > 0.9)) this.ladderLatch = null;
+      if (want && this.arrowClimb(dv, want)) {
+        this.vx = this.vz = 0;
+        return;
+      }
+      if (want) want = this.doorAssist(dv, this.ladderPull(dv, want));
       else if (this.auto) want = this.followAuto(dt);
     } else if (sim.searching || sim.openFid !== null || sim.pendingSwap || sim.confirmBoard) {
       this.auto = null;
@@ -1658,6 +1671,44 @@ class PrepWorld3D implements PrepRenderer {
     }
     this.syncTile();
     if (canWalk) this.pickFocus(dv);
+  }
+
+  /**
+   * 화살표만으로 사다리 타기: 사다리 앞에서 ↑(화면 안쪽)로 밀면 오르고, 바닥 구멍 쪽으로 밀어 들어가면 내려간다.
+   * 사다리와 구멍은 둘 다 방 뒷벽에 붙어 있어서 '그쪽으로 걸어 들어간다'가 곧 ↑다.
+   */
+  private arrowClimb(dv: DeckView, want: { x: number; z: number }): boolean {
+    if (want.z > PUSH_IN) return false;
+    const sim = this.sim;
+    for (const l of sim.layout.ladders) {
+      const up = l.bottom === dv.d;
+      if (!up && l.top !== dv.d) continue;
+      if (Math.abs(l.x + 0.5 - this.px) > GRAB_X) continue;
+      // 오르는 사다리는 발판 앞, 내려가는 구멍은 난간 입구에 닿으면
+      if (this.pz > (up ? LOW_ACCESS_Z + 0.1 : HATCH_Z1 + RADIUS + 0.09)) continue;
+      if (this.ladderLatch === l.x || !sim.ladderDirAt(l.x)) return false;
+      // 한 번만 시도한다: 잠긴 층이라 못 내려가도 같은 말을 되풀이하지 않게
+      this.ladderLatch = l.x;
+      this.auto = null;
+      sim.focus = { type: 'ladder', x: l.x };
+      sim.interact();
+      return sim.path.length > 0;
+    }
+    return false;
+  }
+
+  /** ↑만 누르고 있을 때 사다리 칸에 조금 비껴 서 있으면 사다리 쪽으로 끌어 준다 (옆 벽에 부딪혀 서지 않게) */
+  private ladderPull(dv: DeckView, want: { x: number; z: number }): { x: number; z: number } {
+    if (want.z > PUSH_IN || Math.abs(want.x) > 0.25) return want;
+    for (const l of this.sim.layout.ladders) {
+      if (l.bottom !== dv.d && l.top !== dv.d) continue;
+      const dx = l.x + 0.5 - this.px;
+      if (Math.abs(dx) > PULL_X || Math.abs(dx) < 0.05) continue;
+      const x = clamp(dx * 2.2, -0.8, 0.8);
+      const n = Math.hypot(x, want.z);
+      return { x: x / n, z: want.z / n };
+    }
+    return want;
   }
 
   /**

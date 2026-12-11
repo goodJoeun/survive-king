@@ -97,6 +97,8 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
   const gfx = useGraphicsMode();
   const gfxRec = recommendedMode();
   const can3d = canUse3D();
+  // 3D 입체는 앞뒤로도 걷고, 사다리는 그쪽으로 밀어 탄다: 조작 안내가 다르다
+  const free3d = gfx === '3d' && can3d;
   const fast = fast3D();
   // 진행 중인 판이 있으면 시작 버튼을 한 번 더 묻는다: 무엇이 지워지는지 보여 주고 이어 하기도 고를 수 있게
   const [replacing, setReplacing] = useState(false);
@@ -279,7 +281,15 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
                     <span className="keys">조이스틱</span>누른 채 밀면 걷는다 (떼지 않고 방향을 바꿔도 된다)
                   </li>
                   <li>
-                    <span className="keys">비스듬히</span>걷다가 사다리를 탄다
+                    {free3d ? (
+                      <>
+                        <span className="keys">사다리 쪽으로</span>밀면 오르내린다
+                      </>
+                    ) : (
+                      <>
+                        <span className="keys">비스듬히</span>걷다가 사다리를 탄다
+                      </>
+                    )}
                   </li>
                   <li>
                     <span className="keys">
@@ -293,26 +303,52 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
                 </>
               ) : (
                 <>
-                  <li>
-                    <span className="keys">
-                      <kbd>←</kbd>
-                      <kbd>→</kbd>
-                      <span className="or">/</span>
-                      <kbd>A</kbd>
-                      <kbd>D</kbd>
-                    </span>
-                    걷기 (화면을 눌러도 걸어간다)
-                  </li>
-                  <li>
-                    <span className="keys">
-                      <kbd>↑</kbd>
-                      <kbd>↓</kbd>
-                      <span className="or">/</span>
-                      <kbd>W</kbd>
-                      <kbd>S</kbd>
-                    </span>
-                    사다리 오르내리기
-                  </li>
+                  {free3d ? (
+                    <>
+                      <li>
+                        <span className="keys">
+                          <kbd>←</kbd>
+                          <kbd>↑</kbd>
+                          <kbd>↓</kbd>
+                          <kbd>→</kbd>
+                          <span className="or">/</span>
+                          <kbd>WASD</kbd>
+                        </span>
+                        걷기 (화면을 눌러도 걸어간다)
+                      </li>
+                      <li>
+                        <span className="keys">
+                          <kbd>↑</kbd>
+                          <span className="or">/</span>
+                          <kbd>W</kbd>
+                        </span>
+                        사다리 쪽으로 밀면 오르내린다
+                      </li>
+                    </>
+                  ) : (
+                    <>
+                      <li>
+                        <span className="keys">
+                          <kbd>←</kbd>
+                          <kbd>→</kbd>
+                          <span className="or">/</span>
+                          <kbd>A</kbd>
+                          <kbd>D</kbd>
+                        </span>
+                        걷기 (화면을 눌러도 걸어간다)
+                      </li>
+                      <li>
+                        <span className="keys">
+                          <kbd>↑</kbd>
+                          <kbd>↓</kbd>
+                          <span className="or">/</span>
+                          <kbd>W</kbd>
+                          <kbd>S</kbd>
+                        </span>
+                        사다리 오르내리기
+                      </li>
+                    </>
+                  )}
                   <li>
                     <span className="keys">
                       <kbd>Space</kbd>

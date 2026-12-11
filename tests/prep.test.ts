@@ -363,7 +363,7 @@ describe('3D 입체 화면 (자유 이동)', () => {
     const l = sim.layout.ladders.find((x) => x.bottom === sim.deck)!;
     const { head } = ladderEnds(l);
     sim.focus = { type: 'ladder', x: l.x };
-    expect(sim.contextAction()).toMatchObject({ kind: 'climb', label: '사다리 오르기 ↑' });
+    expect(sim.contextAction()).toMatchObject({ kind: 'climb', label: '사다리 오르기' });
     sim.interact();
     expect(sim.freeCanWalk()).toBe(false);
     sim.update(0.1);

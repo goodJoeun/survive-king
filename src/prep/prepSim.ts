@@ -743,8 +743,9 @@ export class PrepSim {
       const f = this.layout.furniture.find((x) => x.fid === fc.fid);
       return f ? this.furnitureAction(f, sunk) : { kind: 'none', label: '' };
     }
+    // 3D에서는 사다리·구멍 모두 ↑(그쪽으로 걸어 들어가기)로 탄다: 화살표는 화면(PrepScreen)이 붙인다
     const ld = this.ladderDirAt(fc.x);
-    return ld ? { kind: 'climb', label: ld === 'up' ? '사다리 오르기 ↑' : '사다리 내려가기 ↓' } : { kind: 'none', label: '' };
+    return ld ? { kind: 'climb', label: ld === 'up' ? '사다리 오르기' : '사다리 내려가기' } : { kind: 'none', label: '' };
   }
 
   /** 이 층 걷는 줄의 x에서 사다리를 탈 수 있는 방향 */

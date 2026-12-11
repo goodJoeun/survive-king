@@ -355,7 +355,9 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
 
   // ── 대화창 내용 ──
   const ctxAction = sim.contextAction();
-  const ctxPrompt = `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : touch ? '  —  Ⓐ' : '  —  Space'}`;
+  // 3D(자유 이동)의 사다리는 ↑로 걸어 들어가기만 해도 탄다: 결정 키보다 먼저 알려 준다
+  const freeClimb = sim.free && ctxAction.kind === 'climb';
+  const ctxPrompt = `${ctxAction.label}${ctxAction.kind === 'empty' ? '' : freeClimb ? (touch ? '  —  ↑ 또는 Ⓐ' : '  —  ↑ 또는 Space') : touch ? '  —  Ⓐ' : '  —  Space'}`;
   let dialog: Dialog | null = null;
   if (menu && !menu.hideBox) {
     const hl = menu.items[cur]?.desc;
@@ -598,12 +600,25 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
           </div>
         </div>
         <div className="keys-help">
-          <span>
-            <kbd>←→</kbd> 이동
-          </span>
-          <span>
-            <kbd>↑↓</kbd> 사다리
-          </span>
+          {sim.free ? (
+            <>
+              <span>
+                <kbd>←↑↓→</kbd> 이동
+              </span>
+              <span>
+                <kbd>↑</kbd> 사다리 타기
+              </span>
+            </>
+          ) : (
+            <>
+              <span>
+                <kbd>←→</kbd> 이동
+              </span>
+              <span>
+                <kbd>↑↓</kbd> 사다리
+              </span>
+            </>
+          )}
           <span>
             <kbd>Space</kbd>
             <kbd>Z</kbd> 결정·뒤지기
