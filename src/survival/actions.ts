@@ -25,6 +25,7 @@ import {
   computeChance,
   creditItem,
   type Ctx,
+  coolDown,
   cureStatus,
   evalCond,
   expelCompanion,
@@ -714,7 +715,7 @@ const TASKS: TaskDef[] = [
       const hot = s.weather === 'hot' || s.weather === 'sunny';
       changeGauge(ctx, player(s), 'mental', hot ? 10 : 6);
       changeGauge(ctx, player(s), 'warmth', hot ? -6 : -20);
-      if (hot) cureStatus(ctx, player(s), 'heatstroke');
+      if (hot) coolDown(ctx);
       return hot ? '물줄기 아래 서서 비명을 질렀다. 즐거운 비명이었다. 묵은 때와 묵은 걱정이 같이 흘러갔다.' : '씻기는 씻었다. 이가 부딪치는 소리가 폭포 소리보다 컸다.';
     },
   },
@@ -2071,7 +2072,7 @@ function doRest(ctx: Ctx, kind: 'nap' | 'long' | 'shade' | 'tend' | 'fire', repo
   }
   changeGauge(ctx, p, 'health', Math.round(heal * scale));
   changeGauge(ctx, p, 'mental', Math.round(BALANCE.restMental * scale));
-  cureStatus(ctx, p, 'heatstroke');
+  coolDown(ctx);
   const infected = p.statuses.some((st) => st.id === 'infection');
   if (infected && ctx.rng.chance(BALANCE.restInfectionCure)) {
     cureStatus(ctx, p, 'infection');

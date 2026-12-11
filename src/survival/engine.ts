@@ -318,8 +318,12 @@ function startDay(s: RunState, first = false): void {
     addLine(s, '야근 체질 발동. 오늘은 해가 져도 한 시간 반은 더 버틸 수 있다.', 'bonus');
     s.alerts.push('🧑‍💼 회사원 특성 「야근 체질」 발동! 오늘은 해가 져도 한 시간 반 더 움직인다');
   }
-  if (s.skipNext > 0) addLine(s, `몸이 말을 듣지 않아 ${fmtClock(start)}이 되어서야 겨우 일어났다.`, 'alert');
+  if (s.skipNext > 0) {
+    const why = s.flags.heatSkip ? '어제 더위를 먹은 탓에 ' : '';
+    addLine(s, `${why}몸이 말을 듣지 않아 ${fmtClock(start)}이 되어서야 겨우 일어났다.`, 'alert');
+  }
   s.skipNext = 0;
+  s.flags.heatSkip = 0;
   const p = player(s);
   // 일사병은 그날 밤에 낫지만 skipNext(2 = 여섯 시간)로 다음 날 낮 12시 반까지 누워 있게 된다
   if (p.statuses.some((st) => st.id === 'poisoning')) {
@@ -630,6 +634,14 @@ function timeTags(ch: ChoiceDef): string[] {
   return tags;
 }
 
+/** 실패하면 일사병: 내일 반나절이 걸린 도박임을 고르기 전에 알린다 */
+function heatTags(ch: ChoiceDef): string[] {
+  const hit = (o: Outcome | undefined) => !!o?.fx?.some((x) => x.status === 'heatstroke');
+  if (hit(ch.out)) return ['🥵 일사병 — 내일 한낮까지 못 일어난다'];
+  if (hit(ch.fail)) return ['🥵 실패하면 일사병 — 내일 한낮까지 못 일어난다'];
+  return [];
+}
+
 /** 합류하는 사람마다 지닌 재주 — 받아들이기 전에 알 수 있는 만큼만 */
 const JOIN_PERK: Record<string, string> = {
   cook: '🍳 한 끼가 더 든든해진다',
@@ -761,7 +773,7 @@ export function eventView(s: RunState): EventView | null {
       if (why.short) v.disabled = why.short;
     }
     // 라벨에 이미 '(오늘 다섯 시간)'처럼 적혀 있으면 겹쳐 쓰지 않는다
-    const tags = [...(/\((오늘|내일)/.test(v.label) ? [] : timeTags(ch)), ...limitTags(ch), ...joinTags(ch)];
+    const tags = [...(/\((오늘|내일)/.test(v.label) ? [] : timeTags(ch)), ...limitTags(ch), ...joinTags(ch), ...heatTags(ch)];
     if (def.cat === 'U') tags.push(...lossTags(ctx, ch));
     if (tags.length) v.tags = tags;
     if (ch.cost) {

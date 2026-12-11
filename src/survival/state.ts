@@ -701,7 +701,7 @@ export const STATUS_INFO: Record<StatusId, { name: string; emoji: string; desc: 
     name: '일사병',
     emoji: '🥵',
     desc: '그날은 힘든 일을 못 하고, 다음 날 낮 12시 반까지 누워 있어야 한다',
-    cure: '캠프에서 푹 쉬거나 하루 지나면 낫는다',
+    cure: '그날 캠프에서 푹 쉬면 낫고 다음 날 늦잠도 없다 · 그냥 자면 하루 지나 낫는다',
   },
   poisoning: { name: '식중독', emoji: '🤢', desc: '이틀간 체력 감소, 아침마다 두 시간 늦게 일어난다', cure: '이틀이면 낫는다 · 푹 쉬면 하루 빨라진다' },
   infection: {

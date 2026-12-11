@@ -87,6 +87,25 @@ describe('배급 (17)', () => {
     expect(tagsOf('F1R', /받아준다/).join(' ')).toMatch(/일손 \+1/);
   });
 
+  it('무더위에 그대로 일하는 선택지는 일사병과 내일 늦잠을 미리 알린다', () => {
+    const v = eventView(atEvent('A2'))!;
+    expect(v.choices.find((c) => /그대로 일한다/.test(c.label))!.tags!.join(' ')).toMatch(/실패하면 일사병 — 내일 한낮까지/);
+    expect((v.choices.find((c) => /그늘에서 쉰다/.test(c.label))!.tags ?? []).join(' ')).not.toMatch(/일사병/);
+  });
+
+  it('일사병은 그날 푹 쉬면 내일 늦잠까지 걷히고, 그냥 자면 한낮에야 일어난다', () => {
+    const s = run();
+    s.phase = 'actions';
+    const ctx = makeCtx(s);
+    addStatus(ctx, player(s), 'heatstroke');
+    expect(s.skipNext).toBe(2);
+    expect(ctx.notes.join(' ')).toMatch(/내일은 한낮이 되어서야/);
+    const rest = listActions(s).flatMap((g) => g.options).find((o) => /푹 쉬기/.test(o.label))!;
+    const after = performAction(s, rest.kind, rest.arg).state;
+    expect(player(after).statuses.some((x) => x.id === 'heatstroke')).toBe(false);
+    expect(after.skipNext).toBe(0);
+  });
+
   it('옛 저장의 참/거짓 배급도 읽는다', () => {
     const s = run();
     s.res.food = 2;

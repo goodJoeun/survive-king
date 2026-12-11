@@ -239,8 +239,24 @@ export function addStatus(ctx: Ctx, person: Person, id: StatusId): void {
     person.statuses.push({ id, days: 0 });
     if (person.isPlayer) ctx.notes.push(`${STATUS_INFO[id].emoji} ${STATUS_INFO[id].name} 상태가 되었다.`);
   }
-  if (id === 'heatstroke' && person.isPlayer) ctx.s.skipNext = Math.max(ctx.s.skipNext, 2);
+  if (id === 'heatstroke' && person.isPlayer && !ctx.s.flags.heatSkip) {
+    const add = Math.max(0, 2 - ctx.s.skipNext);
+    ctx.s.skipNext += add;
+    ctx.s.flags.heatSkip = add; // 오늘 안에 다스리면 내일 늦잠은 없던 일이 된다
+    ctx.notes.push('이대로 자면 내일은 한낮이 되어서야 일어난다. 오늘 캠프에서 푹 쉬면 낫는다.');
+  }
   if (id === 'injury' && person.isPlayer) ctx.s.flags.injuryDays = 0;
+}
+
+/** 낮에 일사병을 다스렸다: 다음 날 늦잠도 함께 걷힌다 */
+export function coolDown(ctx: Ctx): void {
+  const s = ctx.s;
+  const p = player(s);
+  if (!p.statuses.some((st) => st.id === 'heatstroke')) return;
+  cureStatus(ctx, p, 'heatstroke');
+  s.skipNext = Math.max(0, s.skipNext - (s.flags.heatSkip ?? 0));
+  s.flags.heatSkip = 0;
+  ctx.notes.push('🥵 열이 내렸다. 내일은 제시간에 일어날 수 있다.');
 }
 
 export function cureStatus(ctx: Ctx, person: Person, id: StatusId): void {
