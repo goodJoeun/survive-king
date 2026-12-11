@@ -124,6 +124,28 @@ describe('배급 (17)', () => {
     expect(rainCatch(s)).toBe(0);
   });
 
+  it('떨어지는 코코넛: 일주일은 띄우고, 한 번 맞아 본 뒤로는 덜 다치고 더 잘 받는다', () => {
+    const def = content.eventMap.A9;
+    expect(def.repeat).toBeGreaterThanOrEqual(7);
+    expect(def.textAlt?.length).toBeGreaterThanOrEqual(2);
+    const first = eventView(atEvent('A9'))!.choices[0].odds!.chance;
+    const hit = atEvent('A9');
+    hit.flags.coconutHit = 1;
+    expect(eventView(hit)!.choices[0].odds!.chance).toBeGreaterThan(first);
+    // 두 번째로 맞을 때는 부상이 아니라 멍이다
+    let hurtAgain = false;
+    for (let i = 0; i < 40 && !hurtAgain; i++) {
+      const s = atEvent('A9', [], `CO${i}`);
+      s.flags.coconutHit = 1;
+      const r = chooseOption(s, 0);
+      if (r.current?.resolved?.check?.result === 'fail') {
+        hurtAgain = true;
+        expect(player(r).statuses.some((x) => x.id === 'injury')).toBe(false);
+      }
+    }
+    expect(hurtAgain).toBe(true);
+  });
+
   it('옛 저장의 참/거짓 배급도 읽는다', () => {
     const s = run();
     s.res.food = 2;
