@@ -86,12 +86,13 @@ export default function MobileNav({ run, view, knownRecipes, onView, onBag, onCr
     warn: warns.length > 0,
     aria: warns.length ? `${bodyName} — ${warns.join(', ')}` : undefined,
   });
-  if (arcs.length) {
+  // 국면이 없어도 목표 탭은 있다: 40일 버티기와 개인 목표
+  if (!run.voyage) {
     items.push({
       id: 'goal',
       label: '목표',
       icon: <ItemIcon id="ui-target" size={24} />,
-      badge: left === null ? `${arcs.length}` : left <= 0 ? '오늘' : `D-${left}`,
+      badge: !arcs.length ? undefined : left === null ? `${arcs.length}` : left <= 0 ? '오늘' : `D-${left}`,
       hot: left !== null && left <= 1,
     });
   }

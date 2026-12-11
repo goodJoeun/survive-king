@@ -4781,3 +4781,61 @@ input { caret-color: var(--teal2); }
 .ending-bag .bag-slot small {
   word-break: keep-all;
 }
+
+/* 엔딩: 다음 판을 위한 한마디 (사망 결말일수록 구체적으로) */
+.next-tips {
+  margin-bottom: 16px;
+}
+.next-tips ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.next-tips li {
+  padding: 8px 12px 8px 34px;
+  position: relative;
+  background: #fff8e2;
+  border: var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.next-tips li::before {
+  content: '→';
+  position: absolute;
+  left: 12px;
+  font-weight: 700;
+  color: #b4532a;
+}
+
+/* 위쪽 작은 막대: 낮아지면 숫자, 위독하면 빨간 칸 */
+.gauge.compact .gauge-badge {
+  width: auto;
+  min-width: 18px;
+  padding: 0 3px;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 15px;
+  text-align: center;
+  font-weight: 800;
+}
+.gauge.compact .gauge-badge.low {
+  background: var(--mustard);
+  color: var(--ink);
+}
+.gauge.compact .gauge-badge.crit {
+  background: var(--red);
+  color: #fff;
+}
+.gauge.compact.gauge-crit {
+  border-radius: 8px;
+  background: #ffe1d8;
+  box-shadow: 0 0 0 2px var(--red);
+}
+
+/* 땔감 0 경고: 물 안내와 같은 모양, 불 색 */
+.water-guide.fuel-guide {
+  background: #ffe7d6;
+}

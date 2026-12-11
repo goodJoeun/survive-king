@@ -200,8 +200,15 @@ export function createRun(o: NewRunOptions): RunState {
       if (!def) continue;
       const it = { uid: s.nextUid++, id, fromBag: true, charges: undefined as number | undefined, secret: undefined as number | undefined };
       if (def.charges) it.charges = ctx.rng.int(def.charges[0], def.charges[1]);
-      if (id === 'first_aid' && ctx.rng.chance(0.3)) it.charges = 2; // 열어 보니 절반
-      if (id === 'sunscreen' && ctx.rng.chance(0.3)) it.charges = 2;
+      // 열어 보니 절반: 말없이 줄이지 않고 첫날 일지에 적는다 (도착 화면의 횟수 칩에도 표시)
+      if (id === 'first_aid' && ctx.rng.chance(0.3)) {
+        it.charges = 2;
+        addLine(s, `⛑️ 구급상자를 열어 보니 절반이 비어 있다. 붕대와 소독약은 ${it.charges}번 쓸 만큼뿐이다.`, 'alert');
+      }
+      if (id === 'sunscreen' && ctx.rng.chance(0.3)) {
+        it.charges = 2;
+        addLine(s, `🧴 선크림의 유통기한이 지나 있다. 제대로 듣는 건 ${it.charges}번 바를 만큼뿐이다.`, 'alert');
+      }
       if (id === 'handbag') it.secret = ctx.rng.chance(0.5) ? 1 : 0;
       s.items.push(it);
     }
@@ -937,8 +944,8 @@ export function continueEvent(state: RunState): RunState {
       s.phase = 'actions';
     }
   } else if (s.phase === 'field') {
-    // 현장 사건을 수습하느라 반 시간쯤 흘렀다
-    passTime(ctx, FIELD_EVENT_MINUTES, 1);
+    // 현장 사건을 수습하느라 반 시간쯤 흘렀다 (오늘 시간을 쓰는 선택지면 그 시간에 이미 들어 있다)
+    if (fieldEventSpan(s)[0] <= FIELD_EVENT_MINUTES) passTime(ctx, FIELD_EVENT_MINUTES, 1);
     if (ctx.notes.length) addLine(s, ctx.notes.join(' '), 'alert');
     ctx.notes = [];
     checkDeath(ctx);
@@ -1393,6 +1400,33 @@ function companionsReturn(ctx: Ctx): void {
 
 /** 현장 사건 하나를 겪는 데 드는 시간(분) */
 export const FIELD_EVENT_MINUTES = 30;
+
+/**
+ * 현장 사건에 드는 시간 [가장 짧게, 가장 길게] (분). 고른 뒤면 그 선택지의 시간 하나.
+ * 수습에 반 시간쯤, 오늘 시간을 쓰는 선택지({ actions: -1 })면 그 시간이 전부다 (반 시간을 따로 더하지 않는다)
+ */
+export function fieldEventSpan(s: RunState): [number, number] {
+  const def = s.current && content.eventMap[s.current.id];
+  if (!def) return [FIELD_EVENT_MINUTES, FIELD_EVENT_MINUTES];
+  const lost = (o: Outcome | undefined) => {
+    const e = o?.fx?.find((x) => 'actions' in x);
+    const n = e ? Number(e.actions) : 0;
+    return n < 0 ? -n * 150 : 0;
+  };
+  const choiceSpan = (ch: ChoiceDef) => {
+    const outs = [ch.out, ch.ok, ch.fail, ch.crit, ch.fumble].filter(Boolean) as Outcome[];
+    return outs.length ? outs.map(lost) : [0];
+  };
+  const r = s.current!.resolved;
+  let spans: number[];
+  if (r) {
+    const ch = def.choices[r.choiceIndex];
+    const res = r.check?.result;
+    const o = ch && (ch.out ?? (res === 'crit' ? (ch.crit ?? ch.ok) : res === 'fumble' ? (ch.fumble ?? ch.fail) : res === 'ok' ? ch.ok : ch.fail));
+    spans = [lost(o)];
+  } else spans = def.choices.flatMap(choiceSpan);
+  return [Math.max(FIELD_EVENT_MINUTES, Math.min(...spans)), Math.max(FIELD_EVENT_MINUTES, ...spans)];
+}
 
 /** 꼭 벌어져야 하는 사건이 방금 한 일에 걸렸으면 (처음 들어선 등대) 그 자리에서 바로 겪는다 */
 export function startOnSite(ctx: Ctx, tags: string[]): boolean {
@@ -2217,11 +2251,29 @@ export function statusList(p: Person): { id: string; name: string; emoji: string
 
 export { baseStage };
 
-/** 결과 화면: 이번 판의 행운·불운 순간 3개 */
+/**
+ * 결과 화면: 이번 판의 행운·불운 순간 3개.
+ * 칭호와 어긋나지 않게 고른다: 행운과 불운이 다 있으면 둘 다 보이고, 더 많이 겪은 쪽이 두 칸을 얻는다.
+ * '불운의 아이콘'(대실패 3번)이면 대실패 한 줄, '럭키 서바이버'(대성공 3번)면 대성공 한 줄은 꼭 들어간다.
+ */
 export function luckHighlights(s: RunState): { day: number; text: string; good: boolean }[] {
-  const explicit = s.moments.filter((m) => !m.text.includes('대성공') && !m.text.includes('대실패'));
-  const rolls = s.moments.filter((m) => m.text.includes('대성공') || m.text.includes('대실패'));
-  const out = [...explicit, ...rolls];
+  const isRoll = (m: { text: string }) => m.text.includes('대성공') || m.text.includes('대실패');
   const seen = new Set<string>();
-  return out.filter((m) => (seen.has(m.text) ? false : (seen.add(m.text), true))).slice(0, 3);
+  const all = [...s.moments.filter((m) => !isRoll(m)), ...s.moments.filter(isRoll)].filter((m) =>
+    seen.has(m.text) ? false : (seen.add(m.text), true),
+  );
+  const good = all.filter((m) => m.good);
+  const bad = all.filter((m) => !m.good);
+  const pick: typeof all = [];
+  const take = (m: (typeof all)[number] | undefined) => {
+    if (m && pick.length < 3 && !pick.includes(m)) pick.push(m);
+  };
+  if (s.stats.fumbles >= 3) take(bad.find((m) => m.text.includes('대실패')));
+  if (s.stats.crits >= 3) take(good.find((m) => m.text.includes('대성공')));
+  const badFirst = s.stats.fumbles > s.stats.crits;
+  const [more, less] = badFirst ? [bad, good] : [good, bad];
+  take(more[0]);
+  take(less[0]);
+  for (const m of [...more, ...less]) take(m);
+  return pick.sort((a, b) => a.day - b.day);
 }

@@ -196,6 +196,8 @@ export interface ArcDef {
   tone: 'good' | 'bad';
   /** 에필로그에 남는 한 줄 */
   epilogue: string;
+  /** 손수 하는 국면인데 준비를 하나도 못 했을 때 쓰는 한 줄 */
+  epilogueIdle?: string;
   /** 날짜 대신 쌓이는 것으로 나아가는 국면 (봉화 당번의 '발견') */
   meter?: { flag: string; label: string };
   prep: ArcPrep[];
@@ -367,6 +369,10 @@ export interface Cond {
   nightMax?: number;
   /** 지금 불을 피울 수 있는가 */
   fire?: boolean;
+  /** 해 진 뒤의 장면인가: true 면 저녁·밤에만 (낮의 현장 사건으로는 오지 않는다) */
+  night?: boolean;
+  /** 오늘 낮(07:00~16:30)에 썰물이 드는가. 사건 글의 {lowtide} 가 그 시각이 된다 */
+  lowTide?: boolean;
   season?: Season | Season[];
   /** 해 본 요리 (배열이면 하나라도) / 해 본 가짓수 최소 */
   dish?: string | string[];

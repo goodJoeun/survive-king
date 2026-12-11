@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { content } from '../../content';
 import type { Meta, RunRecordDiff } from '../../core/save';
+import { nextRunTips } from '../../survival/advice';
 import { luckHighlights } from '../../survival/engine';
 import { type EpiloguePage, epilogue } from '../../survival/epilogue';
 import { DIFFICULTY_NAME, type RunState } from '../../survival/state';
@@ -91,6 +92,7 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
   const [img, setImg] = useState<string>('');
   const [copied, setCopied] = useState('');
   const luck = useMemo(() => luckHighlights(run), [run]);
+  const tips = useMemo(() => nextRunTips(run), [run]);
   const pages = useMemo(() => epilogue(run), [run]);
   const key = `${run.seed}:${run.ending!.id}:${run.ending!.day}`;
   const [reading, setReading] = useState(pages.length > 0 && readKey !== key);
@@ -207,6 +209,17 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
         )}
       </div>
 
+      {tips.length > 0 && (
+        <section className="next-tips" aria-label="다음 판에는">
+          <h3 className="section-title">다음 판에는</h3>
+          <ul>
+            {tips.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* 끝난 이유와 버틴 날 바로 아래에서 다음 판을 고른다. 공유와 기록은 그 아래 */}
       {/* 쓰러졌으면 같은 섬에서 다시 해 보는 쪽을, 살아남았으면 새 섬을 앞에 */}
       <div className="ending-buttons ending-again">
@@ -257,6 +270,7 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
       {luck.length > 0 && (
         <section>
           <h3 className="section-title">이번 판의 행운·불운 순간</h3>
+          <p className="muted small">판정 대성공 {run.stats.crits}번 · 대실패 {run.stats.fumbles}번</p>
           <ul className="luck-list">
             {luck.map((m, i) => (
               <li key={i} className={m.good ? 'good' : 'bad'}>

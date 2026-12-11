@@ -275,7 +275,7 @@
   emoji: "⛑️"
   tag: medical
   rooms: [infirmary]
-  use: 부상 치료 (5회)
+  use: 부상 치료 (5회 · 열어 보면 절반만 든 때가 있다)
   hidden: 부상당한 승무원 합류 조건
   luck: 열어보면 내용물이 절반일 확률
   charges: [5, 5]
@@ -295,7 +295,7 @@
   emoji: "🧴"
   tag: medical
   rooms: [my_cabin, next_cabin]
-  use: 일사병 예방
+  use: 일사병 예방 (3~5회 · 유통기한이 지난 것도 섞여 있다)
   hidden: 생존자 무리와의 거래품
   luck: 유통기한이 지나 효과가 절반일 확률
   charges: [3, 5]

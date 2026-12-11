@@ -90,6 +90,12 @@ export type ContainerKind =
   | 'chart'
   | 'boat';
 
+/** 물건이 가구 안에 숨어 있을 확률 (나머지는 바닥에 보인다). 가구 40개 가운데 절반쯤에 뭔가 들어 있다 */
+export const HIDDEN_CHANCE = 0.75;
+
+/** 빈 가구는 척 보면 안다: 뒤지는 시간이 이만큼으로 준다 */
+export const EMPTY_SEARCH = 0.5;
+
 /** search: 뒤지는 데 걸리는 초 (1~2초) · w: 바닥 칸 수 · h: 그림 높이(칸) */
 export const CONTAINERS: Record<ContainerKind, { name: string; label: string; search: number; w: number; h: number }> = {
   bed: { name: '침대 밑', label: '침대', search: 1.5, w: 2, h: 1 },
@@ -116,10 +122,11 @@ export const CONTAINERS: Record<ContainerKind, { name: string; label: string; se
 const ROOM_FURNITURE: Record<RoomId, ContainerKind[]> = {
   my_cabin: ['bed', 'drawer', 'wardrobe'],
   next_cabin: ['bed', 'suitcase', 'drawer'],
-  dining: ['table', 'table', 'bookshelf'],
+  dining: ['table', 'bookshelf'],
   kitchen: ['fridge', 'cupboard', 'shelf'],
   infirmary: ['medcab', 'cot', 'drawer'],
-  storage: ['crate', 'crate', 'shelf'],
+  // 창고는 상자 하나와 선반 하나: 상자 셋을 연달아 뒤져 허탕 치지 않게
+  storage: ['crate', 'shelf'],
   corridor: ['ebox'],
   lifeboat: ['locker', 'locker'],
   lounge: ['sofa', 'counter', 'bookshelf'],
@@ -423,7 +430,9 @@ function tryGenerate(seed: string, attempt: number, difficulty: Difficulty): Shi
     const r = rng.chance(0.7) && pref.length ? rng.pick(pref) : rng.pick(rooms);
     const conts = containersIn(r.key).filter((f) => f.contents.length < 2);
     if (conts.length && (rng.chance(hiddenChance) || depth > 6)) {
-      rng.pick(conts).contents.push(id);
+      // 빈 가구부터 채운다: 한 상자에 둘이 몰리고 옆 상자 셋이 허탕인 배보다, 뒤질수록 뭔가 나오는 배가 낫다
+      const empty = conts.filter((f) => f.contents.length === 0);
+      rng.pick(empty.length ? empty : conts).contents.push(id);
       return r.key;
     }
     const fl = freeFloor(r);
@@ -434,7 +443,7 @@ function tryGenerate(seed: string, attempt: number, difficulty: Difficulty): Shi
     return r.key;
   };
   const placedRoom: Record<string, string> = {};
-  for (const id of itemIds) placedRoom[id] = placeItem(id, content.itemMap[id].rooms, 0.55);
+  for (const id of itemIds) placedRoom[id] = placeItem(id, content.itemMap[id].rooms, HIDDEN_CHANCE);
   // 필수품(물·불·식량)이 한 방에 몰리지 않게
   for (const tag of ['water', 'fire', 'food'] as const) {
     const ids = itemIds.filter((id) => content.itemMap[id].tag === tag);
@@ -443,7 +452,7 @@ function tryGenerate(seed: string, attempt: number, difficulty: Difficulty): Shi
       const moveId = ids[0];
       removePlaced(moveId, furniture, floorItems, occupied);
       const otherKinds = [...new Set(rooms.filter((r) => !used.has(r.key)).map((r) => r.kind))];
-      placedRoom[moveId] = placeItem(moveId, otherKinds, 0.55);
+      placedRoom[moveId] = placeItem(moveId, otherKinds, HIDDEN_CHANCE);
     }
   }
 

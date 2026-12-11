@@ -93,7 +93,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
   // ── 좁은 화면: 할 일·지도·일행·목표를 탭 하나씩 본다 ──
   const compact = useMedia(COMPACT);
   const [view, setView] = useState<View>('do');
-  const shown: View = (view === 'map' && run.voyage) || (view === 'goal' && (run.voyage || !activeArcs(run).length)) ? 'do' : view;
+  const shown: View = (view === 'map' && run.voyage) || (view === 'goal' && run.voyage) ? 'do' : view;
   const go = (v: View) => {
     play('click');
     if (v === shown) window.scrollTo({ top: 0, behavior: 'smooth' });

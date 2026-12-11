@@ -12,6 +12,7 @@ import { boardingBonus } from '../survival/state';
 import {
   CONTAINERS,
   DECK_NAMES,
+  EMPTY_SEARCH,
   type Furniture,
   H,
   type Room,
@@ -822,7 +823,7 @@ export class PrepSim {
       return;
     }
     if (!f.searched) {
-      this.searching = { fid: f.fid, t: 0, dur: CONTAINERS[f.kind].search };
+      this.searching = { fid: f.fid, t: 0, dur: CONTAINERS[f.kind].search * (f.contents.length ? 1 : EMPTY_SEARCH) };
       this.onEvent?.('search');
       this.bump();
       return;

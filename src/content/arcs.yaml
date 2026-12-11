@@ -3,6 +3,7 @@
 # 정해진 날(due)에 final 사건이 오고, 그 사건의 판정에서 prep: 국면.준비 로 준비한 것을 따진다.
 # prep: 국면이 열려 있는 동안 그 장소에서 할 수 있는 일. 한 번씩만. need 가 안 맞으면 목록에 안 나온다.
 # tone: good 기다리는 일 / bad 닥쳐오는 일. epilogue: 에필로그에 남는 한 줄.
+# epilogueIdle: 손수 하는 국면인데 준비를 하나도 못 했을 때의 한 줄 (하지 않은 일을 했다고 쓰지 않는다)
 
 - id: heli
   name: 헬기가 온다
@@ -184,6 +185,7 @@
   desc: 배가 있다. 바다에서 며칠을 버틸 채비를 하고, 해변에서 출항일을 정한다.
   tone: good
   epilogue: 출항을 준비하던 날들, 매듭 하나를 묶을 때마다 섬이 조금씩 멀어졌다.
+  epilogueIdle: 배는 해변에 묶여 있었다. 돛도 노도 달지 못한 채 파도만 핥고 갔다.
   prep:
     - id: sail
       label: 돛 달기
@@ -276,6 +278,7 @@
   tone: good
   final: X8
   epilogue: 마을을 세우던 날들, 섬이 처음으로 주소를 가졌다.
+  epilogueIdle: 마을을 세우자는 말은 있었다. 말만 있었다.
   prep:
     - id: charter
       label: 마을 헌장 새기기
@@ -454,6 +457,7 @@
   desc: 신호탑을 세웠다. 저녁마다 봉화를 지키면 '발견'이 쌓이고, 누군가 그 빛을 알아본다. 궂은 날에는 빛이 멀리 가지 못한다.
   tone: good
   epilogue: 봉화를 지키던 밤들, 손에서는 늘 그을음 냄새가 났다.
+  epilogueIdle: 신호탑은 세워 두기만 했다. 봉화를 올린 밤은 끝내 오지 않았다.
   meter: { flag: beaconSeen, label: 발견 }
   prep:
     - id: lens
@@ -500,6 +504,7 @@
   desc: 곶 끝의 등대가 아직 서 있다. 계단을 고치고, 렌즈를 닦고, 톱니를 돌리고, 기름을 채우면 — 다시 켤 수 있을지도 모른다.
   tone: good
   epilogue: 등대를 고치던 날들, 계단을 하도 오르내려 무릎이 숫자를 외웠다.
+  epilogueIdle: 곶 끝의 등대는 찾아만 두었다. 무너진 계단은 끝내 이어지지 않았고, 불도 켜지지 않았다.
   prep:
     - id: stairs
       label: 무너진 계단 잇기
@@ -548,6 +553,7 @@
   tone: good
   final: M21
   epilogue: 식당을 준비하던 날들, 섬에서 가장 많이 한 말은 "간 좀 봐 줘"였다.
+  epilogueIdle: 식당 간판은 머릿속에만 걸려 있었다.
   prep:
     - id: sign
       label: 간판 걸기

@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { content } from '../../content';
 import { prepDone } from '../../survival/arcs';
 import { activeArcs, type ActiveArc } from '../../survival/arcs';
 import { evalCond, makeCtx } from '../../survival/rules';
 import type { RunState } from '../../survival/state';
-import { BALANCE } from '../../survival/state';
+import { BALANCE, companions } from '../../survival/state';
 import { BOAT_NAME } from '../../survival/voyage';
 import { PLACE_NAMES, isKnown } from '../../survival/world';
 import { ItemSymbol } from './ItemIcon';
@@ -67,13 +68,56 @@ function ArcCard({ run, arc, open, onToggle }: { run: RunState; arc: ActiveArc; 
   );
 }
 
+/** 국면이 없어도 늘 있는 목표: 40일 버티기와 직업마다 다른 개인 목표 */
+function GoalCard({ run }: { run: RunState }) {
+  const max = BALANCE.maxDays;
+  const left = Math.max(0, max - run.day);
+  const job = content.jobs.find((j) => j.id === run.job);
+  const progress =
+    run.job === 'chef'
+      ? ` · 지금 동료 ${companions(run).length}명, ${Math.min(run.day, 30)}/30일째, 잃은 사람 ${run.stats.companionsLost}명`
+      : '';
+  return (
+    <section className="arc arc-good arc-base" aria-label="기본 목표">
+      <div className="arc-head">
+        <span className="arc-icon" aria-hidden="true">
+          <ItemSymbol symbol="🗓️" size={28} />
+        </span>
+        <span className="arc-title">
+          <b>{max}일 버티기</b>
+          <span className="arc-meter" role="meter" aria-label="지난 날" aria-valuemin={0} aria-valuemax={max} aria-valuenow={run.day}>
+            <span style={{ width: `${Math.min(100, (run.day / max) * 100)}%` }} />
+          </span>
+        </span>
+        <span className="arc-count">
+          {run.day}/{max}일
+        </span>
+        <span className="arc-dday">{left ? `D-${left}` : '오늘'}</span>
+      </div>
+      <div className="arc-body">
+        <p className="small">{max}일째까지 살아 있으면 결말을 맞는다. 그 전에 구조되거나 섬을 떠나도 된다.</p>
+        {job && (
+          <p className="small">
+            <b>
+              {job.emoji} 개인 목표 · {job.goalTitle}
+            </b>
+            <br />
+            {job.goal}
+            {progress}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** 결말로 가는 국면: 무엇을 앞두고 있고, 며칠 남았고, 무엇을 준비했는가 */
-/** always: 좁은 화면의 목표 탭처럼 언제든 펼쳐 볼 수 있을 때 */
+/** always: 좁은 화면의 목표 탭처럼 언제든 펼쳐 볼 수 있을 때 (40일 버티기·개인 목표도 함께) */
 export default function ArcPanel({ run, always }: { run: RunState; always?: boolean }) {
   const arcs = activeArcs(run);
   const planning = always || run.phase === 'allocate' || run.phase === 'actions';
   const [closed, setClosed] = useState<Record<string, boolean>>({});
-  if (!arcs.length || run.voyage) return null;
+  if (run.voyage || (!arcs.length && !always)) return null;
   return (
     <div className="arcs">
       {arcs.map((a, i) => (
@@ -85,6 +129,7 @@ export default function ArcPanel({ run, always }: { run: RunState; always?: bool
           onToggle={planning ? () => setClosed((c) => ({ ...c, [a.def.id]: !(c[a.def.id] ?? i > 0) })) : undefined}
         />
       ))}
+      {always && <GoalCard run={run} />}
     </div>
   );
 }

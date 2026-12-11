@@ -212,9 +212,14 @@ function lastScene(s: RunState): string[] {
   const best = relevant.sort((a, b) => b.done - a.done)[0];
   const def = best && content.arcMap[best.id];
   if (def) {
-    out.push(def.epilogue);
-    if (best.total && best.done >= best.total) out.push('준비할 수 있는 것은 하나도 빠짐없이 준비했다.');
-    else if (best.done === 0) out.push('준비한 것은 거의 없었다. 남은 것은 운뿐이었다.');
+    // 등대를 찾기만 했는데 '고치던 날들'이라고 쓰지 않는다: 손수 하는 국면은 한 일이 있어야 그 문장을 쓴다
+    const worked = best.done > 0 || (best.id === 'beacon' && (s.flags.beaconNights ?? 0) > 0);
+    if (!worked && def.epilogueIdle) out.push(def.epilogueIdle);
+    else {
+      out.push(def.epilogue);
+      if (best.total && best.done >= best.total) out.push('준비할 수 있는 것은 하나도 빠짐없이 준비했다.');
+      else if (best.done === 0) out.push('준비한 것은 거의 없었다. 남은 것은 운뿐이었다.');
+    }
   }
   const last = [...s.page.lines].reverse().find((l) => l.scene);
   if (last) out.push(last.scene!);

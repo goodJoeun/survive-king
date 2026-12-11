@@ -219,7 +219,7 @@
 - id: F8R
   cat: X
   title: 식량 약탈
-  text: 새벽에 반대편 무리가 몰려왔다. 목표는 우리 식량이다.
+  text: 해 질 녘, 반대편 무리가 몰려왔다. 목표는 우리 식량이다.
   tone: bad
   trigger: true
   choices:

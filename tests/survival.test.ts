@@ -207,7 +207,7 @@ describe('요리', () => {
     s.clock = 17 * 60;
     return s;
   };
-  const menuIds = (s: RunState) => (listActions(s).find((g) => g.kind === 'cook')?.options ?? []).filter((o) => !o.disabled).map((o) => o.arg);
+  const menuIds = (s: RunState) => listActions(s).flatMap((g) => g.options).filter((o) => o.kind === 'cook' && !o.disabled).map((o) => o.arg);
 
   it('냄비와 불이 있으면 챙겨 온 라면을 끓여 먹을 수 있다', () => {
     const s = kitchen();

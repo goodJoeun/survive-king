@@ -141,18 +141,19 @@
 - id: E3
   cat: E
   prop: turtle
-  title: 바다거북 산란
-  text: 달빛 아래 바다거북이 모래를 파고 알을 낳는다. 눈물을 흘리고 있다. 원래 그렇다고 한다.
+  title: 바다거북 둥지
+  # 낮의 해변에서도 벌어진다: 알을 낳는 장면(밤) 대신, 지난밤 낳고 간 둥지를 만난다
+  text: 모래 위로 커다란 지느러미 자국이 바다까지 이어진다. 끝에 막 덮은 둥지가 있다. 지난밤 바다거북이 알을 낳고 간 자리다.
   tone: neutral
   when: { today: [explore:beach, gather:beach, fish] }
   choices:
     - label: 알을 먹는다
       out:
-        text: 알을 챙겼다. 거북이 눈물을 흘렸다. 원래 그렇다고 했다. 그렇다고 했다.
+        text: 알을 챙겼다. 물가에서 어미 거북이 고개를 내밀고 이쪽을 봤다. 눈가가 젖어 있었다. 원래 그렇다고 했다. 그렇다고 했다.
         fx: [{ res: { food: 3 } }, { mental: -3 }]
     - label: 지켜준다
       out:
-        text: 밤새 둥지 옆에서 갈매기를 쫓았다. 뿌듯하다.
+        text: 해가 질 때까지 둥지 옆에서 갈매기와 게를 쫓았다. 뿌듯하다.
         fx: [{ mental: 8 }, { chain: E3B, delay: 4 }]
 
 - id: E3B
@@ -161,6 +162,7 @@
   title: 거북의 보답
   text: 아침 해변에 새끼 거북들이 줄지어 바다로 간다. 그 뒤로 파도가 뭔가를 밀어 올렸다.
   tone: good
+  time: morning
   trigger: true
   choices:
     - label: 받는다

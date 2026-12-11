@@ -60,6 +60,12 @@ export function menu(ctx: Ctx): DishDef[] {
   });
 }
 
+/** 'add'만큼 오르는 수치가 100을 넘치면 실제로 오르는 만큼과 넘치는 양을 함께 적는다 */
+export function gainText(name: string, cur: number, add: number): string {
+  const got = Math.max(0, Math.min(add, 100 - Math.round(cur)));
+  return got < add ? `${name} +${got} (${add - got} 넘침)` : `${name} +${add}`;
+}
+
 export function dishDesc(s: RunState, d: DishDef, heads: number): string {
   const cost = [
     ...dishCost(d, heads).map(([k, n]) => `${RES_INFO[k].name} ${n}`),
@@ -67,12 +73,15 @@ export function dishDesc(s: RunState, d: DishDef, heads: number): string {
     ...(cookWood(s) ? ['땔감 1'] : []),
     ...(d.use ? [`${content.itemMap[d.use]?.name} 1`] : []),
   ].join(', ');
+  // 내 몸 기준으로, 요리사 덤까지 넣어 실제로 오르는 만큼 (이미 배부르면 넘치는 양이 보인다)
+  const me = player(s);
+  const chef = s.job === 'chef' || companions(s).some((c) => c.template === 'cook');
   const gains = [
-    d.hunger ? `배부름 +${d.hunger}` : '',
-    d.thirst ? `수분 +${d.thirst}` : '',
-    d.mental ? `멘탈 +${d.mental}` : '',
-    d.warmth ? `체온 +${d.warmth}` : '',
-    d.hp ? `체력 +${d.hp}` : '',
+    d.hunger ? gainText('배부름', me.hunger, d.hunger + (chef ? 8 : 0)) : '',
+    d.thirst ? gainText('수분', me.thirst, d.thirst) : '',
+    d.mental ? gainText('멘탈', me.mental, d.mental + (chef ? 2 : 0)) : '',
+    d.warmth ? gainText('체온', warmthOf(me), d.warmth) : '',
+    d.hp ? gainText('체력', me.health, d.hp) : '',
     d.cureCold ? '감기에 좋다' : '',
     d.ease ? '피로가 풀린다' : '',
   ].filter(Boolean);

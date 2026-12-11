@@ -142,6 +142,7 @@ const COND_KEYS = new Set([
   'arc', 'noArc', 'arcLeft', 'prep', 'prepMin', 'leadershipMin', 'leadershipMax', 'trustMin', 'actorTrustMin',
   'leader', 'spy', 'actorSpy', 'voyage', 'hullMax',
   'warmMax', 'warmMin', 'wetMin', 'bed', 'nightMax', 'fire', 'season', 'dish', 'dishesMin', 'mat',
+  'night', 'lowTide',
 ]);
 const SPECIAL_GAIN = new Set(['random', 'lost', 'wreck']);
 const SPECIAL_ENDINGS = new Set(['rescue']);

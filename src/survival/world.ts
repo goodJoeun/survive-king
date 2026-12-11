@@ -282,6 +282,11 @@ export function lowTides(day: number): number[] {
   return out;
 }
 
+/** 오늘 낮에 걸어서 다녀올 만한 썰물 시각 (07:00~16:30). 없으면 undefined */
+export function daylightLowTide(day: number): number | undefined {
+  return lowTides(day).find((t) => t >= 7 * 60 && t <= 16 * 60 + 30);
+}
+
 /** 하루 중 날씨가 바뀌는 경우: [바뀔 날씨, 확률, 가장 이른 시각, 가장 늦은 시각, 알림 문장] */
 export const WEATHER_SHIFTS: Record<Weather, [Weather, number, number, number, string][]> = {
   fog: [

@@ -225,13 +225,14 @@
   cat: A
   scene: beach
   title: 썰물
-  text: 물이 크게 빠지자 난파선까지 모래 길이 드러났다. 하루 한정 개통이다.
+  # 아침에 뜨는 사건이다: 지금 물이 빠졌다고 하지 않고, 오늘 썰물 시각을 미리 알린다 (예보의 썰물과 같다)
+  text: 물때를 보니 오늘은 {lowtide}쯤 물이 크게 빠진다. 그때면 난파선까지 모래 길이 드러난다. 하루 한정 개통이다.
   tone: good
   time: morning
-  when: { dayMin: 2, chance: 0.5 }
+  when: { dayMin: 2, chance: 0.5, lowTide: true }
   repeat: 8
   choices:
-    - label: 걸어서 다녀온다
+    - label: 썰물 때 걸어서 다녀온다
       check: { base: 70, kind: physical, mods: [{ has: sea_map, add: 10 }] }
       ok:
         text: 난파선에서 쓸 만한 것을 건져 왔다. 밀물이 발뒤꿈치를 쫓아왔다.
@@ -250,7 +251,8 @@
   title: 유성우
   text: 밤하늘에서 별이 비처럼 쏟아진다. 이런 건 육지에서 본 적이 없다.
   tone: good
-  when: { weather: [sunny, cloudy], chance: 0.4 }
+  # 밤 장면: 낮의 현장 사건으로는 오지 않는다
+  when: { weather: [sunny, cloudy], chance: 0.4, night: true }
   choices:
     - label: 소원을 빈다
       out:

@@ -61,7 +61,7 @@ export default function Arrival({ run, onStart }: { run: RunState; onStart: () =
           )}
           <b>오늘 먼저:</b>{' '}
           {water === 0
-            ? `물부터 구하자. 낮에 ‘길 개척’으로 물 나는 곳을 찾는다.${hurt.length ? ' 물이 생기면 캠프에서 상처를 씻고 동여맨다.' : ''}`
+            ? `물부터 구하자. 낮에 ‘이동’ 탭의 길 내기로 물 나는 곳을 찾는다.${hurt.length ? ' 물이 생기면 캠프에서 상처를 씻고 동여맨다.' : ''}`
             : hurt.length
               ? '캠프에서 ‘상처 씻고 동여매기’ (물 1). 매일 돌보면 덧나지 않는다.'
               : '몸을 말리고 쉬어 가며 움직이자.'}
@@ -81,7 +81,12 @@ export default function Arrival({ run, onStart }: { run: RunState; onStart: () =
               <div>
                 <b>{d.name}</b>
                 {pet && run.pet && <span className="chip chip-small">이름은 {run.pet.name}</span>}
-                {it?.charges !== undefined && <span className="chip chip-small">{it.charges}회</span>}
+                {it?.charges !== undefined &&
+                  (d.charges && it.charges < d.charges[0] ? (
+                    <span className="chip chip-small chip-loss">{it.charges}회 · 열어 보니 절반</span>
+                  ) : (
+                    <span className="chip chip-small">{it.charges}회</span>
+                  ))}
                 {POURED[id] && <span className="chip chip-small">{POURED[id]}</span>}
                 <div className="small">{d.use}</div>
               </div>

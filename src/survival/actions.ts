@@ -10,7 +10,7 @@ import { WEATHERS } from '../content/types';
 import { activeArcs, prepDef, syncArcs } from './arcs';
 import { checkDeath, endActions, startFieldEvent, startNow, startOnSite } from './engine';
 import { BED_PLACES, betterBed, canFire, fireBlock, hasFireSource, isWetWeather, nightForecast, warmTarget, wetRate } from './climate';
-import { cookFire, dishBlock, dishDesc, doCook, menu, potId } from './cook';
+import { cookFire, cookWood, dishBlock, dishDesc, doCook, gainText, menu, potId } from './cook';
 import { CRAFT_MINUTES, craftBlock, doCraft, gatherFromDig, gatherFromSurvey, gatherFromTask, ingredientCount, INGREDIENT_IDS, taskMatHint } from './craft';
 import { addLine, fixJosa, pickLine } from './journal';
 import { EVIDENCE_NAME, expelInfo, leaderIsMe, leaderOf, leadershipOf, spyOf, votePasses } from './party';
@@ -124,6 +124,8 @@ export interface ActionOption {
   effort: Effort;
   /** 이 일을 하면 과로로 깎일 체력 */
   strain?: number;
+  /** 하기 전에 알아 둘 것 (예: 마지막 땔감을 쓰면 오늘 밤 불이 없다) */
+  warn?: string;
   /** 건설: 거점 단계 */
   stage?: number;
   /** 건설: 단계·조건 때문에 아직 못 짓는 시설 (화면에서 접어 둔다) */
@@ -1063,7 +1065,7 @@ export function listActions(s: RunState): ActionGroup[] {
       arg: 'water',
       emoji: '🥤',
       label: '물 마시기',
-      desc: `물 1 → 수분 +${bal(s).waterRestore} (남은 물 ${s.res.water})`,
+      desc: `물 1 → ${gainText('수분', p.thirst, bal(s).waterRestore)} (남은 물 ${s.res.water})`,
       minutes: 5,
       effort: 0,
       disabled: s.res.water <= 0 ? '물이 없다' : p.thirst >= 85 ? '아직 목마르지 않다' : undefined,
@@ -1073,7 +1075,7 @@ export function listActions(s: RunState): ActionGroup[] {
       arg: 'food',
       emoji: '🍙',
       label: '요기하기',
-      desc: `식량 1 → 배부름 +${bal(s).foodRestore + (s.job === 'chef' ? 10 : 0)} (남은 식량 ${food})`,
+      desc: `식량 1 → ${gainText('배부름', p.hunger, bal(s).foodRestore + (s.job === 'chef' ? 10 : 0))} (남은 식량 ${food})`,
       minutes: 15,
       effort: 0,
       disabled: food <= 0 ? '먹을 게 없다' : p.hunger >= 85 ? '아직 배고프지 않다' : undefined,
@@ -1094,18 +1096,16 @@ export function listActions(s: RunState): ActionGroup[] {
     );
   }
 
-  // 요리: 불이 있으면 어디서든
+  // 요리: 불이 있으면 어디서든. 따로 탭을 두지 않고 '먹고 마시기'에 함께 둔다.
+  // 불이 없으면 못 만드는 요리를 늘어놓지 않는다: 왜 못 하는지 한 줄만 적는다
   const cooking = cookOptions(ctx);
-  if (cooking.length) {
-    const fire = cookFire(s);
-    groups.push({
-      kind: 'cook',
-      label: '요리',
-      emoji: '🍳',
-      note: 'block' in fire ? `🍳 ${fire.block}. 라면도 쌀도 불이 있어야 제맛이 난다.` : `🍳 ${{ fire: '모닥불', stove: '화덕', burner: '버너' }[fire.kind]}로 해 먹는다${potId(s) ? '' : ' (냄비가 없어 구이와 찜만)'}. 저녁에 먹은 뜨거운 음식은 밤까지 몸을 데운다. 해 본 요리 ${s.dishes?.length ?? 0}가지.`,
-      options: cooking,
-    });
-  }
+  const cookFireNow = cookFire(s);
+  const cookNote = !cooking.length
+    ? undefined
+    : 'block' in cookFireNow
+      ? `🍳 ${cookFireNow.block}: 라면도 쌀도 불이 있어야 해 먹는다.`
+      : `🍳 ${{ fire: '모닥불', stove: '화덕', burner: '버너' }[cookFireNow.kind]}로 해 먹는다${potId(s) ? '' : ' (냄비가 없어 구이와 찜만)'}. 저녁에 먹은 뜨거운 음식은 밤까지 몸을 데운다. 해 본 요리 ${s.dishes?.length ?? 0}가지.`;
+  if (!('block' in cookFireNow)) body.push(...cooking);
 
   // 잠자리: 이곳에서 밤을 보낸다
   if (BED_PLACES.includes(here) && (s.clock >= 16 * 60 || isWetWeather(s.weather))) {
@@ -1184,10 +1184,12 @@ export function listActions(s: RunState): ActionGroup[] {
         }),
       );
     }
+    // 공동체 규칙 회의는 '사람들'에 둔다 (캠프 일의 낮잠과 섞이지 않게)
+    const meetings: ActionOption[] = [];
     if (s.people.length >= 3) {
       for (const r of content.rules) {
         if (s.rules.includes(r.id)) continue;
-        camp.push(
+        meetings.push(
           opt({
             kind: 'rule',
             arg: r.id,
@@ -1201,9 +1203,10 @@ export function listActions(s: RunState): ActionGroup[] {
         );
       }
     }
-    groups.push({ kind: 'camp', label: '캠프 일', emoji: '🏕️', options: camp });
+    const campGroup: ActionGroup = { kind: 'camp', label: '캠프 일', emoji: '🏕️', options: camp };
+    groups.push(campGroup);
 
-    const people = peopleOptions(s);
+    const people = [...peopleOptions(s), ...meetings];
     if (people.length) groups.push({ kind: 'people', label: '사람들', emoji: '🤝', options: people });
 
     // 해 질 녘 캠프: 모닥불 가에서 보내는 저녁
@@ -1286,7 +1289,13 @@ export function listActions(s: RunState): ActionGroup[] {
           disabled: wet || s.weather === 'fog' || s.weather === 'cloudy' ? '하늘이 가렸다' : undefined,
         }),
       );
-      groups.unshift({ kind: 'night', label: '저녁', emoji: '🌙', options: night });
+      // 저녁 탭을 따로 두지 않는다: 해 질 녘에는 캠프 일 탭이 '저녁'이 되어 맨 앞에 온다
+      campGroup.options = [...night, ...camp];
+      campGroup.label = '저녁';
+      campGroup.emoji = '🌙';
+      campGroup.note = '🌙 해 질 녘. 모닥불 가에서 저녁을 보낸다. 낮잠·작업대 같은 캠프 일도 여기서 한다.';
+      groups.splice(groups.indexOf(campGroup), 1);
+      groups.unshift(campGroup);
     }
 
     // 건설
@@ -1323,7 +1332,9 @@ export function listActions(s: RunState): ActionGroup[] {
         }
         for (const [k, v] of Object.entries(f.mats ?? {})) if ((s.mats?.[k as MatId] ?? 0) < (v ?? 0)) o.disabled = `비용 부족 (${costText})`;
       }
-      if (!o.disabled && f.id === 'campfire' && !hasFireSource(s)) o.desc += ' · 불씨 없음: 나무를 비벼야 한다 (낮은 확률)';
+      // 나무 비비기는 손을 깐다: 과로와 따로 체력 -3 (예고에 적어 둔다)
+      if (!o.disabled && f.id === 'campfire' && !hasFireSource(s))
+        o.desc += (s.flags.fireByHand ?? 0) > 0 ? ' · 불씨 없음: 나무를 비빈다 (한 번 해 본 손이라 70%)' : ' · 불씨 없음: 나무를 비벼야 한다 (낮은 확률, 손이 까져 체력 -3)';
       if (!o.disabled && f.id === 'garden') o.desc += ' · 완성하면 가방의 씨앗을 심는다';
       build.push(o);
     }
@@ -1420,8 +1431,7 @@ export function listActions(s: RunState): ActionGroup[] {
       }),
     );
   }
-  if (explore.length) groups.push({ kind: 'explore', label: '길 개척', emoji: '🧭', options: explore });
-  groups.push({ kind: 'body', label: '몸 챙기기', emoji: '🥤', options: body });
+  groups.push({ kind: 'body', label: '먹고 마시기', emoji: '🥤', note: cookNote, options: body });
 
   // 이동
   const travel: ActionOption[] = [];
@@ -1443,14 +1453,27 @@ export function listActions(s: RunState): ActionGroup[] {
     );
   }
   travel.sort((a, b) => a.minutes - b.minutes);
-  if (travel.length) groups.push({ kind: 'travel', label: '이동', emoji: '🚶', options: travel });
+  // 길 내기(아직 모르는 곳)도 이동 탭에: 아는 곳으로 가는 길 앞에 둔다
+  if (travel.length || explore.length) {
+    groups.push({
+      kind: 'travel',
+      label: '이동',
+      emoji: '🚶',
+      note: explore.length ? '🧭 길 내기: 수풀을 헤치고 아직 모르는 곳으로 새 길을 낸다. 성공하면 그곳에 닿는다.' : undefined,
+      options: [...explore, ...travel],
+    });
+  }
 
   // 시간·몸 상태에 따른 제한
   const worked = s.flags.workMin ?? 0;
+  // 오늘 밤 불을 피울 땔감: 지금 밤불을 피울 수 있는데, 이 일이 마지막 땔감을 쓰면 미리 알린다
+  const nightFire = canFire(s, s.bed ?? 'camp');
   for (const g of groups) {
     for (const o of g.options) {
       if (o.disabled) continue;
       o.strain = overworkDamage(worked, worked + workOf(o.minutes, o.effort)) || undefined;
+      const wood = woodUse(s, o);
+      if (nightFire && wood > 0 && s.res.wood - wood < 1) o.warn = '🔥 남은 땔감을 다 쓴다: 오늘 밤 불을 못 피운다';
       // 모닥불 가에서 손을 놀리는 일(만들기)은 해가 져도 할 수 있다
       const free = ['travel', 'night', 'consume', 'craft', 'cook', 'sleep'].includes(o.kind) || (o.kind === 'rest' && o.arg === 'fire');
       if (late && !free) o.disabled = '해가 졌다. 오늘은 캠프로 돌아갈 시간';
@@ -1464,6 +1487,32 @@ export function listActions(s: RunState): ActionGroup[] {
 }
 
 // ─────────────── 수행 ───────────────
+
+/** 이 일에 드는 땔감 */
+function woodUse(s: RunState, o: ActionOption): number {
+  switch (o.kind) {
+    case 'cook':
+      return cookWood(s);
+    case 'distill':
+      return 1;
+    case 'rest':
+      return o.arg === 'fire' ? 1 : 0;
+    case 'signal':
+      return o.arg === 'smoke' ? 2 : 0;
+    case 'night':
+      return o.arg === 'stoke' ? 2 : o.arg === 'beacon' ? BALANCE.beaconWood : o.arg === 'thermos' ? 1 : 0;
+    case 'build': {
+      const f = content.facilityMap[o.arg as FacilityId];
+      return f && !(s.buildProgress[f.id] ?? 0) ? (f.cost.wood ?? 0) : 0;
+    }
+    case 'prep': {
+      const [arc, id] = (o.arg ?? '').split('.');
+      return content.arcMap[arc]?.prep.find((x) => x.id === id)?.cost?.wood ?? 0;
+    }
+    default:
+      return 0;
+  }
+}
 
 /** 배가 있어도 아직 떠날 수 없는 까닭 */
 export function voyageBlock(s: RunState): string | undefined {

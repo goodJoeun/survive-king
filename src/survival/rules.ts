@@ -11,6 +11,7 @@ import { fixJosa } from './journal';
 import { avgTrust, depart, leaderIsMe, leadershipOf, rivalLeader, spyChanceFor, spyOf } from './party';
 import { Rng } from '../core/rng';
 import { landfallBonus, makeVoyage } from './voyage';
+import { daylightLowTide, fmtClock, isDark } from './world';
 import {
   BALANCE,
   type CheckResult,
@@ -157,6 +158,8 @@ export function evalCond(ctx: Ctx, c: Cond | undefined): boolean {
   if (c.bed && !arr(c.bed).includes(s.bed ?? 'camp')) return false;
   if (c.nightMax !== undefined && nightForecast(s).warm > c.nightMax) return false;
   if (c.fire !== undefined && canFire(s, s.bed ?? 'camp') !== c.fire) return false;
+  if (c.night !== undefined && isNightScene(ctx) !== c.night) return false;
+  if (c.lowTide !== undefined && (daylightLowTide(s.day) !== undefined) !== c.lowTide) return false;
   if (c.season && !arr(c.season).includes(seasonOf(s))) return false;
   if (c.dish && !arr(c.dish).some((d) => s.dishes?.includes(d))) return false;
   if (c.dishesMin !== undefined && (s.dishes?.length ?? 0) < c.dishesMin) return false;
@@ -578,9 +581,17 @@ export function heldName(s: RunState): string {
   return `${RES_INFO[h.res].emoji} ${RES_INFO[h.res].name} ${h.n}`;
 }
 
+/** 지금 벌어지는 일이 해 진 뒤의 장면인가: 저녁 사건 자리이거나, 이미 어두워졌다 */
+export function isNightScene(ctx: Ctx): boolean {
+  const s = ctx.s;
+  return ctx.queue === 'evening' || s.phase === 'evening' || isDark(s.clock);
+}
+
 export function fmt(ctx: Ctx, text: string): string {
+  const low = text.includes('{lowtide}') ? daylightLowTide(ctx.s.day) : undefined;
   return fixJosa(
     text
+      .replace(/\{lowtide\}/g, low === undefined ? '한낮' : fmtClock(low))
       .replace(/\{actor\}/g, ctx.actor?.name ?? '누군가')
       .replace(/\{pet\}/g, ctx.s.pet?.name ?? '녀석')
       .replace(/\{stolen\}/g, heldName(ctx.s)),

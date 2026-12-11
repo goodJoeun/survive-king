@@ -26,14 +26,17 @@ function feel(kind: keyof typeof FEEL, v: number): string {
 export function Gauge({ label, name, value, compact, word, plain }: { label: string; name?: string; value: number; compact?: boolean; word?: string; plain?: boolean }) {
   // plain: 낮아도 위험하지 않은 값 (리더십)
   const level = plain ? 'lead' : value <= 20 ? 'crit' : value <= 45 ? 'low' : 'ok';
+  // 작은 막대(위쪽 띠)도 위험할 때는 숫자를 띄운다: 막대 길이만으로는 11인지 30인지 모른다
+  const alarm = compact && (level === 'crit' || level === 'low');
   return (
-    <div className={`gauge ${compact ? 'compact' : ''}`}>
+    <div className={`gauge ${compact ? 'compact' : ''} ${alarm ? `gauge-${level}` : ''}`}>
       <span className="gauge-label"><PixelText text={label} /></span>
       <div className="gauge-track" role="meter" aria-label={name ?? label.replace(/[^\p{L}\p{N}\s]/gu, '').trim()} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.max(0, Math.min(100, value)))}>
         <div className={`gauge-fill ${level}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
         {word && <span className={`gauge-word ${level}`}>{word}</span>}
       </div>
       {!compact && <span className="gauge-num">{Math.round(value)}</span>}
+      {alarm && <span className={`gauge-num gauge-badge ${level}`}>{Math.round(value)}</span>}
     </div>
   );
 }

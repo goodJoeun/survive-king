@@ -9,6 +9,7 @@ import { play, type Sfx } from '../../core/sfx';
 import { COMPACT, matches } from '../../core/touch';
 import { type ActionOption, FATIGUE_LIMIT, effortName, fatigue, listActions, performAction } from '../../survival/actions';
 import {
+  DARK,
   DAWN,
   DAY_PART_NAME,
   PLACE_DESC,
@@ -37,6 +38,7 @@ import {
   endActions,
   eventView,
   expectedDrain,
+  fieldEventSpan,
   foodRestore,
   foodSupply,
   nextDay,
@@ -320,7 +322,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
       )}
       <p className="muted small">
         배부름·수분은 높을수록 좋다. 움직인 시간만큼, 그리고 밤사이 줄어든다 (오늘 하루 어림 배부름 -{expectedDrain(run, 'food')}, 수분 -
-        {expectedDrain(run, 'water')}). 낮에도 「몸 챙기기」에서 먹고 마실 수 있다. 0이 되면 체력이 깎이고, 수분이 바닥나면 이틀을 못 버틴다. 처음
+        {expectedDrain(run, 'water')}). 낮에도 「먹고 마시기」에서 먹고 마실 수 있다. 0이 되면 체력이 깎이고, 수분이 바닥나면 이틀을 못 버틴다. 처음
         값은 알아서 나눠 두었다: 되도록 넘치지 않게, 오늘 밤이 위태로우면 조금 넘쳐도 먹인다.
       </p>
       <button className="btn btn-primary btn-big alloc-go" onClick={() => onChange(applyAllocation(run, alloc))}>
@@ -344,6 +346,11 @@ function eventWhere(run: RunState, id: string): string {
   const here = herePlace(run);
   const scene = eventScene(run, content.eventMap[id]);
   return scene === here ? `${PLACE_NAMES[here]}에서` : `${PLACE_NAMES[here]}에서 ${PLACE_TO[scene as PlaceId] ?? '바다로'}`;
+}
+
+/** 현장 사건에 드는 시간: '30분쯤' 또는 '30분~3시간' (고르기에 따라) */
+function spanText([lo, hi]: [number, number]): string {
+  return lo === hi ? `${fmtDuration(lo)}쯤` : `${fmtDuration(lo)}~${fmtDuration(hi)}`;
 }
 
 export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange }) {
@@ -387,8 +394,10 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
             : run.phase === 'morning'
             ? `아침 · ${fmtClock(DAWN + 15)} · ${eventWhere(run, v.id)}`
             : run.phase === 'field'
-              ? `${fmtClock(run.clock)} · ${eventWhere(run, v.id)} · ⏱ 30분쯤`
-              : `저녁 · ${fmtClock(Math.max(run.clock, SUNSET))} · ${eventWhere(run, v.id)}`}
+              ? `${fmtClock(run.clock)} · ${eventWhere(run, v.id)} · ⏱ ${spanText(fieldEventSpan(run))}`
+              : content.eventMap[v.id]?.when?.night
+                ? `밤 · ${fmtClock(Math.max(run.clock, DARK))} · ${eventWhere(run, v.id)}`
+                : `저녁 · ${fmtClock(Math.max(run.clock, SUNSET))} · ${eventWhere(run, v.id)}`}
         </span>
       </div>
       <EventStage run={run} />
@@ -621,13 +630,13 @@ function waterGuide(run: RunState, groups: { kind: string; options: ActionOption
   }
   const travel = groups.find((g) => g.kind === 'travel');
   for (const o of travel?.options ?? []) {
-    if (o.disabled || !o.arg) continue;
+    if (o.disabled || !o.arg || o.kind !== 'travel') continue;
     // 가 보면 실제로 할 수 있는 물 일이 있는 곳만
     const there = listActions({ ...run, loc: o.arg as PlaceId }).flatMap((g) => g.options).find((x) => x.kind === 'task' && !!x.arg && x.arg in WATER_TASKS && !x.disabled);
     if (there) return { text: `${PLACE_NAMES[o.arg as PlaceId]}에 가면 ‘${there.label}’를 할 수 있다 (${fmtDuration(o.minutes)}).`, tab: 'travel', key: `${o.kind}-${o.arg}`, go: '이동 보기' };
   }
-  const explore = groups.find((g) => g.kind === 'explore' && g.options.some((o) => !o.disabled));
-  if (explore) return { text: '아직 물 나는 곳을 모른다. ‘길 개척’으로 새 곳을 찾자.', tab: 'explore', go: '길 개척 보기' };
+  const explore = groups.find((g) => g.options.some((o) => o.kind === 'explore' && !o.disabled));
+  if (explore) return { text: '아직 물 나는 곳을 모른다. ‘이동’ 탭의 길 내기로 새 곳을 찾자.', tab: explore.kind, go: '이동 보기' };
   return null;
 }
 
@@ -655,8 +664,8 @@ export function ActionsPanel({
   const isLate = run.clock >= run.dayEnd;
   useEffect(() => {
     if (!isLate) return;
-    const night = groups.find((g) => g.kind === 'night');
-    if (night && !current?.options.some((o) => !o.disabled)) setTab('night');
+    const night = groups.find((g) => g.options.some((o) => o.kind === 'night'));
+    if (night && !current?.options.some((o) => !o.disabled)) setTab(night.kind);
   }, [isLate]);
   const report = run.lastReport;
   // 탭을 바꿔 목록이 짧아져도 화면이 딸려 올라가지 않게: 누른 자리의 스크롤을 지킬 만큼만 목록 자리를 남겨 둔다
@@ -853,6 +862,15 @@ export function ActionsPanel({
               )}
             </div>
           )}
+          {/* 모닥불은 있는데 땔감이 없다: 오늘 밤 불이 꺼진다 (오후부터 알린다) */}
+          {run.facilities.includes('campfire') && run.res.wood < 1 && run.clock >= 13 * 60 && (
+            <div className="water-guide fuel-guide" role="note">
+              <ItemSymbol symbol="🔥" size={20} />
+              <span>
+                <b>땔감 0</b> · 이대로면 오늘 밤 모닥불을 못 피운다. 해 지기 전에 땔감을 구해 오자.
+              </span>
+            </div>
+          )}
           <div className="tabs" role="tablist">
             {groups.map((g) => {
               const me = run.people[0];
@@ -861,7 +879,7 @@ export function ActionsPanel({
                 <button key={g.kind} role="tab" aria-selected={g.kind === current?.kind} className={`tab ${g.kind === 'prep' ? 'tab-prep' : ''} ${g.kind === current?.kind ? 'active' : ''}`} onClick={() => switchTab(g.kind)}>
                   <ItemSymbol symbol={g.emoji} size={18} /> {g.label}
                   {g.kind === 'build' && g.options.some((o) => !o.disabled) && <small className="tab-count">{g.options.filter((o) => !o.disabled).length}</small>}
-                  {g.kind === 'cook' && g.options.some((o) => !o.disabled) && <small className="tab-count">{g.options.filter((o) => !o.disabled).length}</small>}
+                  {g.options.some((o) => o.kind === 'cook' && !o.disabled) && <small className="tab-count" title="지금 해 먹을 수 있는 요리">{g.options.filter((o) => o.kind === 'cook' && !o.disabled).length}</small>}
                   {alert && (
                     <span className="tab-alert" aria-label="목마르거나 배고프다">
                       !
@@ -910,6 +928,7 @@ export function ActionsPanel({
                     </span>
                     {o.desc && <span className="option-desc">{o.desc}</span>}
                     {o.strain && !o.disabled && <span className="option-desc warn">과로: 체력 -{o.strain}</span>}
+                    {o.warn && !o.disabled && <span className="option-desc warn">{o.warn}</span>}
                     {o.disabled && <span className="option-desc bad">{o.disabled}</span>}
                     {confirm === key && <span className="option-desc warn"><ItemIcon id="ui-warning" size={16} /> {o.confirm} — 한 번 더 누르면 실행</span>}
                   </span>
