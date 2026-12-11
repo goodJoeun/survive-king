@@ -630,6 +630,36 @@ function timeTags(ch: ChoiceDef): string[] {
   return tags;
 }
 
+/** 합류하는 사람마다 지닌 재주 — 받아들이기 전에 알 수 있는 만큼만 */
+const JOIN_PERK: Record<string, string> = {
+  cook: '🍳 한 끼가 더 든든해진다',
+  expert: '🤓 매일 조언 (맞으면 판정 +8%, 틀리면 -8%)',
+  hermit: '🌿 섬을 잘 안다 (일손 두 몫)',
+  crew: '🩹 다친 몸이라 한동안 돌봐야 한다',
+};
+
+/** 사람을 들이는 선택지: 일손이 느는 만큼 입도 는다는 것을 고르기 전에 보여 준다 */
+export function joinTags(ch: ChoiceDef): string[] {
+  let heads = 0;
+  const kinds = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== 'object') return;
+    const o = v as Record<string, unknown>;
+    if (typeof o.join === 'string') {
+      heads = Math.max(heads, Number(o.count ?? 1));
+      kinds.add(o.join);
+    }
+    Object.values(o).forEach(walk);
+  };
+  walk([ch.out, ch.ok, ch.fail, (ch as unknown as Record<string, unknown>).branches]);
+  if (!heads) return [];
+  const n = heads > 1 ? `${heads}` : '한';
+  const tags = [`👥 일손 +${heads} · 매일 물·식량이 ${n} 몫씩 더 든다`];
+  for (const k of kinds) if (JOIN_PERK[k]) tags.push(JOIN_PERK[k]);
+  return tags;
+}
+
 /** 며칠씩 묶이는 제약: 어느 결과가 나와도 걸리는 것만 (안전해 보이는 '피한다'가 실은 사흘 바다를 막는다) */
 function limitTags(ch: ChoiceDef): string[] {
   const tags: string[] = [];
@@ -731,7 +761,7 @@ export function eventView(s: RunState): EventView | null {
       if (why.short) v.disabled = why.short;
     }
     // 라벨에 이미 '(오늘 다섯 시간)'처럼 적혀 있으면 겹쳐 쓰지 않는다
-    const tags = [...(/\((오늘|내일)/.test(v.label) ? [] : timeTags(ch)), ...limitTags(ch)];
+    const tags = [...(/\((오늘|내일)/.test(v.label) ? [] : timeTags(ch)), ...limitTags(ch), ...joinTags(ch)];
     if (def.cat === 'U') tags.push(...lossTags(ctx, ch));
     if (tags.length) v.tags = tags;
     if (ch.cost) {

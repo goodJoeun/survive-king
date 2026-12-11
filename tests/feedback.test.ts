@@ -77,6 +77,16 @@ describe('배급 (17)', () => {
     expect(waterJobHint(s)).toBeNull();
   });
 
+  it('사람을 들이는 선택지는 늘어나는 일손과 입을 고르기 전에 보여 준다', () => {
+    const tagsOf = (id: string, label: RegExp) => eventView(atEvent(id))!.choices.find((c) => label.test(c.label))?.tags ?? [];
+    expect(tagsOf('F1', /받아들인다/).join(' ')).toMatch(/일손 \+1 · 매일 물·식량이 한 몫씩 더 든다/);
+    expect(tagsOf('F1', /거절한다/).join(' ')).not.toMatch(/일손/);
+    expect(tagsOf('F3', /받아들인다/).join(' ')).toMatch(/든든해진다/);
+    expect(tagsOf('F4', /받아들인다/).join(' ')).toMatch(/매일 조언/);
+    // 결과가 갈리는 경우(cases)에도 합류가 있으면 보여 준다
+    expect(tagsOf('F1R', /받아준다/).join(' ')).toMatch(/일손 \+1/);
+  });
+
   it('옛 저장의 참/거짓 배급도 읽는다', () => {
     const s = run();
     s.res.food = 2;
