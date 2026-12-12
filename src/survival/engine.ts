@@ -66,6 +66,7 @@ import {
 } from './state';
 import { computeTitles } from './titles';
 import { wearCraftedTools } from './craft';
+import { potId } from './cook';
 import { passTime, returnToCamp } from './actions';
 import { activeArcs, endArc, prepDef, prepDone, syncArcs } from './arcs';
 import { depart, leadershipOf, spyOf } from './party';
@@ -1179,14 +1180,15 @@ export function waterJobHint(s: RunState): Person | null {
 
 /**
  * 오늘 밤 빗물받이에 고일 물. 낮에 비가 그쳤어도 내린 만큼은 고인다
- * (종일 비 2, 폭풍 1 — 바람에 쏟긴다, 오다 그친 비 1. 냄비 +1, 물통 두 배).
+ * (종일 비 2, 폭풍 1 — 바람에 쏟긴다, 오다 그친 비 1. 냄비나 질그릇 +1, 방수포 +1, 그다음 물통 두 배).
  */
 export function rainCatch(s: RunState): number {
   if (!s.facilities.includes('rain_catcher')) return 0;
   const now = s.weather === 'rain' || s.weather === 'storm';
   if (!now && !s.flags.rainToday) return 0;
   let w = s.weather === 'rain' ? 2 : 1;
-  if (hasItem(s, 'pot')) w += 1;
+  if (potId(s)) w += 1;
+  if (hasItem(s, 'tarp')) w += 1;
   if (hasItem(s, 'water_jug')) w *= 2;
   return w;
 }
@@ -1846,9 +1848,11 @@ function runNight(ctx: Ctx): void {
     }
     if (charged.length) perk('solar_charger', `햇볕에 ${charged.join('·')} 1칸 충전`);
   }
-  // 거름망이 된 방수포·냄비: 빗물받이 보탬
+  // 빗물받이 보탬: 펼친 방수포가 모으고, 냄비·질그릇이 받는다
   if (rainCatch(s) > 0) {
-    if (hasItem(s, 'pot')) perk('pot', '냄비로 빗물 +1');
+    const pot = potId(s);
+    if (pot) perk(pot, `${content.itemMap[pot].name}${pot === 'pot' ? '로' : '으로'} 빗물 +1`);
+    if (hasItem(s, 'tarp')) perk('tarp', '방수포를 펼쳐 빗물 +1');
     if (hasItem(s, 'water_jug')) perk('water_jug', '물통에 빗물 두 배');
   }
   if (perks.length) addLine(s, `물건 덕분에: ${perks.join(' · ')}`, 'bonus');

@@ -125,6 +125,24 @@ describe('배급 (17)', () => {
     expect(rainCatch(s)).toBe(0);
   });
 
+  it('빗물받이는 설명대로 냄비·질그릇·방수포·물통이 있으면 더 받는다', () => {
+    const withItems = (...ids: string[]) => {
+      const s = run();
+      s.weather = 'rain';
+      s.facilities.push('rain_catcher');
+      s.items = ids.map((id, i) => ({ uid: 900 + i, id, fromBag: false }));
+      return rainCatch(s);
+    };
+    expect(withItems()).toBe(2);
+    expect(withItems('pot')).toBe(3);
+    expect(withItems('clay_pot')).toBe(3);
+    expect(withItems('pot', 'clay_pot')).toBe(3); // 질그릇은 냄비 대신이지 보탬이 아니다
+    expect(withItems('tarp')).toBe(3);
+    expect(withItems('clay_pot', 'tarp')).toBe(4);
+    expect(withItems('water_jug')).toBe(4);
+    expect(withItems('pot', 'tarp', 'water_jug')).toBe(8);
+  });
+
   it('떨어지는 코코넛: 일주일은 띄우고, 한 번 맞아 본 뒤로는 덜 다치고 더 잘 받는다', () => {
     const def = content.eventMap.A9;
     expect(def.repeat).toBeGreaterThanOrEqual(7);

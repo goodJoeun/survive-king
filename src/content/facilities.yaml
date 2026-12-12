@@ -36,7 +36,7 @@
   stage: 1
   cost: { materials: 2 }
   work: 1
-  desc: 비 오는 날 물 확보 (냄비·물통·방수포가 있으면 더)
+  desc: 비 오는 날 물 확보 (냄비나 질그릇 +1, 방수포 +1, 대형 물통은 두 배)
 
 - id: hut
   name: 오두막

@@ -148,6 +148,7 @@
           - { if: { facility: rain_catcher }, fx: [{ res: { water: 2 } }] }
           - { if: { has: water_jug }, fx: [{ res: { water: 2 } }] }
           - { if: { has: pot }, fx: [{ res: { water: 1 } }, { found: pot }] }
+          - { if: { has: clay_pot, lacks: pot }, fx: [{ res: { water: 1 } }] }
           - { if: { has: tarp }, fx: [{ res: { water: 1 } }, { found: tarp }] }
           - { if: { has: raincoat }, fx: [{ res: { water: 1 } }, { found: raincoat }] }
     - label: 빗속에서 춤춘다
