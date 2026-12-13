@@ -147,6 +147,9 @@ describe('난이도별 섬 규칙', () => {
       expect(h[k]).toBeGreaterThan(n[k]);
       expect(x[k]).toBeGreaterThan(h[k]);
     }
+    // 물은 낮에 일할 때도 더 들고, 한 몫의 효과도 작다
+    for (const effort of [0, 1, 2]) expect(x.thirstPerHour[effort]).toBeGreaterThan(h.thirstPerHour[effort]);
+    expect(x.waterRestore).toBeLessThan(h.waterRestore);
     expect(n.harvestRegrow).toBeLessThan(e.harvestRegrow);
     expect(h.harvestRegrow).toBeLessThan(n.harvestRegrow);
     expect(x.harvestRegrow).toBeLessThan(h.harvestRegrow);

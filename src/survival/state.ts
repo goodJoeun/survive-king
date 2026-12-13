@@ -268,11 +268,11 @@ export const DIFFICULTY: Record<Difficulty, Partial<Balance>> = {
   // 생존 전문가: 모든 것이 모자란 섬. 처음부터 다치면 더 아프고, 고비가 일찍 자주 오며, 배는 거의 지나가지 않는다.
   // 잘 고르고 잘 버텨도 운이 따라야 돌아온다
   survivalist: {
-    thirstDrain: 25,
+    thirstDrain: 22,
     hungerDrain: 20,
-    thirstPerHour: [1.5, 2.1, 3.1],
+    thirstPerHour: [1.4, 2.0, 2.9],
     hungerPerHour: [0.9, 1.4, 2.1],
-    waterRestore: 33,
+    waterRestore: 35,
     foodRestore: 27,
     nightCold: 4,
     chillHarm: 0.95,
