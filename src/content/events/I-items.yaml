@@ -8,8 +8,8 @@
   text: 스마트폰에 신호가 한 칸 떴다! 태양광 충전기로 배터리도 넉넉하다.
   tone: good
   priority: true
-  when: { has: [smartphone, solar_charger], dayMin: 5, dayMax: 28, noArc: star }
-  repeat: 6
+  when: { has: [smartphone, solar_charger], dayMin: 3, dayMax: 28, noArc: star }
+  repeat: 4
   choices:
     - label: 섬 생활 영상을 올린다
       out:

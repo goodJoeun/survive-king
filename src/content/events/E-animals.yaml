@@ -34,7 +34,7 @@
       cost: { food: 1 }
       out:
         cases:
-          - when: { flagMin: { monkeyDeal: 2 } }
+          - when: { flagMin: { monkeyDeal: 1 } }
             text: 원숭이가 {stolen}을(를) 내려놓고 고개를 숙였다. 뒤에서 원숭이들이 수군거린다. 뭔가 일이 커지고 있다.
             fx: [{ recover: 1 }, { inc: monkeyDeal }, { chain: E1K, delay: 1 }]
           - text: 원숭이가 {stolen}을(를) 내려놓았다. 협상 성공. 이 섬에 외교가 생겼다.

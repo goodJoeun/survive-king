@@ -78,6 +78,7 @@ const routes: Record<string, Route> = {
   memoir: ship(0, 4, ['diary']),
   last_seat: ship(1, 2),
   research: ship(2, 5),
+  rescue_cruise: ship(3, 4),
   rescue_lighthouse: {
     ...ship(0, 4),
     start: s => {
@@ -178,7 +179,7 @@ describe('미등장 엔딩 14종의 준비 이후 경로', () => {
   it.each(Object.entries(routes))('%s', (target, route) => {
     // 실제로 분기를 통과한 시드를 고정해 확률 변화나 경로 단절을 잡는다.
     const seeds: Record<string, number> = {
-      rescue_fisher: 1, rescue_cargo: 1, memoir: 7, last_seat: 1, research: 1, poisoned: 1, lost: 96,
+      rescue_fisher: 1, rescue_cargo: 1, rescue_cruise: 1, memoir: 7, last_seat: 1, research: 1, poisoned: 1, lost: 96,
     };
     const i = seeds[target] ?? 0;
     const { s, seen } = runRoute(camp('ROUTE' + i, route.day ?? 16, route.bag), route);

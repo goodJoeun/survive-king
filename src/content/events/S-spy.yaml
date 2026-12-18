@@ -588,14 +588,14 @@
         text: 잔을 비웠다. 목이 탔다. 닻이 올라가고, 섬이 멀어졌다. 해변에 누가 서 있는 것 같았지만 다시 보지 않았다.
         fx: [{ ending: pirate }]
     - label: 선장 자리를 걸고 맞선다
-      need: { any: [{ leadershipMin: 55 }, { res: { gold: 20 } }] }
-      check: { base: 34, kind: social, mods: [{ leadershipMin: 70, add: 22 }, { res: { gold: 20 }, add: 18 }, { flag: pirateFav, add: 8 }] }
+      need: { any: [{ leadershipMin: 45 }, { res: { gold: 15 } }] }
+      check: { base: 46, kind: social, mods: [{ leadershipMin: 65, add: 20 }, { res: { gold: 15 }, add: 18 }, { flag: pirateFav, add: 8 }] }
       ok:
         text: 선원들 앞에서 말했다. 공평한 배급, 일하는 만큼의 몫, 도둑질 금지. 선원들이 서로를 봤다. 그리고 선장을 봤다. 선장이 모자를 벗었다.
         fx: [{ ending: captain }]
       fail:
         text: 연설은 훌륭했다. 선장의 주먹이 더 훌륭했다. 헤엄쳐 섬으로 돌아왔다.
-        fx: [{ hp: -18 }, { mental: -6 }]
+        fx: [{ hp: -12 }, { mental: -6 }]
     - label: 밤사이 봐 둔 보트로 달아난다
       check: { base: 50, kind: luck, mods: [{ weather: [fog, rain], add: 15 }, { flag: pirateFav, add: 10 }] }
       ok:

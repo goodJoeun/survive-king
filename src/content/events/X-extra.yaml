@@ -186,7 +186,7 @@
   time: morning
   priority: true
   repeat: 5
-  when: { facility: [garden, hut], peopleMax: 1, dayMin: 21, dayMax: 27, noArc: home }
+  when: { facility: hut, facilityAny: [garden, well, smoker, fish_weir], peopleMax: 1, dayMin: 18, dayMax: 27, noArc: home }
   choices:
     - label: 여기가 내 집이다
       out:

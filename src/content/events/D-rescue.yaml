@@ -422,10 +422,14 @@
         text: 굵고 낮은 기적이 울린다. 저 큰 배가 가까이 오려면 사흘 뒤의 밀물을 기다려야 한다.
         fx: [{ shipKind: 2 }, { flag: shipSafe }, { arc: ship, days: 3 }]
     - label: 조사선에 섬의 지도를 보낸다
-      need: { any: [{ flag: lightOn }, { flag: [survey_jungle, survey_falls] }] }
+      need: { any: [{ flag: lightOn }, { flag: survey_jungle }, { flag: survey_falls }] }
       out:
         text: 병에 넣어 띄운 지도를 건졌나 보다. 사흘 뒤 상륙하겠다는 답이 왔다. 여기 남아 기록을 이어 갈 사람도 찾는단다.
         fx: [{ shipKind: 4 }, { flag: shipSafe }, { flag: researchForm }, { arc: ship, days: 3 }]
+    - label: 밤바다를 지나는 유람선에 불을 흔든다
+      out:
+        text: 갑판의 음악이 멎었다. 불빛이 세 번 깜빡이고 뱃고동이 길게 울렸다. 사흘 뒤 밀물에 맞춰 보트를 내리겠다고 한다. 저녁 식사 시간에 맞춰서.
+        fx: [{ shipKind: 3 }, { flag: shipSafe }, { arc: ship, days: 3 }]
     - label: 조수표를 말려 뗏목에 쓸 뱃길을 표시한다
       out:
         text: 수평선에 작은 점을 찍고 선을 이었다. 산꼭대기에서 항로를 정할 때 이 종이를 꺼내자.

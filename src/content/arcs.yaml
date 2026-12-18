@@ -531,20 +531,19 @@
       place: lighthouse
       minutes: 150
       effort: 1
-      mats: { scrap: 2 }
+      cost: { materials: 3 }
       need: { prep: light.stairs }
       desc: 녹슨 톱니를 갈아 끼우고 기름칠한다
       text: 이 빠진 톱니에 철판을 잘라 물렸다. 크랭크를 돌리자 머리 위에서 무거운 것이 천천히 움직이기 시작했다.
     - id: oil
-      label: 등유 대신 송진 기름 내리기
+      label: 등유 대신 나무 기름 내리기
       emoji: "🟠"
       place: camp
       minutes: 120
       effort: 1
-      cost: { wood: 2 }
-      mats: { resin: 2 }
+      cost: { wood: 3 }
       desc: 며칠 밤을 태울 기름을 만든다
-      text: 송진을 천천히 달여 맑은 기름을 받았다. 한 통. 이걸로 바다 하나를 밝힌다.
+      text: 진이 밴 장작을 천천히 달여 맑은 기름을 받았다. 한 통. 이걸로 바다 하나를 밝힌다.
 
 - id: diner
   name: 무인도 식당

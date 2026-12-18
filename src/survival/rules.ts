@@ -958,7 +958,9 @@ export function deathCause(s: RunState): DeathCause {
   // 이미 물을 마셨고 배를 채웠다면 며칠 전의 갈증·굶주림은 사인이 아니다 (다른 원인이 있을 때만 가린다)
   const stale = (k: HurtKind) => (k === 'thirst' && p.thirst > 30) || (k === 'hunger' && p.hunger > 30);
   const worst = (hurts.find(([k]) => !stale(k)) ?? hurts[0])?.[0];
-  if (worst === 'illness' && p.statuses.some((x) => x.id === 'poisoning')) return 'poisoned';
+  // 중독된 채 쓰러졌고 병으로도 크게 다쳤다면(가장 큰 원인의 절반 이상) 중독이 사인이다
+  const poisoned = p.statuses.some((x) => x.id === 'poisoning');
+  if (poisoned && worst && (worst === 'illness' || (s.hurt?.illness ?? 0) * 2 >= (s.hurt?.[worst] ?? 0))) return 'poisoned';
   if (worst) return HURT_ENDING[worst];
   if (p.thirst <= 0) return 'dehydrate';
   if (p.hunger <= 0) return 'starve';
