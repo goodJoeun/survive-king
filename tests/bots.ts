@@ -40,6 +40,8 @@ export function botBag(skill: Skill, rng: Rng): string[] {
   if (skill === 'novice') return rng.shuffle([...all]).slice(0, 5);
   const bag = rng.shuffle(GOOD.filter((id) => all.includes(id))).slice(0, skill === 'expert' ? 5 : 4);
   if (skill === 'normal') bag.push(rng.pick(all.filter((id) => !bag.includes(id))));
+  // 가끔은 쓸모보다 재미로 스마트폰과 충전기를 챙긴다
+  if (rng.chance(0.1)) bag.splice(-2, 2, 'smartphone', 'solar_charger');
   return bag;
 }
 
@@ -56,6 +58,8 @@ function worth(s: RunState): number {
   v -= p.statuses.length * 16;
   v += Math.min(s.res.water, 14) * 4 + Math.min(s.res.food + s.res.ramen, 14) * 3 + Math.min(s.res.wood, 8) * 1.5 + Math.min(s.res.materials, 14);
   v += s.items.length * 5 + s.facilities.length * 14 + (s.people.length - 1) * 8 + (s.flags.rescueLead ?? 0) * 22;
+  // 끝마친 국면의 결실: 켜진 등대는 진행 중인 수리보다 값지다
+  if (s.flags.lightOn) v += 120;
   for (const [id, a] of Object.entries(s.arcs ?? {})) {
     v += (a?.done.length ?? 0) * 8;
     v += ['raid', 'storm', 'volcano'].includes(id) ? -30 : 45;
@@ -79,11 +83,23 @@ function tryChoice(s: RunState, index: number, n: number): number {
   return sum / n;
 }
 
-function pickChoice(s: RunState, skill: Skill, rng: Rng): number {
+/** 정착형 봇이 남는 쪽을 고르는 사건 (원숭이 왕관, 혼자 정착, 조사선의 책상, 방송 출연) */
+const STAY: Record<string, RegExp> = {
+  E1K: /왕관을 쓴다/, E1Q: /왕좌를 지킨다/, X9: /내 집/, X13: /고개를 젓고/, Z17: /살아 보자/,
+  W8: /기록자/, I1S: /카메라 앞에 선다/,
+};
+
+function pickChoice(s: RunState, skill: Skill, rng: Rng, settler = false): number {
   const v = eventView(s)!;
   const open = v.choices.filter((c) => !c.disabled);
   if (!open.length) return v.choices[0].index;
   if (open.length === 1) return open[0].index;
+  if (settler) {
+    // 조사선이 온 날에만 배를 보내고 남는다
+    const stay = v.id === 'D8' && s.flags.shipKind === 4 ? /^남는다/ : STAY[v.id];
+    const c = stay && open.find((o) => stay.test(o.label));
+    if (c) return c.index;
+  }
   if (skill === 'novice') return rng.pick(open).index;
   if (skill === 'normal' && !rng.chance(0.4)) {
     return rng.weighted(open, (c) => (c.odds ? Math.max(8, c.odds.chance) : 55) * (c.usesItem ? 1.3 : 1))!.index;
@@ -189,6 +205,17 @@ function plan(s: RunState, skill: Skill, rng: Rng): Act | null {
   }
   const voyage = find('voyage');
   if (voyage?.odds && voyage.odds.chance >= (skill === 'expert' ? 62 : skill === 'normal' ? 45 : 5) && rng.chance(0.8)) return voyage;
+  // 아침에는 국면 준비부터: 먼 곳(등대 곶 등)의 긴 작업은 하루를 통째로 써야 끝난다
+  if (careful && s.clock < 10 * 60 && p.health >= 50 && rng.chance(0.6)) {
+    const here = options.find((o) => o.kind === 'prep' && fits(o));
+    if (here) return here;
+    for (const { def, run } of activeArcs(s)) {
+      const next = def.prep.find((x) => !run.done.includes(x.id) && x.place !== s.loc && isKnown(s, x.place) &&
+        Object.entries(x.cost ?? {}).every(([k, v]) => (s.res as Record<string, number>)[k] >= (v ?? 0)));
+      const go = next && find('travel', next.place);
+      if (go && go.minutes + next!.minutes + backFrom(next!.place) <= left + 20) return go;
+    }
+  }
   if (s.loc === 'camp') {
     for (const id of BUILDS) {
       const o = find('build', id);
@@ -264,6 +291,8 @@ function plan(s: RunState, skill: Skill, rng: Rng): Act | null {
 export function playBot(seed: string, skill: Skill, difficulty: Difficulty, bag?: string[], decisionSeed?: string,
   recentEndings?: string[], preferredChoices?: Record<string, number>): RunState {
   let rng = new Rng(`${seed}:${skill}:bot`);
+  // 넷 중 하나는 정착형: 섬에 남는 선택을 마다하지 않는다 (판의 흐름과 무관한 별도 난수)
+  const settler = new Rng(`${seed}:${skill}:settler`).chance(0.25);
   const drifted = skill === 'novice' && rng.chance(0.25);
   let s = createRun({
     seed,
@@ -307,7 +336,7 @@ export function playBot(seed: string, skill: Skill, difficulty: Difficulty, bag?
         else {
           const preferred = preferredChoices?.[s.current.id];
           const available = preferred !== undefined && eventView(s)?.choices.some(c => c.index === preferred && !c.disabled);
-          s = chooseOption(s, available ? preferred : pickChoice(s, skill, rng));
+          s = chooseOption(s, available ? preferred : pickChoice(s, skill, rng, settler));
         }
     }
   }
