@@ -342,7 +342,7 @@
   tone: good
   priority: true
   repeat: 6
-  when: { facility: [stove, hut], dayMin: 18, dayMax: 25, noArc: diner, any: [{ dishesMin: 6 }, { dishesMin: 4, flag: lastBond, trustMin: 60 }] }
+  when: { facilityAny: [stove, hut], dayMin: 14, dayMax: 25, noArc: diner, any: [{ dishesMin: 4 }, { dishesMin: 3, job: chef }, { dishesMin: 3, flag: lastBond, trustMin: 50 }] }
   choices:
     - label: 열자. 이 섬에 식당을
       out:
@@ -365,7 +365,7 @@
   choices:
     - label: 제일 자신 있는 것을 낸다
       check:
-        base: 38
+        base: 50
         kind: normal
         mods:
           - { job: chef, add: 18 }

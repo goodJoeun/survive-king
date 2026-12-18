@@ -1814,12 +1814,13 @@ function doExplore(ctx: Ctx, z: ZoneId, report: ActionReport): boolean {
   }
   report.text = `${pickLine(ctx, 'explore.lost')} 결국 왔던 곳으로 되돌아왔다.`;
   changeGauge(ctx, player(s), 'health', -exploreLoss(s));
-  if (r.result === 'fumble') {
-    addStatus(ctx, player(s), 'injury');
-    if (player(s).health <= 20 && s.day > 3) {
-      ctx.urgent = { event: 'X14' };
-      report.text += ' 그런데 돌아가는 길이 보이지 않는다.';
-    }
+  if (r.result === 'fumble') addStatus(ctx, player(s), 'injury');
+  // 지친 몸으로 크게 헤매거나, 궂은 날씨에 바닥난 체력으로 헤매면 귀로를 잃는다
+  const hp = player(s).health;
+  const murky = s.weather === 'fog' || s.weather === 'rain' || s.weather === 'storm';
+  if (s.day > 3 && ((r.result === 'fumble' && hp <= 35) || (murky && hp <= 25 && ctx.rng.chance(0.3)))) {
+    ctx.urgent = { event: 'X14' };
+    report.text += ' 그런데 돌아가는 길이 보이지 않는다.';
   }
   return false;
 }
