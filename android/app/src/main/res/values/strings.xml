@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">무인도 5가지</string>
+    <string name="title_activity_main">무인도 5가지</string>
+    <string name="package_name">game.islandfive.survival</string>
+    <string name="custom_url_scheme">game.islandfive.survival</string>
+</resources>

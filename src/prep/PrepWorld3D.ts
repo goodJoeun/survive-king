@@ -673,6 +673,9 @@ class PrepWorld3D implements PrepRenderer {
 
   private raf = 0;
   private last = 0;
+  private readonly mobile = window.matchMedia('(pointer: coarse), (max-width: 760px)').matches;
+  private slowFrames = 0;
+  private pausedFrame = false;
   private time0 = 0;
   private alive = true;
   private width = 1;
@@ -711,7 +714,7 @@ class PrepWorld3D implements PrepRenderer {
     this.sim = sim;
     this.ui = ui;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.mobile ? 1.5 : 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -752,7 +755,8 @@ class PrepWorld3D implements PrepRenderer {
     scene.add(new THREE.HemisphereLight(srgb('#ffe2c4'), srgb('#3a4466'), 1.45));
     const sun = new THREE.DirectionalLight(srgb('#fff0d8'), 2.0);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const shadowSize = this.mobile ? 1024 : 2048;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 120 });
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.03;
@@ -1123,7 +1127,7 @@ class PrepWorld3D implements PrepRenderer {
         const label = this.labels.make(r.name, 'room');
         this.lids.push({ room: r, mesh, mat, label, fade: 0 });
       }
-      const lbl = this.labels.make(r.name, 'room', 'tl');
+      const lbl = this.labels.make(r.name, 'room overview', 'tl');
       this.roomLabels.set(r.key, lbl);
     }
 
@@ -1411,7 +1415,12 @@ class PrepWorld3D implements PrepRenderer {
     const k = KEYS[e.code];
     if (k) this.down.delete(k);
   };
-  private onBlur = () => this.down.clear();
+  private onBlur = () => {
+    this.down.clear();
+    this.just.clear();
+    this.drag = null;
+    this.vx = this.vz = this.last = 0;
+  };
 
   private onPointerDown = (e: PointerEvent) => {
     if (e.button > 0) return;
@@ -1425,6 +1434,30 @@ class PrepWorld3D implements PrepRenderer {
       this.drag = { x, pan: this.target.x };
       this.renderer.domElement.setPointerCapture?.(e.pointerId);
       return;
+    }
+    // 이름표는 캔버스 위에 그려져 있어 광선 판정만으로는 뒤쪽 가구가 눌린다.
+    if (this.sim.phase !== 'run' || this.sim.paused || this.sim.onLadder() || this.sim.path.length) return;
+    const hit = (l: Label, pad = 0) => {
+      if (!l.on) return false;
+      const box = l.el.getBoundingClientRect();
+      return e.clientX >= box.left - pad && e.clientX <= box.right + pad
+        && e.clientY >= box.top - pad && e.clientY <= box.bottom + pad;
+    };
+    const gd = this.sim.guideTarget();
+    if (gd && (hit(this.edgeText, 9) || hit(this.guideText, 9) || this.arrowHit(x, y))) {
+      if (gd.kind === 'ladder') {
+        this.routeTo(gd.x + 0.5, gd.dir === 'up' ? LOW_ACCESS_Z : UP_ACCESS_Z, { type: 'ladder', x: gd.x });
+      } else {
+        const boat = [...this.furn.values()].find(v => v.f.kind === 'boat');
+        if (boat) this.visitFurniture(boat);
+      }
+      return;
+    }
+    for (const view of this.furn.values()) {
+      if (view.deck === this.sim.deck && hit(view.label, 3)) {
+        this.visitFurniture(view);
+        return;
+      }
     }
     this.tap(x, y);
   };
@@ -1441,6 +1474,8 @@ class PrepWorld3D implements PrepRenderer {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+    window.addEventListener('island-pause', this.onBlur);
+    document.addEventListener('visibilitychange', this.onBlur);
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', this.onPointerDown);
     el.addEventListener('pointermove', this.onPointerMove);
@@ -1449,6 +1484,18 @@ class PrepWorld3D implements PrepRenderer {
   }
 
   /** 탭한 곳으로 걸어간다: 가구·물건·사다리면 그 앞까지 가서 바로 쓴다 */
+  private arrowHit(x: number, y: number) {
+    if (!this.arrow.visible) return false;
+    const v = this.arrow.position.clone().project(this.cam);
+    return Math.abs(x - (1 + v.x) * this.width / 2) <= 22 && Math.abs(y - (1 - v.y) * this.height / 2) <= 22;
+  }
+
+  private visitFurniture(v: FurnView) {
+    const tx = clamp(this.px, v.box.x0 + 0.35, v.box.x1 - 0.35);
+    const tz = v.f.kind === 'boat' ? Z_BACK + RADIUS + 0.01 : v.box.z1 + RADIUS + 0.12;
+    this.routeTo(tx, tz, { type: 'furniture', fid: v.f.fid });
+  }
+
   private tap(x: number, y: number) {
     const sim = this.sim;
     if (sim.phase !== 'run') return;
@@ -1470,10 +1517,7 @@ class PrepWorld3D implements PrepRenderer {
         if (o.userData.fid !== undefined) {
           const v = this.furn.get(o.userData.fid);
           if (!v) return;
-          const boat = v.f.kind === 'boat';
-          const tx = clamp(this.px, v.box.x0 + 0.35, v.box.x1 - 0.35);
-          const tz = boat ? Z_BACK + RADIUS + 0.01 : v.box.z1 + RADIUS + 0.12;
-          this.routeTo(tx, tz, { type: 'furniture', fid: v.f.fid });
+          this.visitFurniture(v);
           return;
         }
         if (o.userData.uid !== undefined) {
@@ -1563,10 +1607,22 @@ class PrepWorld3D implements PrepRenderer {
   private frame = (now: number) => {
     if (!this.alive) return;
     this.raf = requestAnimationFrame(this.frame);
+    if (document.hidden) return;
     const dt = this.last ? Math.min((now - this.last) / 1000, 0.25) : 0;
     this.last = now;
     this.time0 = now;
     this.readKeys();
+    if (this.sim.paused || this.sim.result) {
+      if (!this.pausedFrame) this.draw(0);
+      this.pausedFrame = true;
+      return;
+    }
+    this.pausedFrame = false;
+    // 일시적인 프레임 지연은 무시하고 지속적으로 느릴 때만 해상도를 낮춘다.
+    if (this.mobile && this.renderer.getPixelRatio() > 1) {
+      this.slowFrames = dt > 0.04 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 1);
+      if (this.slowFrames >= 24) this.renderer.setPixelRatio(1);
+    }
     this.sim.update(dt);
     this.move(dt);
     this.draw(dt);
@@ -1887,6 +1943,7 @@ class PrepWorld3D implements PrepRenderer {
     if (w === this.width && h === this.height) return;
     this.width = w;
     this.height = h;
+    this.pausedFrame = false;
     this.renderer.setSize(w, h);
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
@@ -1982,6 +2039,11 @@ class PrepWorld3D implements PrepRenderer {
       const l = this.roomLabels.get(r.key)!;
       const mine = r.key === sim.currentRoom()?.key;
       Labels.show(l, peek && r.key !== 'deck' && !mine);
+      if (peek) {
+        // 배 전체가 보이는 동안 짧은 방 이름을 써서 옆방과 겹치지 않게 한다.
+        const narrow = (r.x1 - r.x0 + 1) * this.width / this.visW < 65;
+        Labels.text(l, narrow ? r.name.replace('계단 복도', '계단').replace('건너편 선실', '건너편') : r.name);
+      }
       l.pos.set(r.x0 + 0.12, floorY(r.deck) + ROOM_H - 0.08, HULL_Z);
     }
 
@@ -2017,7 +2079,7 @@ class PrepWorld3D implements PrepRenderer {
 
     Labels.show(this.youTag, peek);
     if (peek) {
-      Labels.text(this.youTag, `나 · ${DECK_NAMES[sim.deck]}\n▼`);
+      Labels.text(this.youTag, this.width < 480 ? '나\n▼' : `나 · ${DECK_NAMES[sim.deck]}\n▼`);
       this.youTag.pos.set(this.px, this.feetY + PLAYER_TOP + 0.2 + Math.abs(Math.sin(t * 4)) * 0.15, this.pz);
     }
 
@@ -2275,7 +2337,7 @@ class PrepWorld3D implements PrepRenderer {
     this.guideRing.visible = false;
     Labels.show(this.guideText, false);
     Labels.show(this.edgeText, false);
-    const gd = this.peek || sim.paused ? null : sim.guideTarget();
+    const gd = this.peek || sim.paused || this.ui.menuOpen() || sim.onLadder() || sim.path.length ? null : sim.guideTarget();
     if (!gd) return;
     const boat = gd.kind === 'boat';
     const color = boat ? 0xff7a5c : 0xffd84d;
@@ -2298,11 +2360,15 @@ class PrepWorld3D implements PrepRenderer {
         Labels.show(this.guideText, true);
       }
     }
-    const v = new THREE.Vector3(tx, fy + 1, tz).project(this.cam);
+    const v = new THREE.Vector3(tx, tipY + 0.6, tz).project(this.cam);
     const sx = ((v.x + 1) / 2) * this.width;
-    const margin = 28;
-    if ((sx < margin || sx > this.width - margin || v.z > 1) && !this.ui.menuOpen()) {
-      const leftSide = v.z > 1 ? tx < this.px : sx < margin;
+    const sy = ((1 - v.y) / 2) * this.height;
+    const map = this.miniRect();
+    const behindMap = sx > map.x - 36 && sy < map.y + map.h + 22;
+    if (!here && (sx < 40 || sx > this.width - 40 || sy < 28 || v.z > 1 || behindMap)) {
+      this.arrow.visible = false;
+      Labels.show(this.guideText, false);
+      const leftSide = v.z > 1 ? tx < this.px : sx < this.width / 2;
       const label = boat ? '구명보트' : up ? '위층 사다리' : '사다리';
       Labels.text(this.edgeText, leftSide ? `◀ ${label}` : `${label} ▶`);
       this.edgeText.el.style.color = boat ? '#ffb4a0' : '#ffd84d';
@@ -2313,7 +2379,7 @@ class PrepWorld3D implements PrepRenderer {
       if (leftSide ? px < room : px > this.width - room) {
         waist.copy(new THREE.Vector3(this.px, this.feetY + PLAYER_TOP + 0.7, this.pz).project(this.cam));
       }
-      const edge = new THREE.Vector3(leftSide ? -0.985 : 0.985, waist.y, waist.z).unproject(this.cam);
+      const edge = new THREE.Vector3(leftSide ? -0.96 : 0.96, Math.min(waist.y, 1 - 2 * (map.y + map.h + 26) / this.height), waist.z).unproject(this.cam);
       this.edgeText.pos.copy(edge);
       Labels.show(this.edgeText, true);
     }
@@ -2420,6 +2486,8 @@ class PrepWorld3D implements PrepRenderer {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
+    window.removeEventListener('island-pause', this.onBlur);
+    document.removeEventListener('visibilitychange', this.onBlur);
     this.sim.free = false;
     this.sim.focus = null;
     this.scene.traverse((o) => {

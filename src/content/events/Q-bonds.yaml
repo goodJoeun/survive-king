@@ -1,0 +1,143 @@
+- id: BOND_COOK
+  cat: G
+  scene: camp
+  title: 마지막 주문서
+  text: '{actor}의 주머니에서 젖은 주문서가 나왔다. 아이 한 명이 수프에 별을 띄워 달라고 했다. 아직 주문을 못 내보냈단다.'
+  tone: neutral
+  actor: any
+  trigger: true
+  choices:
+    - label: 별 모양으로 깎을 조개를 찾는다
+      out:
+        text: '수프 위에 별 일곱 개를 띄웠다. 한 그릇에 북두칠성이라니. 주방장이 처음으로 웃었다.'
+        fx: [{ actorTrust: 8 }, { mental: 3 }]
+    - label: 내가 다음 손님이 된다
+      out:
+        text: '오늘의 특선은 파도 소리와 따뜻한 물. 단골이 되기로 했다.'
+        fx: [{ actorTrust: 3 }, { res: { food: 1 } }]
+
+- id: BOND_CREW
+  cat: G
+  scene: camp
+  title: 끝나지 않은 점호
+  text: '{actor}의 수첩 맨 끝에는 빈칸이 있다. 마지막 구명보트에 몇 명이 탔는지 아무리 세어도 한 사람이 모자란단다.'
+  tone: neutral
+  actor: any
+  trigger: true
+  choices:
+    - label: 함께 이름을 다시 읽는다
+      out:
+        text: '빈칸에 {actor}의 이름을 적었다. 자기 이름은 세지 않았던 거다.'
+        fx: [{ actorTrust: 8 }, { mental: 3 }]
+    - label: 오늘부터 새 명부를 만든다
+      out:
+        text: '첫 줄에 내 이름을 쓰고 펜을 건넸다. 둘째 줄부터 글씨가 반듯해졌다.'
+        fx: [{ actorTrust: 3 }, { res: { materials: 1 } }]
+
+- id: BOND_EXPERT
+  cat: G
+  scene: camp
+  title: 빗나간 예보
+  text: '{actor}의 날씨 기록은 어제에서 끊겼다. 비가 온다던 날 옷이 바싹 말랐다. 종이를 구기려는 손이 보인다.'
+  tone: neutral
+  actor: any
+  trigger: true
+  choices:
+    - label: 틀린 날도 지도에 남긴다
+      out:
+        text: '구름과 바람을 따로 그렸다. 이제 틀려도 뭐가 달랐는지는 알 수 있다.'
+        fx: [{ actorTrust: 8 }, { mental: 3 }]
+    - label: 내 무릎 예보와 내기를 한다
+      out:
+        text: '무릎은 맑음, 전문가는 비. 비긴 걸로 하자며 한바탕 웃었다.'
+        fx: [{ actorTrust: 3 }, { res: { water: 1 } }]
+
+- id: BOND_HERMIT
+  cat: G
+  scene: camp
+  title: 나무에 그은 금
+  text: '{actor}의 지팡이에는 손톱만 한 금이 빼곡하다. 혼자 지낸 날마다 하나씩 그었다고 한다. 오늘은 칼을 내게 내민다.'
+  tone: neutral
+  actor: any
+  trigger: true
+  choices:
+    - label: 금 두 개를 나란히 긋는다
+      out:
+        text: '두 줄 사이에 가느다란 가로줄이 생겼다. 같이 건너는 다리라고 했다.'
+        fx: [{ actorTrust: 8 }, { mental: 3 }]
+    - label: 지팡이를 손질한다
+      out:
+        text: '손에 가시가 박히지 않게 매끈하게 갈았다. 처음 보는 나무 향이 났다.'
+        fx: [{ actorTrust: 3 }, { res: { wood: 1 } }]
+
+- id: BOND_HOME
+  cat: G
+  scene: camp
+  title: 집으로 가는 버스
+  text: '{actor}의 발치에 버스 정류장 하나가 그려져 있다. 집으로 가는 막차가 곧 온다며 내 옆자리를 비워 둔다.'
+  tone: neutral
+  actor: any
+  trigger: true
+  choices:
+    - label: 같이 막차를 기다린다
+      out:
+        text: '파도가 세 번 밀려올 때마다 정류장이 하나씩 지워졌다. 종점까지 같이 갔다.'
+        fx: [{ actorTrust: 8 }, { mental: 3 }]
+    - label: 정류장에 벤치를 놓는다
+      out:
+        text: '떠밀려 온 판자가 제법 편했다. 내일도 이 시간에 만나기로 했다.'
+        fx: [{ actorTrust: 3 }, { res: { materials: 1 } }]
+
+- id: BOND_RADIO
+  cat: G
+  scene: camp
+  title: 한밤의 신청곡
+  text: '{actor}의 작은 목소리가 모닥불 흉내를 낸다. 지지직. 무인도 방송국입니다. 첫 청취자의 신청곡을 받습니다.'
+  tone: neutral
+  actor: any
+  trigger: true
+  choices:
+    - label: 집에서 듣던 노래를 부른다
+      out:
+        text: '둘 다 후렴밖에 몰랐다. 후렴만 다섯 번 불렀다.'
+        fx: [{ actorTrust: 8 }, { mental: 3 }]
+    - label: 내일의 식단을 방송한다
+      out:
+        text: '아침은 조개, 점심도 조개. 저녁은 비밀이라고 하니 다들 맞혔다.'
+        fx: [{ actorTrust: 3 }, { res: { food: 1 } }]
+
+- id: BOND_SHOE
+  cat: G
+  scene: camp
+  title: 왼발만 두 짝
+  text: '{actor}의 신발이 또 터졌다. 파도는 오늘도 왼쪽 신발만 두 짝을 보내 왔다.'
+  tone: neutral
+  actor: any
+  trigger: true
+  choices:
+    - label: 발에 맞게 끈을 다시 맨다
+      out:
+        text: '짝짝이 신발로 모래밭에 첫 발자국을 찍었다. 다음 발자국은 훨씬 가벼웠다.'
+        fx: [{ actorTrust: 8 }, { mental: 3 }]
+    - label: 두 짝을 작은 화분으로 쓴다
+      out:
+        text: '한쪽엔 새싹을, 다른 쪽엔 물을 담았다. 쓸모 있는 한 켤레가 됐다.'
+        fx: [{ actorTrust: 3 }, { res: { water: 1 } }]
+
+- id: BOND_PHOTO
+  cat: G
+  scene: camp
+  title: 사진 밖의 사람
+  text: '{actor}의 사진에는 식구들이 가득하다. 늘 사진을 찍던 사람의 얼굴만 빠져 있다.'
+  tone: neutral
+  actor: any
+  trigger: true
+  choices:
+    - label: 모래에 초상화를 그린다
+      out:
+        text: '코가 너무 크다며 발로 지웠다. 두 번째 그림은 파도가 올 때까지 두었다.'
+        fx: [{ actorTrust: 8 }, { mental: 3 }]
+    - label: 기억나는 풍경을 묻는다
+      out:
+        text: '사진 바깥엔 소풍 가방이 있었다고 한다. 이야기를 듣다 보니 나도 그 자리에 있었던 것 같다.'
+        fx: [{ actorTrust: 3 }, { res: { food: 1 } }]

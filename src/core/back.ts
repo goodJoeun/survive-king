@@ -17,9 +17,16 @@ function arm(): void {
   }
 }
 
+export function handleBack(): boolean {
+  const top = stack[stack.length - 1];
+  if (!top) return false;
+  top.current();
+  return true;
+}
+
 function onPop(): void {
   armed = false;
-  stack[stack.length - 1]?.current();
+  handleBack();
   // 처리하면서 화면이 바뀌고 난 뒤에도 받을 곳이 남아 있으면 다시 쌓는다
   window.setTimeout(() => stack.length && arm(), 0);
 }
@@ -33,7 +40,7 @@ export function useBack(active: boolean, fn: () => void): void {
   useEffect(() => {
     if (!active) return;
     stack.push(ref);
-    arm();
+    if (import.meta.env.MODE !== 'native') arm();
     return () => {
       stack.splice(stack.indexOf(ref), 1);
     };

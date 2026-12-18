@@ -22,11 +22,12 @@ describe('콘텐츠 데이터', () => {
     }
   });
 
-  it('사건 카드는 기획안 9개 분류 80장을 모두 포함한다', () => {
+  it('기획안 9개 분류 80장과 물건 전용 4장, 동료 이야기 8장을 포함한다', () => {
+    expect(content.events.filter(e => e.id.startsWith('BOND_'))).toHaveLength(8);
     const counts: Record<string, number> = {};
     for (const ev of content.events) counts[ev.cat] = (counts[ev.cat] ?? 0) + 1;
     for (const [cat, n] of Object.entries(MVP_EVENT_COUNTS)) {
-      expect(counts[cat], `분류 ${cat}`).toBe(n);
+      expect(counts[cat], `분류 ${cat}`).toBe(n + (cat === 'I' ? 4 : cat === 'G' ? 8 : cat === 'D' ? 1 : 0));
     }
     const mvp = Object.values(MVP_EVENT_COUNTS).reduce((a, b) => a + b, 0);
     expect(mvp).toBe(80);

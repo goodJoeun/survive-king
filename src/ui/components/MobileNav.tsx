@@ -86,7 +86,7 @@ export default function MobileNav({ run, view, knownRecipes, onView, onBag, onCr
     warn: warns.length > 0,
     aria: warns.length ? `${bodyName} — ${warns.join(', ')}` : undefined,
   });
-  // 국면이 없어도 목표 탭은 있다: 40일 버티기와 개인 목표
+  // 국면이 없어도 목표 탭은 있다: 30일 버티기와 개인 목표
   if (!run.voyage) {
     items.push({
       id: 'goal',

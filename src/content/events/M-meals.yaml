@@ -342,7 +342,7 @@
   tone: good
   priority: true
   repeat: 6
-  when: { dishesMin: 6, facility: [stove, hut], dayMin: 18, noArc: diner }
+  when: { facility: [stove, hut], dayMin: 18, dayMax: 25, noArc: diner, any: [{ dishesMin: 6 }, { dishesMin: 4, flag: lastBond, trustMin: 60 }] }
   choices:
     - label: 열자. 이 섬에 식당을
       out:

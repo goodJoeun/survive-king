@@ -30,6 +30,8 @@ export interface Camp {
   yard: boolean;
   /** 방금 새로 생긴 것 (반짝인다) */
   fresh?: string[];
+  rank?: number;
+  pennants?: string[];
 }
 
 /** 무대에서 차지하는 칸. 아래(y+h)가 땅에 닿는다 */
@@ -334,6 +336,47 @@ const FRAME: ((ctx: Ctx, s: Spot) => void)[] = [
 
 /** 사람 뒤에 서는 것들 */
 export function drawCampBack(ctx: Ctx, camp: Camp, W: number): void {
+  const rank = camp.rank ?? 0;
+  const flags = camp.pennants ?? [];
+  if (rank || flags.length) {
+    // 조수에 떠밀려 온 두 장대. 처음엔 밧줄, 자리가 잡히면 등불과 마을 문양을 단다.
+    const x = Math.floor(W * 0.54);
+    const y = 18 - rank;
+    for (const dir of [-1, 1]) {
+      const pole = x + dir * 25;
+      r(ctx, INK, pole - 1, y - 3, 3, BACK - y + 3);
+      r(ctx, '#c89151', pole, y - 2, 1, BACK - y + 1);
+      r(ctx, '#fbe2a1', pole - 1, y, 3, 2);
+      if (rank >= 2) {
+        const lamp = pole - dir * 5;
+        r(ctx, INK, lamp - 2, y + 1, 5, 8);
+        r(ctx, '#cd492e', lamp - 2, y + 3, 5, 4);
+        r(ctx, '#ffdb64', lamp - 1, y + 3, 3, 4);
+        r(ctx, '#fff5c3', lamp, y + 3, 1, 3);
+      }
+      if (rank >= 3) {
+        r(ctx, INK, pole - 3, y - 6, 7, 5);
+        r(ctx, '#efb74c', pole - 2, y - 5, 5, 3);
+        r(ctx, '#aa3627', pole - 1, y - 4, 3, 1);
+      }
+    }
+    for (let i = -25; i <= 25; i++) r(ctx, '#513628', x + i, y + Math.round(4 - i * i / 156.25));
+    if (!flags.length && rank === 1) {
+      // 첫 탐험 전에는 말리는 수건 한 장.
+      r(ctx, INK, x - 4, y + 4, 9, 8);
+      r(ctx, '#fff2cf', x - 3, y + 5, 7, 6);
+      r(ctx, '#428196', x - 3, y + 9, 7, 1);
+    }
+    flags.forEach((color, i) => {
+      const px = x + (i - (flags.length - 1) / 2) * 10;
+      const py = y + (px === x ? 4 : 3);
+      for (let j = 0; j < 5; j++) {
+        r(ctx, INK, px - 4 + j, py + j * 2, 9 - j * 2, 2);
+        if (j < 4) r(ctx, color, px - 3 + j, py + 1 + j * 2, 7 - j * 2, 2);
+      }
+      r(ctx, '#fff4cd', px - 2, py + 2, 5, 1);
+    });
+  }
   for (const id of BACK_FACILITIES) drawFacility(ctx, camp, id, W);
 }
 

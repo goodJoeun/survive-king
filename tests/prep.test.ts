@@ -281,6 +281,25 @@ describe('준비 단계: 시뮬레이션', () => {
 });
 
 describe('구명보트 길잡이', () => {
+  it('화살표를 한 번 누를 때마다 사다리를 끝까지 타고 보트에서는 확인을 기다린다', () => {
+    for (const d of DIFFS) {
+      for (const seed of ['GUIDE1', 'GUIDE2', 'UX-1209', 'JNCX5A']) {
+        const sim = new PrepSim(seed, d);
+        sim.startRun();
+        for (let hop = 0; hop < 6 && !sim.confirmBoard; hop++) {
+          const deck = sim.deck;
+          const target = sim.guideTarget();
+          sim.tapGuide();
+          for (let i = 0; i < 400 && (sim.stepT < 1 || sim.path.length || sim.pendingTarget); i++) sim.update(0.05);
+          expect(sim.onLadder()).toBe(false);
+          if (target?.kind === 'ladder') expect(sim.deck).not.toBe(deck);
+        }
+        expect(sim.confirmBoard, seed).toBe(true);
+        expect(sim.phase).toBe('run');
+      }
+    }
+  });
+
   /** 길잡이가 가리키는 사다리만 따라 오른다 */
   function follow(sim: PrepSim): { reached: boolean; deck: number } {
     sim.startRun();

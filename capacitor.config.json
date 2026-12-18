@@ -1,0 +1,19 @@
+{
+  "appId": "game.islandfive.survival",
+  "appName": "무인도 5가지",
+  "webDir": "dist-native",
+  "backgroundColor": "#163f43",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}

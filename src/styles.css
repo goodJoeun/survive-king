@@ -2113,7 +2113,7 @@ kbd {
   color: var(--bad);
 }
 .option-desc.warn {
-  color: var(--warn);
+  color: #874600;
   font-weight: 700;
 }
 .option-body {
@@ -2235,12 +2235,10 @@ kbd {
   font-weight: 700;
 }
 .clock-left.warn {
-  color: var(--bad);
-  animation: blink 1s steps(2) infinite;
-}
-.part-night .clock-left.warn,
-.part-dusk .clock-left.warn {
-  color: #fff;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #ffe197;
 }
 @keyframes blink {
   50% {
@@ -2368,6 +2366,12 @@ kbd {
 .journal-day {
   font-size: 30px;
   font-weight: 700;
+}
+.journal-toggle {
+  min-height: 44px;
+  width: 100%;
+  margin-bottom: 10px;
+  font: 700 13px var(--pixel);
 }
 .journal-body {
   display: grid;
@@ -2774,6 +2778,42 @@ kbd {
 .codex-list li {
   padding: 10px 14px;
   box-shadow: var(--shadow-sm);
+}
+.ending-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.ending-filters > * { flex: 1 1 auto; min-height: 44px; }
+.ending-filters select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 10px;
+  padding: 0 8px;
+}
+.ending-filters button[aria-pressed="true"] { background: #ffd54c; color: var(--ink); }
+.codex-list li.locked .small { word-break: keep-all; overflow-wrap: anywhere; }
+.ending-clue summary::after { content: '+'; margin-left: auto; font-size: 20px; }
+.ending-clue[open] summary::after { content: '−'; }
+.ending-clue summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  line-height: 44px;
+  font-weight: bold;
+  color: var(--ink2);
+}
+.ending-clue p {
+  margin: 0 0 4px;
+  border-top: 2px dashed var(--ink2);
+  padding-top: 10px;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .codex-list li.locked {
   background: var(--paper2);
@@ -3586,6 +3626,7 @@ body[data-weather='hot']::after {
 .job-row .alloc-name {
   min-width: 80px;
 }
+.job-short, .job-effect { display: none; }
 .job-btns {
   display: inline-flex;
   gap: 4px;
@@ -4337,6 +4378,40 @@ input { caret-color: var(--teal2); }
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
+.expeditions {
+  background: var(--paper);
+  padding: 12px;
+  font-size: 14px;
+  word-break: keep-all;
+}
+.expeditions h3, .expedition strong, .trail-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.expeditions h3 span { margin-left: auto; font: 700 12px var(--pixel); }
+.expeditions p, .mate-memory p { margin: 6px 0; line-height: 1.55; }
+.expedition { border-top: 2px dashed #987b52; }
+.expedition summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.expedition summary::-webkit-details-marker { display: none; }
+.expedition summary::after, .mate-memory summary::after { content: '＋'; float: right; }
+.expedition[open] summary::after, .mate-memory[open] summary::after { content: '−'; }
+.mate-memory summary { list-style: none; }
+.expedition[open] { padding-bottom: 6px; }
+.trail-step + .trail-step { margin-top: 8px; }
+.expedition i { width: 14px; height: 16px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%); }
+.expedition summary span { margin-left: auto; font-size: 12px; color: var(--ink2); }
+.trail-step { justify-content: space-between; }
+.trail-step small { color: var(--muted); }
+.expedition summary, .mate-memory summary { color: #175b55; cursor: pointer; font-weight: 700; padding: 12px 0; }
+.expedition summary, .mate-memory summary, .trail-step .btn { min-height: 44px; }
 .arc-bad {
   background: #fde3d8;
 }
@@ -4600,13 +4675,18 @@ input { caret-color: var(--teal2); }
   word-break: keep-all;
 }
 .water-guide > span {
-  flex: 1 1 160px;
+  flex: 1 1 128px;
 }
 .option.guided {
   outline: 3px dashed #2f7fc0;
   outline-offset: 2px;
 }
 /* 배분 버튼 안의 한 줄 (물이 없을 때) */
+.alloc-go .btn-sub {
+  font: 700 13px/1.5 var(--pixel);
+  text-shadow: none;
+  opacity: 1;
+}
 .alloc-go {
   display: flex;
   flex-direction: column;
@@ -4838,4 +4918,69 @@ input { caret-color: var(--teal2); }
 /* 땔감 0 경고: 물 안내와 같은 모양, 불 색 */
 .water-guide.fuel-guide {
   background: #ffe7d6;
+}
+
+/* 오늘의 목표와 결과 카드에 찍는 기념 도장 */
+.daily-note, .stamp-book {
+  padding: 12px 14px;
+  margin-block: 10px;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  font-size: 14px;
+  text-align: left;
+  word-break: keep-all;
+}
+.daily-note {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 10px;
+}
+.daily-note b, .stamp-earned { display: flex; align-items: center; gap: 6px; color: #175b55; }
+.daily-note > span { text-align: right; font-weight: bold; }
+.daily-note small, .daily-note progress { grid-column: 1 / -1; }
+.daily-note small { font-size: 12px; line-height: 1.5; }
+.daily-note progress { width: 100%; height: 12px; accent-color: #176455; }
+.daily-note.brief { margin: 0; background: #ffe7a5; font-size: 13px; }
+.stamp-book { padding-block: 4px; }
+.stamp-book summary { cursor: pointer; padding-block: 12px; min-height: 44px; font-weight: bold; }
+.stamp-book p { font-size: 13px; line-height: 1.6; margin-block: 2px 12px; }
+.stamp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr)); gap: 8px; padding-bottom: 12px; }
+.stamp {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  align-content: center;
+  padding: 10px 2px;
+  background: #ffe7a5;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.stamp:disabled { border-style: dashed; background: #eee5cf; color: #57493f; cursor: default; opacity: 1; }
+.stamp:disabled .item-icon { filter: grayscale(1); }
+.stamp[aria-pressed="true"] { color: white; background: #175b55; }
+.stamp-earned { font-weight: bold; justify-content: center; }
+.daily-toast {
+  position: fixed;
+  z-index: 40;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  pointer-events: none;
+  background: var(--ink);
+  color: #ffe7a5;
+  border: 2px solid var(--mustard);
+  border-radius: 8px;
+  padding: 10px 14px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: bold;
 }

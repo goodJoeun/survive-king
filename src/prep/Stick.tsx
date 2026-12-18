@@ -59,9 +59,13 @@ export default function Stick({ onDir }: { onDir: (d: StickDir | null) => void }
   useEffect(() => {
     const off = () => release();
     window.addEventListener('blur', off);
+    window.addEventListener('island-pause', off);
+    window.addEventListener('pagehide', off);
     document.addEventListener('visibilitychange', off);
     return () => {
       window.removeEventListener('blur', off);
+      window.removeEventListener('island-pause', off);
+      window.removeEventListener('pagehide', off);
       document.removeEventListener('visibilitychange', off);
     };
   }, []);

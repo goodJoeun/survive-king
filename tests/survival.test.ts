@@ -185,7 +185,7 @@ describe('밤과 잠자리', () => {
 
 describe('계절', () => {
   it('맑은 철로 시작해 장마·무더위를 지나 태풍철로 끝난다. 순서는 섬마다 다르다', () => {
-    const at = (dryFirst: number) => [3, 12, 22, 35].map((day) => seasonOf({ day, flags: { dryFirst } }));
+    const at = (dryFirst: number) => [3, 12, 22, 23].map((day) => seasonOf({ day, flags: { dryFirst } }));
     expect(at(0)).toEqual(['mild', 'rainy', 'dry', 'storm']);
     expect(at(1)).toEqual(['mild', 'dry', 'rainy', 'storm']);
   });
@@ -505,11 +505,11 @@ describe('뗏목은 지었다고 떠나지 못한다', () => {
 
   it('바다에 있는 동안 우기의 끝이 다가왔으면, 돌아온 섬에서 그것을 맞는다', () => {
     const s = dock();
-    s.day = 35;
+    s.day = 28;
     s.flags.volcanoIsle = 1;
     applyEffects(makeCtx(s), [{ voyage: 'start' }]);
     applyEffects(makeCtx(s), [{ seaReturn: true }]);
-    expect(s.arcs?.volcano?.due).toBe(38);
+    expect(s.arcs?.volcano?.due).toBe(30);
   });
 });
 

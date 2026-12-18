@@ -1,3 +1,4 @@
+import type { TrailPreview } from './Expeditions';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ItemIcon, { ItemSymbol, PixelText } from './ItemIcon';
 import { FACILITY_ART, WEATHER_ART } from '../../art/uiArt';
@@ -5,9 +6,10 @@ import type { FacilityId } from '../../content/types';
 import { content } from '../../content';
 import { PersonIcon } from './GameArt';
 import { WEATHERS } from '../../content/types';
+import { survivalGuide } from '../survivalGuide';
 import { play, type Sfx } from '../../core/sfx';
 import { COMPACT, matches } from '../../core/touch';
-import { type ActionOption, FATIGUE_LIMIT, effortName, fatigue, listActions, performAction } from '../../survival/actions';
+import { type ActionOption, FATIGUE_LIMIT, effortName, fatigue, harvestRatio, listActions, performAction } from '../../survival/actions';
 import {
   DARK,
   DAWN,
@@ -51,6 +53,8 @@ import {
 } from '../../survival/engine';
 import { petPresent } from '../../survival/rules';
 import { nightForecast } from '../../survival/climate';
+import type { ZoneId } from '../../content/types';
+import { nextTrail } from '../../survival/islandStories';
 import { type Allocation, type CompanionJob, JOB_INFO, type RunState, SEASON_INFO, WEATHER_INFO, bal, seasonOf } from '../../survival/state';
 import { CAT_NAME, deltaList } from '../format';
 import EventStage from './EventStage';
@@ -136,7 +140,7 @@ function Stepper({
         <ItemIcon id={art} size={16} /> {Math.round(gauge)}
         {value > 0 && <b> → {Math.min(100, Math.round(after))}</b>}
       </span>
-      <span className="stepper">
+      {max > 0 && <span className="stepper">
         <button aria-label={`${label} 한 몫 빼기`} disabled={value <= 0} onClick={() => onStep(-1)}>
           −
         </button>
@@ -144,7 +148,7 @@ function Stepper({
         <button aria-label={`${label} 한 몫 더`} disabled={value >= max || !canAdd} onClick={() => onStep(1)}>
           +
         </button>
-      </span>
+      </span>}
       {/* 한두 칸 넘치는 것은 기본 배분도 눈감아 준다. 아까울 만큼 넘칠 때만 알린다 */}
       {waste > 2 && <small className="alloc-waste">{waste} 넘쳐서 버림</small>}
     </div>
@@ -153,15 +157,19 @@ function Stepper({
 
 function waterHint(run: RunState) {
   if (isKnown(run, 'falls')) return '폭포에서 ‘단물 긷기’를 해 보자.';
-  if (isKnown(run, 'palm')) return '야자숲에서 ‘코코넛 따기’로 물을 구해 보자.';
-  if (isKnown(run, 'cave')) return '동굴에서 ‘물방울 받기’를 해 보자.';
+  if (isKnown(run, 'palm') && harvestRatio(run, 'palm') >= 0.5) return '야자숲에서 ‘코코넛 따기’로 물을 구해 보자.';
+  if (isKnown(run, 'jungle') && run.flags.spring === 1 && harvestRatio(run, 'jungle') >= 0.5) return '정글에서 ‘샘물 긷기’로 물을 구해 보자.';
+  if (isKnown(run, 'cave') && harvestRatio(run, 'cave') >= 0.5) return '동굴에서 ‘물방울 받기’를 해 보자.';
   return '낮에 새 길을 찾아 물을 구할 곳을 발견해 보자.';
 }
+
+const JOB_SHORT: Record<CompanionJob, string> = { help: '도움', water: '물', food: '식량', wood: '땔감', rest: '휴식' };
 
 export function AllocationPanel({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const [alloc, setAlloc] = useState<Allocation>(() => defaultAllocation(run));
   useEnterKey(() => onChange(applyAllocation(run, alloc)));
   const supplyFood = foodSupply(run);
+  const empty = supplyFood === 0 && run.res.water === 0;
   const sum = (r: Record<string, number>) => Object.values(r).reduce((a, v) => a + portions(v), 0);
   const usedFood = sum(alloc.food);
   const usedWater = sum(alloc.water);
@@ -186,54 +194,17 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
   const landing = run.day === 1 ? run.page.lines.filter((l) => l.kind !== 'weather' && !(l.kind === 'bonus' && l.text.startsWith('야근 체질'))) : [];
   return (
     <div className="panel">
-      {landing.length > 0 && (
-        <div className="landing">
-          <b><ItemIcon id="ui-island" size={18} /> 상륙</b>
-          {landing.map((l, i) => (
-            <p key={i} className={l.kind === 'alert' ? 'bad' : l.kind === 'bonus' ? 'good' : ''}>
-              {l.text}
-            </p>
-          ))}
-        </div>
-      )}
-      <div className="forecast">
-        <div className="fc-head">
-          <span className="fc-weather"><ItemIcon id={WEATHER_ART[run.weather]} size={48} /></span>
-          <div>
-            <b>오늘의 섬 · {WEATHER_INFO[run.weather].name}</b>
-            <p className="small">{WEATHER_HINT[run.weather]}{rainHint(run) ? ` ${rainHint(run)}` : ''}</p>
-          </div>
-        </div>
-        <div className="fc-row">
-          <span><ItemIcon id="ui-dawn" size={14} /> 해 뜸 {fmtClock(DAWN)}</span>
-          <span><ItemIcon id="ui-dusk" size={14} /> 해 짐 {fmtClock(SUNSET)}</span>
-          <span><ItemIcon id="ui-tide" size={14} /> 썰물 {lowTides(run.day).map(fmtClock).join(' · ') || '없음'}</span>
-          <span title={SEASON_INFO[seasonOf(run)].desc}><ItemSymbol symbol={SEASON_INFO[seasonOf(run)].emoji} size={14} /> {SEASON_INFO[seasonOf(run)].name}</span>
-          <NightChip run={run} />
-          {run.flags.wxAt !== undefined && (
-            <span className="fc-shift">
-              <ItemIcon id="ui-forecast" size={14} /> {DAY_PART_NAME[dayPart(run.flags.wxAt)]}쯤 <ItemIcon id={WEATHER_ART[WEATHERS[run.flags.wxTo ?? 0]]} size={16} label={WEATHER_INFO[WEATHERS[run.flags.wxTo ?? 0]].name} /> 날씨가 바뀔 것 같다
-            </span>
-          )}
-        </div>
-      </div>
-      <Alerts run={run} />
-      <h3 className="panel-title">물·식량 배분</h3>
+      <h3 className="panel-title">{empty ? '빈 식량 자루' : '물·식량 배분'}</h3>
       <p className="muted small">
-        식량 {supplyFood - usedFood}/{supplyFood} 남음 · 물 {run.res.water - usedWater}/{run.res.water} 남음
+        {empty ? '나눌 물과 식량이 없다. ' + waterHint(run) : <>식량 {supplyFood - usedFood}/{supplyFood} 남음 · 물 {run.res.water - usedWater}/{run.res.water} 남음</>}
         {run.res.rice > 0 && !run.facilities.includes('campfire') && ' · 쌀은 모닥불이 있어야 먹을 수 있다'}
         {run.res.food > 0 && rawEating(run) && ' · 불이 없어 날것으로 먹는다 (배탈이 날 수 있다)'}
       </p>
-      {run.res.water === 0 && (
-        <p className="water-hint"><ItemIcon id="resource_water" size={20} />
-          <span><b>나눌 물이 없다.</b> {waterHint(run)}</span>
-        </p>
-      )}
       <div className="alloc-rows">
         <div className="alloc-row alloc-head" aria-hidden>
           <span />
-          <span>배부름 (한 몫 +{fr})</span>
-          <span>수분 (한 몫 +{bal(run).waterRestore})</span>
+          <span>배부름{supplyFood > 0 && <> (한 몫 +{fr})</>}</span>
+          <span>수분{run.res.water > 0 && <> (한 몫 +{bal(run).waterRestore})</>}</span>
         </div>
         {rows.map((r) => (
           <div key={r.id} className="alloc-row">
@@ -244,7 +215,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
               value={portions(alloc.food[r.id])}
               gauge={r.hunger}
               restore={r.pet ? 50 : fr}
-              max={r.pet ? 1 : MAX_PORTIONS}
+              max={supplyFood === 0 ? 0 : r.pet ? 1 : MAX_PORTIONS}
               canAdd={usedFood < supplyFood}
               onStep={(d) => step('food', r.id, d)}
             />
@@ -257,7 +228,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
                 value={portions(alloc.water[r.id])}
                 gauge={r.thirst}
                 restore={bal(run).waterRestore}
-                max={MAX_PORTIONS}
+                max={run.res.water === 0 ? 0 : MAX_PORTIONS}
                 canAdd={usedWater < run.res.water}
                 onStep={(d) => step('water', r.id, d)}
               />
@@ -265,6 +236,7 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
           </div>
         ))}
       </div>
+      <Alerts run={run} />
       {run.people.length > 1 && (
         <div className="jobs">
           <h4 className="jobs-title">동료에게 오늘 일 맡기기</h4>
@@ -311,28 +283,65 @@ export function AllocationPanel({ run, onChange }: { run: RunState; onChange: On
                       }}
                     >
                       <ItemSymbol symbol={JOB_INFO[j].emoji} size={20} />
+                      <span className="job-short">{JOB_SHORT[j]}</span>
                     </button>
                   ))}
                 </span>
                 <span className="job-name small">{JOB_INFO[cur].name}</span>
+                <span className="job-effect" aria-live="polite">{JOB_INFO[cur].desc}</span>
               </div>
             );
           })}
         </div>
       )}
+      <button className="btn btn-primary btn-big alloc-go" onClick={() => onChange(applyAllocation(run, alloc))}>
+        {empty ? '물과 식량 찾으러 나가기' : '배분하고 하루 시작'}
+        {!empty && <small className="btn-sub">
+          <ItemIcon id="resource_food" size={16} /> 식량 {usedFood} ·
+          <ItemIcon id="resource_water" size={16} /> 물 {usedWater} 사용{run.res.water === 0 && ' · 물부터 확보'}
+        </small>}
+      </button>
+      {!empty && run.res.water === 0 && (
+        <p className="water-hint"><ItemIcon id="resource_water" size={20} />
+          <span><b>나눌 물이 없다.</b> {waterHint(run)}</span>
+        </p>
+      )}
+      {landing.length > 0 && (
+        <div className="landing">
+          <b><ItemIcon id="ui-island" size={18} /> 상륙</b>
+          {landing.map((l, i) => (
+            <p key={i} className={l.kind === 'alert' ? 'bad' : l.kind === 'bonus' ? 'good' : ''}>
+              {l.text}
+            </p>
+          ))}
+        </div>
+      )}
+      <details className="forecast">
+        <summary>오늘의 섬 · {WEATHER_INFO[run.weather].name} · 해 짐 {fmtClock(SUNSET)}{run.flags.wxAt !== undefined && " · 날씨 변화"}</summary>
+        <div className="fc-head">
+          <span className="fc-weather"><ItemIcon id={WEATHER_ART[run.weather]} size={48} /></span>
+          <div>
+            <p className="small">{WEATHER_HINT[run.weather]}{rainHint(run) ? ` ${rainHint(run)}` : ''}</p>
+          </div>
+        </div>
+        <div className="fc-row">
+          <span><ItemIcon id="ui-dawn" size={14} /> 해 뜸 {fmtClock(DAWN)}</span>
+          <span><ItemIcon id="ui-dusk" size={14} /> 해 짐 {fmtClock(SUNSET)}</span>
+          <span><ItemIcon id="ui-tide" size={14} /> 썰물 {lowTides(run.day).map(fmtClock).join(' · ') || '없음'}</span>
+          <span title={SEASON_INFO[seasonOf(run)].desc}><ItemSymbol symbol={SEASON_INFO[seasonOf(run)].emoji} size={14} /> {SEASON_INFO[seasonOf(run)].name}</span>
+          <NightChip run={run} />
+          {run.flags.wxAt !== undefined && (
+            <span className="fc-shift">
+              <ItemIcon id="ui-forecast" size={14} /> {DAY_PART_NAME[dayPart(run.flags.wxAt)]}쯤 <ItemIcon id={WEATHER_ART[WEATHERS[run.flags.wxTo ?? 0]]} size={16} label={WEATHER_INFO[WEATHERS[run.flags.wxTo ?? 0]].name} /> 날씨가 바뀔 것 같다
+            </span>
+          )}
+        </div>
+      </details>
       <p className="muted small">
         배부름·수분은 높을수록 좋다. 움직인 시간만큼, 그리고 밤사이 줄어든다 (오늘 하루 어림 배부름 -{expectedDrain(run, 'food')}, 수분 -
         {expectedDrain(run, 'water')}). 낮에도 「먹고 마시기」에서 먹고 마실 수 있다. 0이 되면 체력이 깎이고, 수분이 바닥나면 이틀을 못 버틴다. 처음
         값은 알아서 나눠 두었다: 되도록 넘치지 않게, 오늘 밤이 위태로우면 조금 넘쳐도 먹인다.
       </p>
-      <button className="btn btn-primary btn-big alloc-go" onClick={() => onChange(applyAllocation(run, alloc))}>
-        배분하고 하루 시작
-        {run.res.water === 0 && (
-          <small className="btn-sub">
-            <ItemIcon id="resource_water" size={14} /> 물 0 · 오늘은 물부터 확보
-          </small>
-        )}
-      </button>
     </div>
   );
 }
@@ -380,14 +389,16 @@ export function EventCard({ run, onChange }: { run: RunState; onChange: OnChange
   const result = useRef<HTMLDivElement>(null);
   const settled = !!v?.resolved;
   useEffect(() => {
-    if (settled && matches(COMPACT)) result.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (settled && matches(COMPACT)) {
+      result.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
   }, [settled]);
   if (!v) return null;
   const r = v.resolved;
   return (
     <div className={`panel event-card tone-${v.tone ?? 'neutral'}`}>
       <div className="event-meta">
-        <span className="chip">{CAT_NAME[v.cat] ?? v.cat}</span>
+        <span className="chip">{v.id.startsWith('BOND_') ? '동료 이야기' : CAT_NAME[v.cat] ?? v.cat}</span>
         <span className="muted small">
           {run.phase === 'voyage'
             ? `바다 위 · ${run.day - (run.voyage?.startDay ?? run.day)}일째`
@@ -606,48 +617,19 @@ export function JournalLineText({ text }: { text: string }) {
   );
 }
 
-/** 물을 바로 얻는 낮 일 (장소 일의 id) */
-const WATER_TASKS: Record<string, string> = { coconut: '코코넛 따기', spring: '샘물 긷기', drip: '물방울 받기', fallwater: '단물 긷기' };
-
-interface WaterGuide {
-  text: string;
-  tab: string;
-  /** 짚어 줄 일 (kind-arg) */
-  key?: string;
-  go: string;
-}
-
-/**
- * 물이 0일 때 다음에 할 일을 하나 짚어 준다: 여기서 물을 얻는 일 → 물 나는 아는 곳으로 가기 → 새 길 내기.
- * 지금 못 하는 일이나 아직 모르는 곳은 짚지 않는다.
- */
-function waterGuide(run: RunState, groups: { kind: string; options: ActionOption[] }[]): WaterGuide | null {
-  if (run.res.water > 0) return null;
-  const isWater = (o: ActionOption) => !o.disabled && ((o.kind === 'task' && !!o.arg && o.arg in WATER_TASKS) || o.kind === 'distill');
-  for (const g of groups) {
-    const o = g.options.find(isWater);
-    if (o) return { text: `여기서 ‘${o.label}’로 물을 구할 수 있다.`, tab: g.kind, key: `${o.kind}-${o.arg}`, go: '그 일 보기' };
-  }
-  const travel = groups.find((g) => g.kind === 'travel');
-  for (const o of travel?.options ?? []) {
-    if (o.disabled || !o.arg || o.kind !== 'travel') continue;
-    // 가 보면 실제로 할 수 있는 물 일이 있는 곳만
-    const there = listActions({ ...run, loc: o.arg as PlaceId }).flatMap((g) => g.options).find((x) => x.kind === 'task' && !!x.arg && x.arg in WATER_TASKS && !x.disabled);
-    if (there) return { text: `${PLACE_NAMES[o.arg as PlaceId]}에 가면 ‘${there.label}’를 할 수 있다 (${fmtDuration(o.minutes)}).`, tab: 'travel', key: `${o.kind}-${o.arg}`, go: '이동 보기' };
-  }
-  const explore = groups.find((g) => g.options.some((o) => o.kind === 'explore' && !o.disabled));
-  if (explore) return { text: '아직 물 나는 곳을 모른다. ‘이동’ 탭의 길 내기로 새 곳을 찾자.', tab: explore.kind, go: '이동 보기' };
-  return null;
-}
-
 export function ActionsPanel({
   run,
   onChange,
   onOpenBag,
+  trailSite, onStopTrail,
+  routeRequest,
 }: {
   run: RunState;
   onChange: OnChange;
   onOpenBag?: () => void;
+  trailSite?: ZoneId;
+  onStopTrail?: () => void;
+  routeRequest?: TrailPreview;
 }) {
   // 만들기는 따로 메뉴가 있다 (CraftMenu)
   const groups = useMemo(
@@ -692,6 +674,29 @@ export function ActionsPanel({
     if (still > 0) el.style.minHeight = `${h + need + still}px`;
     window.scrollTo(0, want);
   }, [current?.kind, report]);
+  const step = trailSite && nextTrail(run, trailSite);
+  const trailAction = step && groups.flatMap(g => g.options).find(o =>
+    o.kind === step.kind && (o.kind === 'survey' || o.arg === step.to));
+  // 안내는 실행 없이 탭이 그려진 뒤 해당 카드로 초점을 옮긴다.
+  const [target, setTarget] = useState<{ key: string } | null>(null);
+  const reveal = (kind: string, key: string) => {
+    setFlash(null);
+    keepScroll.current = null;
+    setTab(kind);
+    setTarget({ key });
+  };
+  useLayoutEffect(() => {
+    if (!routeRequest) return;
+    if (routeRequest.kind === 'survey') reveal('local', 'survey-undefined');
+    else reveal('travel', (routeRequest.kind ?? 'explore') + '-' + routeRequest.to);
+  }, [routeRequest]);
+  useLayoutEffect(() => {
+    if (!target) return;
+    const card = Array.from(optionsRef.current?.querySelectorAll('button') ?? [])
+      .find((el) => el.dataset.action === target.key);
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [target]);
   // 단계·조건 때문에 아직 못 짓는 시설은 접어 둔다 (자원만 모자란 것은 그대로 보인다)
   const shown = current?.options.filter((o) => !o.folded) ?? [];
   const folded = current?.options.filter((o) => o.folded) ?? [];
@@ -718,9 +723,9 @@ export function ActionsPanel({
     const key = `${run.seed}:${run.day}:${report.from}:${report.to}:${report.title}`;
     if (shownFlash === key) return;
     rememberFlash(key);
-    if (report.to - report.from < 10) return;
+    if (report.to !== run.clock || report.to - report.from < 10) return;
     setFlash({ from: report.from, to: report.to, title: report.title });
-  }, [report, run.seed, run.day]);
+  }, [report, run.seed, run.day, run.clock]);
   useEffect(() => {
     if (!flash) return;
     const id = window.setTimeout(() => setFlash(null), 1400);
@@ -776,7 +781,7 @@ export function ActionsPanel({
   const home = run.loc === 'camp' ? null : findRoute(run, run.loc, 'camp');
   // 지금 하루를 접으면 버리게 되는 낮 시간 (돌아가는 길은 뺀다)
   const earlyLeft = done ? 0 : run.dayEnd - run.clock - (home?.minutes ?? 0);
-  const guide = useMemo(() => (done || late ? null : waterGuide(run, groups)), [run, groups, done, late]);
+  const guide = useMemo(() => (done ? null : survivalGuide(run, groups)), [run, groups, done]);
   return (
     <div className="panel actions-panel">
       {flash && (
@@ -810,7 +815,7 @@ export function ActionsPanel({
           {run.clock + home.minutes > SUNSET ? '지금 떠나도 어두워진 뒤에 닿는다. 숲길은 위험하다.' : '슬슬 돌아갈 채비를 하자.'}
         </div>
       )}
-      {!late && tired.ratio >= 0.8 && (
+      {!late && tired.ratio >= 0.8 && guide?.icon !== 'ui-fatigue' && (
         <div className={`sunset-warn ${tired.ratio >= 1 ? 'late' : ''}`} role="status">
           <ItemIcon id="ui-fatigue" size={18} />{' '}
           {tired.ratio >= 1
@@ -826,6 +831,7 @@ export function ActionsPanel({
             {report.from !== undefined && report.to !== undefined && (
               <span className="report-time">
                 {fmtClock(report.from)} → {fmtClock(report.to)}
+                {run.clock > report.to && ` · 이후 ${fmtDuration(run.clock - report.to)} 경과`}
               </span>
             )}
           </div>
@@ -850,16 +856,14 @@ export function ActionsPanel({
       {!done && (
         <>
           {guide && (
-            <div className="water-guide" role="note">
-              <ItemIcon id="resource_water" size={20} />
+            <div className={guide.icon === 'resource_water' ? 'water-guide' : 'water-guide fuel-guide'} role="note">
+              <ItemIcon id={guide.icon} size={20} />
               <span>
-                <b>물 0</b> · {guide.text}
+                <b>{guide.title}</b> · {guide.text}
               </span>
-              {current?.kind !== guide.tab && (
-                <button className="btn btn-small" onClick={() => switchTab(guide.tab)}>
-                  {guide.go}
-                </button>
-              )}
+              <button className="btn btn-small" onClick={() => reveal(guide.tab, guide.key)}>
+                {guide.go}
+              </button>
             </div>
           )}
           {/* 모닥불은 있는데 땔감이 없다: 오늘 밤 불이 꺼진다 (오후부터 알린다) */}
@@ -869,6 +873,15 @@ export function ActionsPanel({
               <span>
                 <b>땔감 0</b> · 이대로면 오늘 밤 모닥불을 못 피운다. 해 지기 전에 땔감을 구해 오자.
               </span>
+            </div>
+          )}
+          {trailSite && step && trailAction && (
+            <div className="water-guide">
+              <span><b>{PLACE_NAMES[trailSite]} 탐험</b><br />
+                {trailAction.disabled || (step.kind === 'survey' ? '둘러보기' : PLACE_NAMES[step.to] + (step.kind === 'explore' ? ' 길 내기' : ' 이동')) + ' · ' + trailAction.minutes + '분'}
+              </span>
+              {!trailAction.disabled && <button className="btn btn-small" onClick={() => reveal(step.kind === 'survey' ? 'local' : 'travel', trailAction.kind + '-' + trailAction.arg)}>행동 보기</button>}
+              <button className="btn btn-small" style={{ minWidth: 44 }} aria-label="탐험 안내 끄기" onClick={onStopTrail}>×</button>
             </div>
           )}
           <div className="tabs" role="tablist">
@@ -901,6 +914,7 @@ export function ActionsPanel({
               return (
                 <button
                   key={key}
+                  data-action={key}
                   className={`option effort-line-${EFFORT_CLASS[o.effort]} ${confirm === key ? 'confirming' : ''} ${guide?.key === key ? 'guided' : ''}`}
                   disabled={!!o.disabled}
                   onClick={() => {
@@ -996,6 +1010,13 @@ const SUM_WEIGHT: Record<string, number> = { water: 6, food: 5, ramen: 5, rice: 
 
 export function JournalView({ run, onChange }: { run: RunState; onChange: OnChange }) {
   const page = run.page;
+  const [brief, setBrief] = useState(() => {
+    try { return sessionStorage.getItem('island-journal-brief') === '1'; } catch { return false; }
+  });
+  // 시각이 붙은 낮 행동만 접는다. 사건, 경고와 저녁에 동료가 가져온 물자는 남긴다.
+  const highlights = page.lines.filter(l => l.kind !== 'action' || !/^\d{2}:\d{2} /.test(l.text));
+  const count = page.lines.length - highlights.length;
+  const compact = brief && count >= 3;
   useEnterKey(() => onChange(nextDay(run)));
   const top = deltaList(page.deltas)
     .map((x) => ({ ...x, score: Math.abs(x.value) * (SUM_WEIGHT[x.key] ?? (x.key.startsWith('mat_') ? 1.5 : 1)) }))
@@ -1050,9 +1071,18 @@ export function JournalView({ run, onChange }: { run: RunState; onChange: OnChan
             <span className="jtl-label">20시</span>
           </div>
         )}
+        {count >= 3 && (
+          <button className="btn btn-small journal-toggle" aria-expanded={!compact} aria-controls="journal-lines"
+            onClick={() => {
+              setBrief(!brief);
+              try { sessionStorage.setItem('island-journal-brief', brief ? '0' : '1'); } catch { /* 이번 일지에만 적용 */ }
+            }}>
+            {compact ? '＋' : '−'} 낮 행동 {count}건 {compact ? '펼치기' : '접기'}
+          </button>
+        )}
         <div className="journal-body">
-          <div className="journal-lines">
-            {page.lines.map((l, i) => (
+          <div className="journal-lines" id="journal-lines">
+            {(compact ? highlights : page.lines).map((l, i) => (
               <p key={i} className={`jl jl-${l.kind ?? 'plain'}`}>
                 <JournalLineText text={l.text} />
               </p>
@@ -1069,7 +1099,7 @@ export function JournalView({ run, onChange }: { run: RunState; onChange: OnChan
         </div>
       </article>
       <button className="btn btn-primary btn-big" onClick={() => onChange(nextDay(run))}>
-        {run.pendingEnding ? '결말 보기 →' : '잠든다 · 다음 날 →'}
+        {run.pendingEnding ? '결말 보기 →' : run.day >= bal(run).maxDays ? '마지막 장면으로 →' : '잠든다 · 다음 날 →'}
       </button>
     </div>
   );

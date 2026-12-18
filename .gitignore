@@ -23,3 +23,10 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Capacitor web bundle and signing credentials
+dist-native/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision

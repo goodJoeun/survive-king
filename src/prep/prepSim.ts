@@ -582,9 +582,17 @@ export class PrepSim {
     }
   }
 
+  /** 노란 표지를 누르면 한 층만 이동한다. 보트에서는 기존 탑승 확인을 거친다. */
+  tapGuide() {
+    const target = this.guideTarget();
+    if (!target || this.paused || this.free) return;
+    if (target.kind === 'boat') this.tapTile(Math.floor(target.x), target.y);
+    else this.tapTile(target.x, target.y + (target.dir === 'up' ? -1 : 1));
+  }
+
   /** 화면 탭/클릭 → 길 찾기. 방 안 허공을 누르면 그 방 바닥으로 간다 */
   tapTile(x: number, y: number) {
-    if (this.phase !== 'run') return;
+    if (this.phase !== 'run' || this.paused) return;
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     if (this.openFid !== null || this.pendingSwap || this.confirmBoard) return;
     this.heldDir = this.heldAlt = null;
@@ -593,6 +601,29 @@ export class PrepSim {
       this.bump();
     }
     const here = { x: this.px, y: this.py };
+    // 사다리 몸통을 눌러도 중간 칸에서 멈추지 않는다.
+    if (this.tileAt(x, y) === T.Ladder) {
+      const ladder = this.layout.ladders.find(l => {
+        const { head, foot } = ladderEnds(l);
+        return l.x === x && head.y < y && y < foot.y;
+      });
+      if (ladder) {
+        const { head, foot } = ladderEnds(ladder);
+        const dest = this.py <= head.y || (this.onLadder() && this.py < y) ? foot : head;
+        if (this.intoFlood(dest.y)) {
+          this.say('물에 잠긴 층으로는 내려갈 수 없다.', 1.2);
+          this.bump();
+          return;
+        }
+        const path = findPath(here, (ax, ay) => ax === x && ay === dest.y, this.walkable);
+        if (path) {
+          this.path = path;
+          this.pendingTarget = null;
+        }
+        this.bump();
+        return;
+      }
+    }
     const f = this.furnitureHit(x, y);
     const tapDeck = f ? deckOfY(f.y) : deckOfY(this.roomByKey(this.layout.roomOf[idx(x, y)])?.y1 ?? y);
     if (this.isFlooded(tapDeck) && f && f.kind !== 'boat') {

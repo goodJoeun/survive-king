@@ -68,7 +68,7 @@ function ArcCard({ run, arc, open, onToggle }: { run: RunState; arc: ActiveArc; 
   );
 }
 
-/** 국면이 없어도 늘 있는 목표: 40일 버티기와 직업마다 다른 개인 목표 */
+/** 국면이 없어도 늘 있는 목표: 30일 버티기와 직업마다 다른 개인 목표 */
 function GoalCard({ run }: { run: RunState }) {
   const max = BALANCE.maxDays;
   const left = Math.max(0, max - run.day);
@@ -85,7 +85,7 @@ function GoalCard({ run }: { run: RunState }) {
         </span>
         <span className="arc-title">
           <b>{max}일 버티기</b>
-          <span className="arc-meter" role="meter" aria-label="지난 날" aria-valuemin={0} aria-valuemax={max} aria-valuenow={run.day}>
+          <span className="arc-meter" role="meter" aria-label="지난 날" aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(run.day, max)}>
             <span style={{ width: `${Math.min(100, (run.day / max) * 100)}%` }} />
           </span>
         </span>
@@ -112,7 +112,7 @@ function GoalCard({ run }: { run: RunState }) {
 }
 
 /** 결말로 가는 국면: 무엇을 앞두고 있고, 며칠 남았고, 무엇을 준비했는가 */
-/** always: 좁은 화면의 목표 탭처럼 언제든 펼쳐 볼 수 있을 때 (40일 버티기·개인 목표도 함께) */
+/** always: 좁은 화면의 목표 탭처럼 언제든 펼쳐 볼 수 있을 때 (30일 버티기·개인 목표도 함께) */
 export default function ArcPanel({ run, always }: { run: RunState; always?: boolean }) {
   const arcs = activeArcs(run);
   const planning = always || run.phase === 'allocate' || run.phase === 'actions';

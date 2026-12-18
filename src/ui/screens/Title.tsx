@@ -1,5 +1,5 @@
 import { content } from '../../content';
-import { dailySeed } from '../../core/rng';
+import { DailyGoal, useToday } from '../components/Collection';
 import type { Meta } from '../../core/save';
 import { TitleArt } from '../components/GameArt';
 import ItemIcon from '../components/ItemIcon';
@@ -15,6 +15,7 @@ interface Props {
 }
 
 export default function Title({ meta, hasRun, challengeSeed, onNew, onDaily, onContinue, onCodex }: Props) {
+  const date = useToday();
   const endingCount = Object.keys(meta.endings).length;
   return (
     <div className="screen title-screen">
@@ -56,8 +57,9 @@ export default function Title({ meta, hasRun, challengeSeed, onNew, onDaily, onC
             {challengeSeed ? '도전장 받기' : '새 게임'}
           </button>
           <button className="btn btn-big" onClick={onDaily}>
-            <ItemIcon id="ui-dawn" /> 오늘의 섬 <span className="title-daily-date muted small">{dailySeed().replace(/^DAY-(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3')}</span>
+            <ItemIcon id="ui-dawn" /> 오늘의 섬 <span className="title-daily-date muted small">{date.replace(/^DAY-(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3')}</span>
           </button>
+          <DailyGoal meta={meta} compact />
           <button className="btn" onClick={onCodex}>
             <ItemIcon id="ui-book" /> 도감{' '}
             <span className="muted small">

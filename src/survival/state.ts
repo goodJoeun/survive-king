@@ -20,7 +20,7 @@ import type { PlaceId } from './world';
 
 /** 밸런싱 전 초안 수치. 한곳에 모아 두고 조정한다. 난이도 「쉬움」의 값이고, 보통·어려움은 아래 DIFFICULTY 가 덮어쓴다. */
 export const BALANCE = {
-  maxDays: 40,
+  maxDays: 30,
   /** 밤사이 감소량 (낮에는 움직인 시간만큼 따로 준다) */
   hungerDrain: 12,
   thirstDrain: 13,
@@ -153,7 +153,7 @@ export const BALANCE = {
   /** 한 번 상륙한 해적이 다시 오기까지 */
   raidCalmDays: 6,
   /** 대태풍·화산의 예고 (그날은 maxDays) */
-  stormSign: 33,
+  stormSign: 23,
   /** 봉화: 하룻밤에 쌓이는 '발견', 하룻밤에 드는 땔감 */
   beaconGain: 9,
   beaconWood: 2,
@@ -351,6 +351,7 @@ export interface Person {
   trust: number;
   template?: CompanionTemplate;
   joinedDay?: number;
+  memory?: { day: number; title: string; text: string };
   zeroMentalDays: number;
   /** 해적의 끄나풀이면 그 상태. 아니면 없다 */
   spy?: SpyState;
@@ -607,6 +608,7 @@ export interface RunState {
   /** 이번 판에 알아낸 레시피 id */
   recipes?: string[];
   /** 레시피마다 알아낸 재료: 틀렸지만 맞게 넣은 것. 지난 판의 지식을 들고 시작한다 */
+  recentEndings?: string[];
   recipeParts?: Record<string, IngredientId[]>;
   /** 작업대에서 해 본 조합과 그 느낌 (최근 것부터) */
   craftTries?: CraftTry[];
@@ -771,8 +773,8 @@ export const SEASON_INFO: Record<Season, { name: string; emoji: string; desc: st
 /** 오늘의 계절. 장마와 무더위의 순서는 섬마다 다르다 */
 export function seasonOf(s: { day: number; flags: Record<string, number> }, day = s.day): Season {
   if (day < 9) return 'mild';
-  if (day < 18) return s.flags.dryFirst ? 'dry' : 'rainy';
-  if (day < 28) return s.flags.dryFirst ? 'rainy' : 'dry';
+  if (day < 16) return s.flags.dryFirst ? 'dry' : 'rainy';
+  if (day < 23) return s.flags.dryFirst ? 'rainy' : 'dry';
   return 'storm';
 }
 

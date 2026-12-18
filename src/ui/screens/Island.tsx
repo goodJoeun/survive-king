@@ -1,3 +1,9 @@
+import type { ZoneId } from '../../content/types';
+import { completed, expeditions } from '../../survival/islandStories';
+import Expeditions, { type TrailPreview } from '../components/Expeditions';
+import { DailyGoal } from '../components/Collection';
+import { newStamps } from '../../core/collection';
+import MobileControls from '../components/MobileControls';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { content } from '../../content';
 import type { Meta } from '../../core/save';
@@ -92,7 +98,35 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
   }, [part, run.weather]);
   // ── 좁은 화면: 할 일·지도·일행·목표를 탭 하나씩 본다 ──
   const compact = useMedia(COMPACT);
+  const previous = useRef({ meta, run });
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    const prev = previous.current;
+    previous.current = { meta, run };
+    const messages: string[] = [];
+    if (prev.meta.daily?.completed.length !== meta.daily?.completed.length && meta.daily?.completed.length) {
+      const reward = newStamps(prev.meta, meta)[0];
+      messages.push(reward ? '오늘 목표 달성 · ' + reward.name + ' 도장 획득!' : '오늘 목표 달성! 누적 ' + meta.daily.completed.length + '일');
+    }
+    // 둘러본 직후 현장 사건이 열리면 행동 보고가 가려진다.
+    if (run.phase === 'field') {
+      for (const e of expeditions) {
+        if (!e.sites.some(z => run.flags['survey_' + z] && !prev.run.flags['survey_' + z])) continue;
+        messages.push(e.title + (completed(run, e) ? ' · 깃발 획득! ' + e.prize + ' +2' : ' · 첫 단서 발견 (1/2)'));
+      }
+    }
+    if (messages.length) setNotice(messages.join(' / '));
+  }, [meta, run]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const [view, setView] = useState<View>('do');
+  const [trailSite, setTrailSite] = useState<ZoneId>();
+  const surveyed = trailSite && run.flags['survey_' + trailSite];
+  useLayoutEffect(() => { if (surveyed) setTrailSite(undefined); }, [surveyed]);
+  const [routeRequest, setRouteRequest] = useState<TrailPreview>();
   const shown: View = (view === 'map' && run.voyage) || (view === 'goal' && run.voyage) ? 'do' : view;
   const go = (v: View) => {
     play('click');
@@ -108,6 +142,7 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
   useLayoutEffect(() => {
     // 만들다가 사건이 생기거나 하루가 넘어가면 만들기를 덮고 그 일을 보여 준다
     const changed = beatWas.current !== beat;
+    if (changed) setRouteRequest(undefined);
     if (changed) setModal((m) => (m === 'craft' ? null : m));
     beatWas.current = beat;
     if (compact) setView('do');
@@ -183,6 +218,11 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
             <IslandMap
               run={run}
               canTravel={run.phase === 'actions' && run.clock < run.dayEnd && !run.pendingEnding}
+              onExplore={(to) => {
+                go('do');
+                setTrailSite(undefined);
+                setRouteRequest({ to });
+              }}
               onTravel={(to) => {
                 play('step');
                 onChange(performAction(run, 'travel', to).state);
@@ -222,14 +262,21 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
               </div>
             </div>
           )}
+          {!run.voyage && (!compact || shown === 'goal') && (
+            <div className="arcs">
+              <DailyGoal meta={meta} />
+              <Expeditions run={run} onPreview={(step, site) => { setTrailSite(site); go('do'); setRouteRequest(step); }} />
+            </div>
+          )}
           <ArcPanel run={run} always={compact} />
           {run.phase === 'allocate' && <AllocationPanel key={`a${run.day}`} run={run} onChange={onChange} />}
           {(run.phase === 'morning' || run.phase === 'evening' || run.phase === 'field' || run.phase === 'voyage') && <EventCard run={run} onChange={onChange} />}
-          {run.phase === 'actions' && <ActionsPanel key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} onOpenBag={() => setModal('bag')} />}
+          {run.phase === 'actions' && <ActionsPanel trailSite={trailSite} onStopTrail={() => setTrailSite(undefined)} routeRequest={routeRequest} key={`act${run.day}-${run.loc}`} run={run} onChange={onChange} onOpenBag={() => setModal('bag')} />}
           {run.phase === 'journal' && <JournalView run={run} onChange={onChange} />}
         </main>
       </div>
 
+      {notice && <div role="status" className="daily-toast">{notice}</div>}
       {compact && <MobileNav run={run} view={shown} knownRecipes={known} onView={go} onBag={() => setModal('bag')} onCraft={() => { play('click'); setModal('craft'); }} />}
 
       <p className="sr-only" aria-live="polite">
@@ -255,6 +302,8 @@ export default function Island({ run, meta, onChange, onQuit, onAbandon }: Props
               <div className="menu">
                 <h3>메뉴</h3>
                 <SoundButton />
+                <DailyGoal meta={meta} />
+                <MobileControls />
                 <p className="muted small">
                   섬 번호 <b className="selectable">{run.seed}</b> · 난이도 <b>{DIFFICULTY_NAME[run.difficulty]}</b> · 하루가 시작될 때마다 자동 저장된다.
                 </p>

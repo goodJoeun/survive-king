@@ -1,3 +1,4 @@
+import { animateVisible } from '../../core/mobile';
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Person } from '../../survival/state';
 import { lookFor } from '../../island/scene';
@@ -70,24 +71,17 @@ export function TitleArt() {
   const put = usePixels(ref, COVER_W, COVER_H);
   useEffect(() => {
     const draw = (tick: number) => put((ctx) => drawCover(ctx, tick));
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let timer: number | undefined;
-    const update = () => {
-      window.clearInterval(timer);
-      draw(1);
-      if (motion.matches) return;
+    const el = ref.current;
+    if (!el) return;
+    let stop: (() => void) | undefined;
+    const first = window.setTimeout(() => {
       let tick = 1;
-      timer = window.setInterval(() => {
-        if (!document.hidden) draw(++tick);
-      }, 1000 / 6);
-    };
-    // 제목과 단추를 먼저 보여 준 다음 원화를 그린다
-    const first = window.setTimeout(update, 30);
-    motion.addEventListener('change', update);
+      draw(tick);
+      stop = animateVisible(el, 6, () => draw(++tick));
+    }, 30);
     return () => {
       window.clearTimeout(first);
-      window.clearInterval(timer);
-      motion.removeEventListener('change', update);
+      stop?.();
     };
   }, []);
   return <canvas ref={ref} className="title-art" />;

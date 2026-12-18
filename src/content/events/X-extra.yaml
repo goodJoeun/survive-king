@@ -107,7 +107,7 @@
   tone: good
   priority: true
   repeat: 4
-  when: { facility: [garden, town_hall], people: 3, rulesMin: 5, noArc: village }
+  when: { facility: [garden, town_hall], people: 3, rulesMin: 5, dayMax: 27, noArc: village }
   choices:
     - label: 사흘 뒤 마을을 선포하자
       out:
@@ -123,7 +123,7 @@
   prop: ship
   scene: beach
   title: 마을 앞바다의 구조선
-  text: 마을을 선포하는 아침, 구조선이 앞바다에 닻을 내렸다. 선장이 외친다. "다 타실 거죠?" 텃밭 앞에서 다들 서로의 얼굴을 본다. 손을 들 시간이다.
+  text: 마을을 선포하는 아침, 구조선이 앞바다에 닻을 내렸다. 선장이 외친다. "다 타실 거죠?" 마을 사람들이 서로의 얼굴을 본다. 손을 들 시간이다.
   tone: good
   time: morning
   trigger: true
@@ -150,7 +150,7 @@
         fx: [{ chain: X8B, delay: 0 }, { mental: -6 }]
     - label: 모두 함께 떠난다
       out:
-        text: 텃밭에 마지막으로 물을 주고 배에 올랐다. 마을 회관 문은 열어 두었다. 다음 조난자를 위해.
+        text: 모닥불을 끄고 배에 올랐다. 밥그릇은 씻어서 엎어 두었다. 다음 조난자를 위해.
         fx: [{ ending: rescue }]
 
 - id: X8B
@@ -180,13 +180,13 @@
 - id: X9
   cat: X
   scene: camp
-  title: 한 달째의 아침
+  title: 텃밭에 물 주는 아침
   text: 오두막에서 눈을 떴다. 텃밭에 물을 주다 문득 깨달았다. 집 생각이 안 난 지 꽤 됐다.
   tone: good
   time: morning
   priority: true
   repeat: 5
-  when: { facility: [garden, hut], peopleMax: 1, dayMin: 30, noArc: home }
+  when: { facility: [garden, hut], peopleMax: 1, dayMin: 21, dayMax: 27, noArc: home }
   choices:
     - label: 여기가 내 집이다
       out:
@@ -346,3 +346,39 @@
     - label: 모르는 풀은 안 만진다
       out:
         text: 섬에서 배운 첫 번째 규칙. 모르는 건 먹지도 바르지도 않는다.
+
+- id: X19
+  cat: X
+  scene: camp
+  title: 세 번째 밥그릇
+  text: 모닥불 옆에 밥그릇이 나란히 놓였다. 한때는 서로의 이름도 몰랐는데 이제는 누가 누룽지를 좋아하는지 안다. "우리, 아예 여기 주소를 만들까?"
+  tone: good
+  priority: true
+  when:
+    dayMin: 19
+    dayMax: 26
+    people: 3
+    trustMin: 60
+    flag: lastBond
+    facility: campfire
+    facilityAny: [shelter, hut, garden]
+    any: [{ path: settle }, { facilityAny: [garden, town_hall] }, { rulesMin: 3 }]
+    res: { food: 3 }
+    noArc: [village, home, diner, ship, heli, star, raid]
+    not: { facility: [garden, town_hall], rulesMin: 5 }
+  choices:
+    - label: 한 끼를 나누고 마을을 제안한다 (식량 3)
+      cost: { food: 3 }
+      out:
+        text: 그릇 바닥까지 싹 비웠다. 사흘 뒤 물을 길러 배가 들어오면 다 같이 투표하자. 그때까지 남을 이유를 하나씩 찾아오기로 했다.
+        fx: [{ path: settle }, { arc: village, days: 3 }, { trust: 4 }]
+    - label: 밥그릇에 섬 이름을 새기고 투표를 약속한다 (식량 3)
+      need: { noFlag: islandNamed }
+      cost: { food: 3 }
+      out:
+        text: 희망섬. 숟가락 끝으로 한 획씩 새겼다. 사흘 뒤 배가 오면 이 섬의 첫 주민이 될지 투표하자.
+        fx: [{ flag: islandNamed, value: 2 }, { path: settle }, { arc: village, days: 3 }, { leadership: 4 }]
+    - label: 주소는 돌아가서 서로 알려 주자
+      out:
+        text: 빈 그릇을 뒤집어 각자 사는 동네를 그렸다. 생각보다 가깝다.
+        fx: [{ mental: 5 }]

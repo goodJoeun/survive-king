@@ -70,13 +70,15 @@ describe('정착 엔딩은 직접 고른다', () => {
     expect(json).toContain('"ending":"rescue"');
   });
 
-  it('혼자만의 낙원은 한 달째 아침에 남기로 해야 한다', () => {
+  it('혼자만의 낙원은 21~27일에 결심해야 사흘 뒤 배를 만난다', () => {
     const s = run();
     s.facilities = ['garden', 'hut'];
     const morning = content.eventMap['X9'];
     expect(evalCond(makeCtx(s), morning.when)).toBe(false);
-    s.day = 30;
-    expect(evalCond(makeCtx(s), morning.when)).toBe(true);
+    for (const day of [20, 21, 27, 28, 30]) {
+      s.day = day;
+      expect(evalCond(makeCtx(s), morning.when)).toBe(day >= 21 && day <= 27);
+    }
     expect(JSON.stringify(morning.choices)).not.toContain('"ending"');
     expect(content.arcMap.home.final).toBe('X13');
     expect(JSON.stringify(content.eventMap['X13'].choices)).toContain('"ending":"paradise"');

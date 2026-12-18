@@ -1,5 +1,5 @@
 # K. 화산: 섬에 따라 우기의 끝에 대태풍 대신 산이 깨어난다 (flags.volcanoIsle)
-# K1 예고(33일째) → K2·K3 조짐 → K4 전야(어디서 맞을까) → K5 산이 열린다 → K6 불의 강 → K7 잿빛 아침 → K8
+# K1 예고(23일째) → K2·K3 조짐 → K4 전야(어디서 맞을까) → K5 산이 열린다 → K6 불의 강 → K7 잿빛 아침 → K8
 
 - id: K1
   cat: K
@@ -9,7 +9,7 @@
   text: 새벽에 땅이 한 번 떨었다. 눈을 떠 보니 산꼭대기에서 가느다란 연기가 오른다. 구름이 아니다. 구름은 아래에서 위로 자라지 않는다.
   tone: bad
   priority: true
-  when: { dayMin: 33, flag: volcanoIsle, noArc: volcano, noFlag: stormDone }
+  when: { dayMin: 23, flag: volcanoIsle, noArc: volcano, noFlag: stormDone }
   choices:
     - label: 올라가 확인한다
       check: { base: 55, kind: physical, mods: [{ has: boots, add: 12 }, { has: binoculars, add: 15 }] }

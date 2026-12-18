@@ -349,7 +349,7 @@
   text: 저녁 하늘이 새로 까맣다. 섬의 모든 새가 한 방향으로 날아간다. 바다 저편 구름의 벽이 어제보다 높다. 우기의 끝에 오는 큰 놈이다.
   tone: bad
   priority: true
-  when: { dayMin: 33, noArc: storm, noFlag: [stormDone, volcanoIsle] }
+  when: { dayMin: 23, noArc: storm, noFlag: [stormDone, volcanoIsle] }
   choices:
     - label: 지금부터 준비한다
       out:

@@ -5,6 +5,11 @@ import { validateContent } from './content';
 import './styles.css';
 import './mobile.css';
 
+if (import.meta.env.MODE === 'native') {
+  void import('./native.css');
+  void import('./core/native').then(({ attachNative }) => attachNative());
+}
+
 if (import.meta.env.DEV) {
   const errors = validateContent();
   if (errors.length) console.warn(`[content] 데이터 오류 ${errors.length}건\n` + errors.join('\n'));
@@ -15,6 +20,6 @@ if (import.meta.env.DEV) {
 createRoot(document.getElementById('root')!).render(
   <>
     <App />
-    <Analytics mode={import.meta.env.DEV ? 'development' : 'production'} />
+    {import.meta.env.MODE !== 'native' && <Analytics mode={import.meta.env.DEV ? 'development' : 'production'} />}
   </>,
 );

@@ -241,8 +241,9 @@ body.modal-open {
   }
   .prep-status {
     grid-area: status;
-    gap: 4px;
-    flex-wrap: nowrap;
+    container-type: inline-size;
+    gap: 3px;
+    flex-wrap: wrap;
     min-height: 22px;
   }
   .prep-status .chip {
@@ -887,6 +888,8 @@ body.modal-open {
     align-items: flex-end;
   }
   /* 앞마당이 생긴 캠프는 하늘만 조금 덜어 내고 다 보여 준다 */
+  .here-stage .event-stage.grown { height: calc(58 * var(--dot, 2px)); }
+  .here-stage .event-stage.grown.yard { height: calc(87 * var(--dot, 2px)); }
   .here-stage .event-stage.yard {
     height: calc(84 * var(--dot, 2px));
   }
@@ -999,11 +1002,28 @@ body.modal-open {
     grid-row: 2;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
+    gap: 4px;
   }
   .job-row .job-btn {
     width: auto;
-    height: 42px;
+    min-width: 0;
+    min-height: 52px;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    padding: 2px 0;
+    color: var(--ink);
+    opacity: 1;
+  }
+  .job-short { display: block; font: 700 12px var(--pixel); }
+  .job-effect {
+    display: block;
+    grid-column: 1 / -1;
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--ink2);
+    word-break: keep-all;
   }
   .job-row .job-name {
     align-self: center;
@@ -1022,6 +1042,10 @@ body.modal-open {
   }
 
   /* 지난 일지·가방 */
+  .journal-head { gap: 6px; flex-wrap: wrap; }
+  .journal-day, .journal-weather { white-space: nowrap; }
+  .journal-weather { margin-left: auto; }
+  .journal-page .journal-toggle { min-height: 44px; }
   .journal-page {
     padding: 14px 12px 16px 46px;
   }
@@ -1203,4 +1227,170 @@ body.modal-open {
   .modal {
     max-height: 96dvh;
   }
+}
+
+/* 승선 연습은 실전 타이머를 시작하기 전에 끝낸다. */
+.boarding-practice {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#183d40, #23626a);
+  padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+}
+.boarding-practice .panel { width: min(100%, 420px); word-break: keep-all; }
+.practice-head { display: flex; align-items: center; justify-content: space-between; }
+.practice-head button, .water-guide button { min-height: 44px; }
+.practice-scene {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  min-height: 156px;
+  padding: 12px 4px 22px;
+  border: var(--line);
+  border-radius: 8px;
+  background: linear-gradient(transparent calc(100% - 22px), #6b4134 0),
+    repeating-linear-gradient(90deg, #ebc785 0 21px, #d5a86b 21px 23px);
+}
+.practice-scene.step-2 { background: linear-gradient(#ffae78, #ffdf99 63%, #3579a1 63% 85%, #704231 85%); }
+.practice-scene img { image-rendering: pixelated; }
+.practice-player { width: 48px; transition: transform .25s steps(4); }
+.step-1 .practice-player { transform: translateX(24px); }
+.practice-object {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+}
+.practice-object b { padding: 7px 10px; border: var(--line); border-radius: 6px; background: var(--ink); color: #fff2cc; }
+.practice-bag { display: grid; grid-template-columns: repeat(5,1fr); gap: 5px; }
+.practice-bag span { display: grid; place-items: center; height: 44px; border: 2px dashed #957957; border-radius: 6px; }
+.boarding-practice p { margin: 0; min-height: 3.2em; line-height: 1.6; }
+.boarding-practice small { color: #665039; }
+.setup-summary { display: none; }
+.forecast summary { cursor: pointer; font-weight: bold; font-size: 14px; padding: 10px 0; }
+details.forecast { padding-block: 2px; }
+details.forecast[open] { padding-bottom: 12px; }
+.option[data-action]:focus { outline: 3px solid #186962; outline-offset: 2px; }
+@media (max-width: 899px) {
+  .setup-summary { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 14px; font-weight: bold; }
+  .setup-summary button { min-height: 44px; padding: 0 6px; background: transparent; border: 0; color: var(--ink); cursor: pointer; }
+  .setup-cta { padding-top: 0; background: var(--mustard); border-top: var(--line); }
+  .app:has(.setup-screen) > footer { padding-bottom: calc(144px + env(safe-area-inset-bottom)); }
+  .setup-screen .screen-head .btn { background: #fff3d9; border: var(--line); color: var(--ink); }
+  .job-card, .seg-btn { scroll-margin-bottom: 140px; word-break: keep-all; }
+}
+@media (max-width: 959px) {
+  .panel > .alloc-go.btn-primary.btn-big { position: static; }
+  .panel:has(.alloc-go) { gap: 8px; }
+  .phase:has(.alloc-go) .dawn-banner { min-height: 46px; padding: 8px; gap: 8px; }
+  .phase:has(.alloc-go) .dawn-sun { width: 38px; height: 22px; }
+  .phase:has(.alloc-go) .dawn-text { flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .phase:has(.alloc-go) .dawn-day { font-size: 17px; letter-spacing: 0; }
+  .phase:has(.alloc-go) .dawn-weather { font-size: 13px; }
+  .phase:has(.alloc-go) .dawn-left { display: none; }
+  .stepper button { height: 44px; }
+  .m-gauges { min-height: 44px; }
+  .prep-top-btns .icon-btn, .topbar-btns .icon-btn { width: 44px; height: 44px; }
+  .option[data-action] { scroll-margin: var(--head-h, 128px) 0 var(--nav-h); }
+}
+@media (max-width: 374px) {
+  .alloc-row { grid-template-columns: 40px repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .alloc-cell { padding-inline: 0; }
+  .stepper b { min-width: 14px; }
+  .stepper button { width: 42px; }
+  .setup-cta > .btn { font-size: 15px; padding-inline: 4px; }
+  .alloc-head > span { font-size: 11px; }
+}
+@media (max-width: 959px) and (max-height: 600px) {
+  /* 날짜와 날씨는 머리띠에도 있다. 짧은 화면에서는 배분과 알림을 먼저 보여 준다. */
+  .phase:has(.alloc-go) .dawn-banner { display: none; }
+  .panel:has(.alloc-go) { padding-block: 10px; }
+}
+
+/* 한 손 모드에서도 원래의 십자 패드와 A·B 버튼을 그대로 쓴다. */
+.mobile-controls .seg-btn { min-height: 46px; }
+.mobile-controls .check { display: flex; gap: 8px; font-size: 14px; }
+.mobile-controls .diff-note { margin: 8px 0; word-break: keep-all; }
+.modal-menu .mobile-controls { text-align: left; }
+.prep-screen:not([data-hand="both"]) .pad {
+  gap: 16px;
+  justify-content: flex-end;
+}
+.prep-screen[data-hand="left"] .pad { flex-direction: row-reverse; }
+.prep-screen:not([data-hand="both"]) .ab {
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 9px;
+  transform: none;
+  padding: 0;
+}
+.prep-screen:not([data-hand="both"]) .ab-btn {
+  width: 54px;
+  height: 54px;
+  margin: 0;
+}
+.prep-screen:not([data-hand="both"]) .ab-btn.b { width: 48px; height: 48px; }
+.prep-screen:not([data-hand="both"]) .dpad { --arm: clamp(38px, 6dvh, 44px); }
+.prep-screen:not([data-hand="both"]) .px-menu-item { min-height: 44px; }
+.prep-screen[data-hand="left"] .px-menu { align-self: flex-start; }
+.boarding-practice, .setup-cta {
+  padding-left: calc(12px + env(safe-area-inset-left));
+  padding-right: calc(12px + env(safe-area-inset-right));
+}
+.modal-back {
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.modal { max-height: min(88dvh, 100dvh - env(safe-area-inset-top)); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .prep-screen:not([data-hand="both"]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'top controls' 'stage controls';
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .prep-screen[data-hand="left"] {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'controls top' 'controls stage';
+  }
+  .prep-screen:not([data-hand="both"]) .prep-top { padding-inline: 6px; }
+  .prep-screen[data-hand="both"] .prep-top { padding-right: 8px; }
+  .prep-screen:not([data-hand="both"]) .prep-bottom {
+    display: flex;
+    flex-direction: column;
+    grid-area: controls;
+    flex-wrap: nowrap;
+    width: 204px;
+    justify-content: space-between;
+    padding: calc(4px + env(safe-area-inset-top)) 10px 10px;
+    gap: 4px;
+  }
+  .prep-screen:not([data-hand="both"]) .bag-wrap { flex: none; margin: 0; width: 100%; padding: 0; }
+  .prep-screen:not([data-hand="both"]) .pad { display: flex; align-items: center; padding: 0; }
+  .prep-screen:not([data-hand="both"]) .stick-zone,
+  .prep-screen:not([data-hand="both"]) .ab { margin: 0; padding: 0; align-self: center; }
+  .prep-screen:not([data-hand="both"]) .bag { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .prep-screen:not([data-hand="both"]) .dpad { --arm: 38px; }
+  .prep-screen:not([data-hand="both"]):has(.result-card) .prep-bottom { display: none; }
+  .prep-screen:not([data-hand="both"]):has(.result-card) {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'top' 'stage';
+  }
+  .prep-screen[data-hand="both"] .prep-stage {
+    margin-bottom: env(safe-area-inset-bottom);
+  }
+  .prep-screen[data-hand="both"]:has(.result-card) .prep-stage { margin-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+}
+@container (max-width: 174px) {
+  .prep-status .chip { padding-inline: 3px; }
+  .chip-flood > .item-icon, .chip-bonus > .item-icon:first-child { display: none; }
+}
+@media (max-width: 760px), (max-height: 560px) {
+  .p3-label.room.overview { font-size: 11px; padding: 1px 2px; }
+  .p3-label.you { font-size: 12px; }
 }

@@ -389,3 +389,44 @@
       fail:
         text: 첫 파도에 물이 넘어왔다. 노 젓던 선원이 고개를 저었다. 한 사람이 말없이 물로 내려섰다.
         fx: [{ leave: random, how: stayed }, { mental: -12 }, { ending: rescue }]
+
+- id: D9
+  cat: D
+  scene: beach
+  prop: ship
+  title: 조수표 뒷장
+  text: 유리병 속 조수표에 배들이 지나는 시각이 적혀 있다. 새벽엔 어선, 한낮엔 화물선. 구석의 작은 글씨는 해안 조사선이다. 젖기 전에 한 줄만 베껴 적을 수 있다.
+  tone: good
+  priority: true
+  when:
+    dayMin: 13
+    dayMax: 25
+    noArc: [ship, heli, raid, diner, village, home, star]
+    noFlag: [shipPirate, declinedRescue]
+    any:
+      - { flag: rescueLead }
+      - { flag: sos }
+      - { flag: lightOn }
+      - { flag: [survey_beach, survey_wreck] }
+      - { facility: signal_tower }
+      - { has: diary }
+      - { path: escape }
+    chance: 0.1
+  choices:
+    - label: 새벽 어선에 불빛으로 답한다
+      out:
+        text: 하나, 둘. 잠시 뒤 먼 바다에서도 하나, 둘. 사흘 뒤 밀물에 다시 만나자는 약속이다.
+        fx: [{ shipKind: 1 }, { flag: shipSafe }, { arc: ship, days: 3 }]
+    - label: 화물선이 보게 모래에 화살표를 판다
+      out:
+        text: 굵고 낮은 기적이 울린다. 저 큰 배가 가까이 오려면 사흘 뒤의 밀물을 기다려야 한다.
+        fx: [{ shipKind: 2 }, { flag: shipSafe }, { arc: ship, days: 3 }]
+    - label: 조사선에 섬의 지도를 보낸다
+      need: { any: [{ flag: lightOn }, { flag: [survey_jungle, survey_falls] }] }
+      out:
+        text: 병에 넣어 띄운 지도를 건졌나 보다. 사흘 뒤 상륙하겠다는 답이 왔다. 여기 남아 기록을 이어 갈 사람도 찾는단다.
+        fx: [{ shipKind: 4 }, { flag: shipSafe }, { flag: researchForm }, { arc: ship, days: 3 }]
+    - label: 조수표를 말려 뗏목에 쓸 뱃길을 표시한다
+      out:
+        text: 수평선에 작은 점을 찍고 선을 이었다. 산꼭대기에서 항로를 정할 때 이 종이를 꺼내자.
+        fx: [{ flag: laneKnown }, { mental: 4 }]

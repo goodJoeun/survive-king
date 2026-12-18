@@ -230,7 +230,7 @@ describe('난이도와 절정', () => {
       worst[difficulty] = 0;
       for (const id of ['T4', 'T5']) {
         for (let i = 0; i < 40; i++) {
-          const s = run(`HARM${i}`, 40);
+          const s = run(`HARM${i}`, BALANCE.maxDays);
           s.difficulty = difficulty;
           s.phase = 'evening';
           s.flags.stormAt = 1;
@@ -282,6 +282,27 @@ describe('난이도와 절정', () => {
 });
 
 describe('항해', () => {
+  it('막바지에 출항해도 30일째에 수평선의 불빛을 본다', () => {
+    const s = run('LATE', 29);
+    s.phase = 'voyage';
+    s.voyage = { boat: 'raft', hull: 70, dist: 10, leg: 1, chased: false, startDay: 28 };
+    s.current = { id: 'V1', resolved: { choiceIndex: 0, text: '', deltas: {} } };
+    const last = continueEvent(s);
+    expect([last.day, last.current?.id]).toEqual([30, 'V9']);
+  });
+
+  it('마지막 날 섬으로 돌아오면 31일로 넘어가지 않고 재난을 맞는다', () => {
+    for (const volcano of [0, 1]) {
+      const s = run('BACK', 30);
+      s.flags.volcanoIsle = volcano;
+      s.phase = 'journal';
+      startArc(s, volcano ? 'volcano' : 'storm', 3);
+      const last = nextDay(s);
+      expect([last.day, last.current?.id]).toEqual([30, volcano ? 'K5' : 'T4']);
+      expect(last.journal.length).toBe(s.journal.length);
+    }
+  });
+
   function withRaft(seed = 'SAIL'): RunState {
     const s = atActions(run(seed), 'beach');
     s.facilities = ['campfire', 'hut', 'raft'];
@@ -346,8 +367,8 @@ describe('항해', () => {
 });
 
 describe('대태풍', () => {
-  it('33일째 예고되고 40일째에 온다. 바람·물·아침 세 장을 거쳐야 끝난다', () => {
-    const s = atActions(run('STORM', 32));
+  it('23일째 예고되고 30일째에 온다. 바람·물·아침 세 장을 거쳐야 끝난다', () => {
+    const s = atActions(run('STORM', 22));
     delete s.flags.volcanoIsle;
     player(s).health = 100;
     const seen: { id: string; day: number }[] = [];
@@ -372,7 +393,7 @@ describe('대태풍', () => {
     expect(end.ending?.day).toBe(BALANCE.maxDays);
   });
 
-  it('예고 없이 40일째에 그냥 끝나지 않는다', () => {
+  it('예고 없이 30일째에 그냥 끝나지 않는다', () => {
     const t1 = content.eventMap['T1'];
     expect(t1.priority).toBe(true);
     const k1 = content.eventMap['K1'];
@@ -384,8 +405,10 @@ describe('대태풍', () => {
         s.flags.volcanoIsle = volcano;
         return [evalCond(makeCtx(s), t1.when), evalCond(makeCtx(s), k1.when)];
       };
-      expect(at(33)).toEqual([!volcano, !!volcano]);
-      expect(at(32)).toEqual([false, false]);
+      expect(BALANCE.stormSign).toBe(23);
+      expect(BALANCE.maxDays).toBe(30);
+      expect(at(23)).toEqual([!volcano, !!volcano]);
+      expect(at(22)).toEqual([false, false]);
     }
   });
 });

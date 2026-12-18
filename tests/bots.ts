@@ -8,6 +8,7 @@
 import { content } from '../src/content';
 import type { Difficulty } from '../src/content/types';
 import { Rng } from '../src/core/rng';
+import { completed, expeditions } from '../src/survival/islandStories';
 import { type ActionOption, findOption, listActions, performAction } from '../src/survival/actions';
 import { activeArcs } from '../src/survival/arcs';
 import {
@@ -23,7 +24,7 @@ import {
   useItemNow,
   usableItems,
 } from '../src/survival/engine';
-import { type RunState, player } from '../src/survival/state';
+import { BALANCE, type RunState, player } from '../src/survival/state';
 import { type PlaceId, findRoute, isKnown, neighbors } from '../src/survival/world';
 
 export type Skill = 'expert' | 'normal' | 'novice';
@@ -260,11 +261,13 @@ function plan(s: RunState, skill: Skill, rng: Rng): Act | null {
   return idle.length ? rng.pick(idle) : null;
 }
 
-export function playBot(seed: string, skill: Skill, difficulty: Difficulty, bag?: string[]): RunState {
-  const rng = new Rng(`${seed}:${skill}:bot`);
+export function playBot(seed: string, skill: Skill, difficulty: Difficulty, bag?: string[], decisionSeed?: string,
+  recentEndings?: string[], preferredChoices?: Record<string, number>): RunState {
+  let rng = new Rng(`${seed}:${skill}:bot`);
   const drifted = skill === 'novice' && rng.chance(0.25);
   let s = createRun({
     seed,
+    recentEndings,
     job: rng.pick(['office', 'chef', 'reservist'] as const),
     difficulty,
     bag: bag ?? botBag(skill, rng),
@@ -272,6 +275,8 @@ export function playBot(seed: string, skill: Skill, difficulty: Difficulty, bag?
     drifted,
     prepTimeLeft: drifted ? 0 : skill === 'expert' ? 12 : 6,
   });
+  // 같은 섬과 출발 조건에서 봇의 의사결정만 달리해 재도전을 비교한다.
+  if (decisionSeed !== undefined) rng = new Rng(decisionSeed);
   for (let step = 0; step < 8000; step++) {
     switch (s.phase) {
       case 'allocate':
@@ -298,13 +303,21 @@ export function playBot(seed: string, skill: Skill, difficulty: Difficulty, bag?
         return s;
       default:
         if (!s.current) throw new Error(`no event in ${s.phase} (${seed})`);
-        s = s.current.resolved ? continueEvent(s) : chooseOption(s, pickChoice(s, skill, rng));
+        if (s.current.resolved) s = continueEvent(s);
+        else {
+          const preferred = preferredChoices?.[s.current.id];
+          const available = preferred !== undefined && eventView(s)?.choices.some(c => c.index === preferred && !c.disabled);
+          s = chooseOption(s, available ? preferred : pickChoice(s, skill, rng));
+        }
     }
   }
   throw new Error(`bot run ${seed} did not end (day ${s.day}, ${s.phase})`);
 }
 
 export interface BotReport {
+  reachedFinalDay: number;
+  withStory: number;
+  withFlag: number;
   n: number;
   alive: number;
   win: number;
@@ -313,10 +326,17 @@ export interface BotReport {
   endings: Record<string, number>;
 }
 
-export function measure(skill: Skill, difficulty: Difficulty, n: number, from = 0): BotReport {
-  const r: BotReport = { n, alive: 0, win: 0, early: 0, days: 0, endings: {} };
+export function measure(skill: Skill, difficulty: Difficulty, n: number, from = 0, freshIslands = false): BotReport {
+  const r: BotReport = { n, alive: 0, win: 0, early: 0, days: 0, endings: {}, reachedFinalDay: 0, withStory: 0, withFlag: 0 };
+  const recent: string[] = [];
   for (let i = from; i < from + n; i++) {
-    const s = playBot(`BAL${i}`, skill, difficulty);
+    const s = playBot(`BAL${i}`, skill, difficulty, undefined, undefined, freshIslands ? recent : undefined);
+    recent.unshift(s.ending!.id);
+    recent.length = Math.min(recent.length, 3);
+    if (s.ending!.day > BALANCE.maxDays) throw Error('생존 기한 초과 BAL' + i);
+    if (s.ending!.day === BALANCE.maxDays) r.reachedFinalDay++;
+    if (s.flags.lastBond) r.withStory++;
+    if (expeditions.some(e => completed(s, e))) r.withFlag++;
     const e = content.endingMap[s.ending!.id];
     if (e.grade !== 'dead') r.alive++;
     else if (s.ending!.day <= 10) r.early++;

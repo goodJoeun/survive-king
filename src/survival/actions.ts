@@ -4,6 +4,7 @@
  * - 일마다 걸리는 시간과 힘든 정도가 다르고, 걷는 시간도 날씨·몸 상태·어둠에 따라 달라진다.
  * - 해가 지면 캠프로 돌아가 저녁을 맞는다.
  */
+import { expeditionAt, completed, campRank, campNames } from './islandStories';
 import { content } from '../content';
 import type { CheckDef, FacilityDef, FacilityId, MatId, Mod, RuleId, ZoneId } from '../content/types';
 import { WEATHERS } from '../content/types';
@@ -102,7 +103,7 @@ export function overworkDamage(from: number, to: number): number {
   return sum;
 }
 
-const workOf = (minutes: number, effort: Effort) => (effort === 0 ? 0 : minutes * (effort === 2 ? 1.5 : 1));
+export const workOf = (minutes: number, effort: Effort) => (effort === 0 ? 0 : minutes * (effort === 2 ? 1.5 : 1));
 
 /** 오늘 이미 쉰 만큼 줄어든 휴식 효과 (1 = 온전히) */
 export function restScale(s: RunState): number {
@@ -257,6 +258,8 @@ function bodyHeat(ctx: Ctx, minutes: number, effort: Effort): void {
 }
 
 // ─────────────── 탐험 판정 ───────────────
+
+export const exploreLoss = (s: RunState) => s.job === 'reservist' ? 5 : 8;
 
 export function exploreCheck(zone: ZoneId): CheckDef {
   const mods: Mod[] = [
@@ -972,12 +975,13 @@ export function listActions(s: RunState): ActionGroup[] {
   // 여기서 할 일
   const local: ActionOption[] = [];
   if (here !== 'camp') {
+    const expedition = expeditionAt(s, here);
     local.push(
       opt({
         kind: 'survey',
         emoji: '👀',
         label: `${PLACE_NAMES[here]} 둘러보기`,
-        desc: '구석구석 살핀다. 이곳에서만 일어나는 일을 만나기 쉽다',
+        desc: expedition ? '탐험 기록 · ' + expedition.title + '의 단서를 찾는다.' : '구석구석 살핀다. 이곳에서만 일어나는 일을 만나기 쉽다',
         minutes: 60,
         effort: 1,
       }),
@@ -994,6 +998,8 @@ export function listActions(s: RunState): ActionGroup[] {
           desc: `${t.desc}${mat ? ` · ${mat}도 챙긴다` : ''}`,
           minutes: t.minutes,
           effort: t.effort,
+          warn: ['coconut', 'drip', 'spring'].includes(t.id) && harvestRatio(s, t.place) < 0.5
+            ? '여긴 많이 훑었다. 물을 못 얻을 수도 있다.' : undefined,
           disabled: t.block?.(s),
         }),
       );
@@ -1423,7 +1429,8 @@ export function listActions(s: RunState): ActionGroup[] {
         arg: z,
         emoji: '🧭',
         label: `${ZONE_NAMES[z]} 쪽으로 길 내기`,
-        desc: '수풀을 헤치고 새 길을 낸다. 성공하면 그곳에 도착, 실패하면 헤매다 돌아온다',
+        desc: '성공하면 ' + ZONE_NAMES[z] + '에 도착한다.',
+        warn: '실패 시 체력 −' + exploreLoss(s) + ' · 제자리로 복귀',
         odds: { chance, verbal: verbalChance(chance) },
         minutes,
         effort: 2,
@@ -1472,6 +1479,9 @@ export function listActions(s: RunState): ActionGroup[] {
     for (const o of g.options) {
       if (o.disabled) continue;
       o.strain = overworkDamage(worked, worked + workOf(o.minutes, o.effort)) || undefined;
+      if (o.kind === 'explore' && player(s).health <= exploreLoss(s) + (o.strain ?? 0)) {
+        o.confirm = '실패하면 쓰러질 수 있다';
+      }
       const wood = woodUse(s, o);
       if (nightFire && wood > 0 && s.res.wood - wood < 1) o.warn = '🔥 남은 땔감을 다 쓴다: 오늘 밤 불을 못 피운다';
       // 모닥불 가에서 손을 놀리는 일(만들기)은 해가 져도 할 수 있다
@@ -1724,11 +1734,14 @@ export function performAction(state: RunState, kind: ActionKind, arg?: string): 
   checkDeath(ctx);
   syncArcs(s);
 
+  if (kind === 'build' && campRank(s) > campRank(state)) {
+    ctx.notes.push('거점 성장 · ' + campNames[campRank(s)]);
+  }
   report.title = fixJosa(report.title);
   report.text = fixJosa(report.text);
   report.notes = ctx.notes.map(fixJosa);
   report.deltas = ctx.deltas;
-  addLine(s, `${fmtClock(report.from!)} ${[report.text, ...ctx.notes].filter(Boolean).join(' ')}`, 'action');
+  addLine(s, `${fmtClock(report.from!)} ${[report.text, ...ctx.notes].filter(Boolean).join(' ')}`, kind === 'survey' && state.loc !== 'camp' && expeditionAt(state, state.loc) ? 'bonus' : 'action');
   s.lastReport = { ...report, notes: [...report.notes], deltas: { ...report.deltas } };
   if (report.to! > report.from!) {
     (s.timeline ??= []).push({ from: report.from!, to: report.to!, emoji: o.emoji, title: report.title, kind });
@@ -1800,8 +1813,7 @@ function doExplore(ctx: Ctx, z: ZoneId, report: ActionReport): boolean {
     return true;
   }
   report.text = `${pickLine(ctx, 'explore.lost')} 결국 왔던 곳으로 되돌아왔다.`;
-  const dmg = s.job === 'reservist' ? -5 : -8;
-  changeGauge(ctx, player(s), 'health', dmg);
+  changeGauge(ctx, player(s), 'health', -exploreLoss(s));
   if (r.result === 'fumble') {
     addStatus(ctx, player(s), 'injury');
     if (player(s).health <= 20 && s.day > 3) {
@@ -1821,6 +1833,15 @@ function doSurvey(ctx: Ctx, report: ActionReport): void {
   report.text = pickLine(ctx, 'explore.revisit', { zone: ZONE_NAMES[z] });
   if (ctx.rng.chance(0.4)) changeRes(ctx, ['jungle', 'palm', 'bamboo'].includes(z) ? 'wood' : ['beach', 'mangrove'].includes(z) ? 'food' : z === 'falls' ? 'water' : 'materials', 1);
   gatherFromSurvey(ctx, z);
+  const goal = expeditionAt(s, z);
+  if (goal) {
+    s.flags['survey_' + z] = s.day;
+    const clue = goal.clues[goal.sites.indexOf(z)];
+    const finished = completed(s, goal);
+    if (finished) changeRes(ctx, goal.reward, 2);
+    const note = '「' + goal.title + '」 ' + clue + (finished ? ' 캠프에 깃발을 달았다. ' + goal.prize + ' +2' : ' (1/2)');
+    ctx.notes.push(note);
+  }
 }
 
 function doTask(ctx: Ctx, t: TaskDef, report: ActionReport): void {

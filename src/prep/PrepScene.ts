@@ -4,6 +4,7 @@
  * 메뉴(가구 열기·가방 교체·탑승 확인 등)가 열려 있으면 키 입력을 React 쪽 메뉴로 넘긴다.
  */
 import Phaser from 'phaser';
+import { fast3D } from '../core/graphics';
 import { ITEM_ART_IDS, itemSprite } from '../art/itemArt';
 import type { Dir, PrepSim } from './prepSim';
 import type { PrepUi } from './prepUi';
@@ -62,6 +63,7 @@ export class PrepScene extends Phaser.Scene {
   /** 달리는 중: 구명보트로 가는 다음 목표(사다리·보트) 표시와, 화면 밖이면 가장자리 화살표 */
   private guideG!: Phaser.GameObjects.Graphics;
   private guideText!: Phaser.GameObjects.Text;
+  private guideHits: Phaser.Geom.Rectangle[] = [];
   private edgeText!: Phaser.GameObjects.Text;
   private mini!: Phaser.Cameras.Scene2D.Camera;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -167,6 +169,10 @@ export class PrepScene extends Phaser.Scene {
         return;
       }
       const wp = this.cameras.main.getWorldPoint(p.x, p.y);
+      if (this.guideHits.some(rect => rect.contains(wp.x, wp.y))) {
+        this.sim.tapGuide();
+        return;
+      }
       this.sim.tapTile(Math.floor(wp.x / TILE), Math.floor(wp.y / TILE));
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -301,6 +307,7 @@ export class PrepScene extends Phaser.Scene {
   update(time: number, delta: number) {
     const dt = Math.min(delta / 1000, 0.25);
     this.time0 = time;
+    if (document.hidden) return;
     this.readKeys();
     this.sim.update(dt);
     this.render();
@@ -399,7 +406,8 @@ export class PrepScene extends Phaser.Scene {
       const img = this.furnSprites.get(f.fid);
       const visible = sim.isRoomVisible(f.room);
       if (f.kind !== 'boat' && img) {
-        if (f.searched) img.setTint(0xb8b0a4);
+        if (this.game.renderer.type === Phaser.CANVAS) img.setAlpha(f.searched ? 0.72 : 1);
+        else if (f.searched) img.setTint(0xb8b0a4);
         else img.clearTint();
       }
       const lbl = this.furnLabels.get(f.fid);
@@ -589,9 +597,14 @@ export class PrepScene extends Phaser.Scene {
     const pl = this.plates;
     pl.clear();
     pl.fillStyle(0x231d17, 0.72);
-    for (const l of this.roomLabels.values()) {
-      l.setScale(grow);
-      if (l.visible) pl.fillRect(l.x - 3 * grow, l.y, l.displayWidth + 6 * grow, l.displayHeight);
+    for (const room of sim.layout.rooms) {
+      const l = this.roomLabels.get(room.key);
+      if (!l?.visible) continue;
+      // 작은 화면에서도 옆방 이름표를 덮지 않도록 방 폭 안에 맞춘다.
+      const width = (room.x1 - room.x0 + 1) * TILE;
+      const scale = Math.min(grow, (width - 6) / (l.width + 6));
+      l.setScale(scale);
+      pl.fillRect(l.x - 3 * scale, l.y, l.displayWidth + 6 * scale, l.displayHeight);
     }
     const boatLabel = this.furnLabels.get(sim.layout.furniture.find((x) => x.kind === 'boat')?.fid ?? -1);
     boatLabel?.setScale(grow);
@@ -606,7 +619,7 @@ export class PrepScene extends Phaser.Scene {
       tp.fillStyle(0xffd84d, 1);
       tp.fillTriangle(cx - aw, tipY - ah, cx + aw, tipY - ah, cx, tipY);
       // 시작 층도 같이: 둘러보기에서 '어디서 출발해 어디로 올라가야 하나'를 먼저 읽는다
-      const tag = `나 · ${DECK_NAMES[sim.deck]}`;
+      const tag = cam.width < 480 ? '나' : `나 · ${DECK_NAMES[sim.deck]}`;
       if (this.youTag.text !== tag) this.youTag.setText(tag);
       this.youTag.setPosition(Math.round(cx), tipY - ah - rim).setScale(grow).setVisible(true);
     } else this.youTag.setVisible(false);
@@ -661,6 +674,7 @@ export class PrepScene extends Phaser.Scene {
     const sim = this.sim;
     const g = this.guideG;
     g.clear();
+    this.guideHits.length = 0;
     this.guideText.setVisible(false);
     this.edgeText.setVisible(false);
     const gd = peek || sim.paused ? null : sim.guideTarget();
@@ -672,7 +686,13 @@ export class PrepScene extends Phaser.Scene {
     const bob = Math.round(Math.abs(Math.sin(t * 4)) * 4);
     // 목표 위: 사다리는 오를 쪽을 가리키는 화살표, 구명보트는 내려꽂는 화살표
     const here = Math.abs(tx - cx) < TILE * (boat ? 2 : 0.75) && gd.y === sim.py;
-    if (!here) {
+    const view = this.cameras.main.worldView;
+    const z = this.cameras.main.zoom;
+    const m = 14 / z;
+    const y = Math.round(feet - PLAYER_H * SCALE - 28 / z);
+    const leftSide = tx < view.x + m * 2;
+    const rightSide = tx > view.right - m * 2;
+    if (!here && !leftSide && !rightSide) {
       const tipY = boat ? (gd.y - 2) * TILE - 6 - bob : gd.y * TILE - 6 - bob;
       const w = 9;
       const hgt = 10;
@@ -688,13 +708,13 @@ export class PrepScene extends Phaser.Scene {
         this.guideText.setColor(css).setPosition(Math.round(tx), tipY - hgt - 6).setVisible(true);
       }
     }
-    // 화면 밖이면 가장자리 화살표 (주인공 허리 높이)
-    const view = this.cameras.main.worldView;
-    const z = this.cameras.main.zoom;
-    const m = 14 / z;
-    const y = Math.round(feet - (PLAYER_H * SCALE) / 2);
-    const leftSide = tx < view.x + m * 2;
-    const rightSide = tx > view.right - m * 2;
+    // 화면 밖이면 가장자리 화살표 (가구를 가리지 않도록 머리 위)
+    const hitHeight = Math.max(44 / z, 36);
+    if (!here && !leftSide && !rightSide) {
+      const width = Math.max(44 / z, boat ? 36 : this.guideText.width + 8);
+      const centerY = (boat ? gd.y - 2 : gd.y) * TILE - 20 - bob;
+      this.guideHits.push(new Phaser.Geom.Rectangle(tx - width / 2, centerY - hitHeight / 2, width, hitHeight));
+    }
     if (leftSide || rightSide) {
       const ax = leftSide ? view.x + m : view.right - m;
       const s = 9;
@@ -711,6 +731,7 @@ export class PrepScene extends Phaser.Scene {
       const far = textX - dirX * (this.edgeText.width + 6);
       const x0 = Math.min(ax + dirX * 4, far);
       const x1 = Math.max(ax + dirX * 4, far);
+      this.guideHits.push(new Phaser.Geom.Rectangle(x0, y - hitHeight / 2, x1 - x0, hitHeight));
       g.fillStyle(0x231d17, 0.85);
       g.fillRoundedRect(x0, y - s - 5, x1 - x0, (s + 5) * 2, 6);
       g.fillStyle(color, 1);
@@ -726,7 +747,8 @@ export class PrepScene extends Phaser.Scene {
 
 export function createPrepGame(parent: HTMLElement, sim: PrepSim, ui: PrepUi): Phaser.Game {
   return new Phaser.Game({
-    type: Phaser.AUTO,
+    // 소프트웨어 WebGL에서는 같은 픽셀 원화를 Canvas 2D로 그린다.
+    type: fast3D() ? Phaser.AUTO : Phaser.CANVAS,
     parent,
     width: parent.clientWidth || 800,
     height: parent.clientHeight || 600,

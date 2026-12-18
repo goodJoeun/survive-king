@@ -1700,7 +1700,7 @@ let bgKey = '';
 let bg: HTMLCanvasElement | null = null;
 
 function backdrop(m: StageModel, W: number): HTMLCanvasElement {
-  const key = `${m.scene}|${m.weather}|${m.time}|${m.camp.shelter}|${m.scene === 'camp' ? [m.camp.yard, m.camp.built, m.camp.wip, m.camp.made].join(';') : ''}|${m.lamp ? 1 : 0}|${W}|${m.scene === 'sea' ? `${m.boat}:${deckSpan(m, W)[1]}` : ''}`;
+  const key = `${m.scene}|${m.weather}|${m.time}|${m.camp.shelter}|${m.scene === 'camp' ? [m.camp.yard, m.camp.rank, m.camp.pennants, m.camp.built, m.camp.wip, m.camp.made].join(';') : ''}|${m.lamp ? 1 : 0}|${W}|${m.scene === 'sea' ? `${m.boat}:${deckSpan(m, W)[1]}` : ''}`;
   if (bg && key === bgKey) return bg;
   const [c, ctx] = canvas(W, stageHeight(m));
   BACKDROP[m.scene](ctx, W, m);

@@ -566,7 +566,8 @@ export function openArc(ctx: Ctx, id: ArcId, days: number): void {
   if (s.voyage) return;
   // 한 번 물러간 해적은 며칠은 다시 오지 않는다
   const wait = id === 'raid' ? Math.max(days, (s.flags.raidCalm ?? 0) - s.day) : days;
-  const fresh = startArc(s, id, wait);
+  const finale = id === 'storm' || id === 'volcano';
+  const fresh = startArc(s, id, finale ? Math.min(wait, Math.max(1, BALANCE.maxDays - s.day)) : wait);
   const def = content.arcMap[id];
   const left = arcLeft(s, id);
   if (fresh && def) ctx.notes.push(`${def.emoji} 국면이 열렸다: ${def.name}${left ? ` (${left}일 뒤)` : ''}`);
@@ -684,7 +685,13 @@ export function applyEffects(ctx: Ctx, fx: Effect[] | undefined): void {
       }
     } else if ('seaReturn' in e) seaReturn(ctx);
     else if ('beacon' in e) addBeacon(ctx, e.beacon as number);
-    else if ('shipKind' in e) s.flags.shipKind = e.shipKind === 'random' ? ctx.rng.weighted([0, 1, 2, 3], (k) => [45, 22, 17, 16][k])! : (e.shipKind as number);
+    else if ('shipKind' in e) {
+      // 직접 고른 배와 약속한 배는 그대로 둔다. 우연히 마주친 배에만 최근 기록을 반영한다.
+      const ships = ['rescue_ship', 'rescue_fisher', 'rescue_cargo', 'rescue_cruise'];
+      s.flags.shipKind = e.shipKind === 'random'
+        ? ctx.rng.weighted([0, 1, 2, 3], k => [45, 22, 17, 16][k] * (s.recentEndings?.includes(ships[k]) ? 0.45 : 1))!
+        : (e.shipKind as number);
+    }
     else if ('mental' in e) changeGauge(ctx, p, 'mental', scaled(ctx, e.mental as number));
     else if ('hunger' in e) changeGauge(ctx, p, 'hunger', scaled(ctx, e.hunger as number));
     else if ('thirst' in e) changeGauge(ctx, p, 'thirst', scaled(ctx, e.thirst as number));

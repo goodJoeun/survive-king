@@ -1,3 +1,4 @@
+import { feedback } from './mobile';
 import { startShipHeartbeat } from './shipHeartbeat';
 import { startScore, type Theme } from './score';
 import { createRoom, keys, resonance, texture } from './instruments';
@@ -56,18 +57,23 @@ function unlock() {
 }
 
 export function attachAudio() {
+  const pause = () => { void ctx?.suspend().catch(() => {}); };
   const visibility = () => {
     sync();
-    if (document.hidden) void ctx?.suspend().catch(() => {});
+    if (document.hidden) pause();
     else if (ctx) unlock();
   };
   window.addEventListener('click', unlock, true);
   window.addEventListener('keydown', unlock, true);
   document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('island-pause', pause);
+  window.addEventListener('island-resume', visibility);
   return () => {
     window.removeEventListener('click', unlock, true);
     window.removeEventListener('keydown', unlock, true);
     document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('island-pause', pause);
+    window.removeEventListener('island-resume', visibility);
     setTheme(null);
   };
 }
@@ -83,6 +89,7 @@ export type Sfx = 'pickup' | 'search' | 'warn' | 'board' | 'timeout' | 'denied' 
   | 'good' | 'bad' | 'crit' | 'fumble' | 'build' | 'water' | 'signal' | 'weather' | 'page' | 'dawn' | 'gather' | 'rest' | 'embers' | 'deck' | 'rung';
 
 export function play(name: Sfx, delay = 0) {
+  feedback(name);
   if (!ctx || !mix || muted || document.hidden || ctx.state !== 'running') return;
   soundEffect(mix, name, ctx.currentTime + delay);
 }

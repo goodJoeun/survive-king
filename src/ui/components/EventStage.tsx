@@ -1,3 +1,5 @@
+import { campNames } from '../../survival/islandStories';
+import { animateVisible } from '../../core/mobile';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { STAGE_H, drawStage, stageHeight } from '../../island/islandArt';
 import { SCENE_LABEL, madeItems, placeStage, stageModel } from '../../island/scene';
@@ -52,18 +54,18 @@ export default function EventStage({ run, place, fresh }: { run: RunState; place
     if (!ctx || !model || !size) return;
     let t = 0;
     drawStage(ctx, model, size.w, t);
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const id = window.setInterval(() => drawStage(ctx, model, size.w, ++t), 1000 / FPS);
-    return () => window.clearInterval(id);
+    return animateVisible(ctx.canvas, FPS, () => drawStage(ctx, model, size.w, ++t));
   }, [model, size]);
 
   if (!model) return null;
   const label = SCENE_LABEL[model.scene];
   const height = stageHeight(model);
+  const placeName = model.scene === 'camp' ? campNames[model.camp.rank ?? 0] : label.name;
+  const flags = model.camp.pennants?.length ?? 0;
   const names = model.scene === 'camp' ? [...run.facilities.map((f) => content.facilityMap[f].name), ...model.camp.made.map((id) => content.itemMap[id].name)] : [];
   const who = model.cast.map((c) => (c.isPlayer ? '나' : c.name)).join(', ');
   return (
-    <div className={`event-stage ${height > STAGE_H ? 'yard' : ''}`} ref={wrap} style={size ? { ['--dot' as string]: `${size.scale}px` } : undefined} role="img" aria-label={`${label.name}에 있는 ${who}${names.length ? `. 캠프에 있는 것: ${names.join(', ')}` : ''}`}>
+    <div className={`event-stage ${model.scene === 'camp' && (flags || model.camp.rank) ? 'grown' : ''} ${height > STAGE_H ? 'yard' : ''}`} ref={wrap} style={size ? { ['--dot' as string]: `${size.scale}px` } : undefined} role="img" aria-label={`${placeName}에 있는 ${who}${model.scene === 'camp' && flags ? '. 탐험 깃발 ' + flags + '개' : ''}${names.length ? `. 캠프에 있는 것: ${names.join(', ')}` : ''}`}>
       {size && (
         <canvas
           ref={canvas}
@@ -74,7 +76,7 @@ export default function EventStage({ run, place, fresh }: { run: RunState; place
       )}
       {place && isDark(run.clock) && <span className="stage-night-mark" aria-hidden="true"><ItemIcon id="ui-moon" size={20} /></span>}
       <span className="stage-place">
-        <ItemSymbol symbol={label.emoji} size={16} /> {label.name}
+        <ItemSymbol symbol={label.emoji} size={16} /> {placeName}
       </span>
     </div>
   );

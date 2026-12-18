@@ -7,6 +7,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "mobile:build": "tsc --noEmit && vite build --mode native --outDir dist-native",
+    "mobile:sync": "npm run mobile:build && cap sync && node scripts/check-mobile.mjs",
+    "mobile:android": "npm run mobile:sync && cap open android",
+    "mobile:ios": "npm run mobile:sync && cap open ios",
+    "mobile:icons": "node scripts/mobile-icons.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -14,6 +19,15 @@
     "balance": "vitest run tests/balance.test.ts --mode balance --silent=false"
   },
   "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/share": "8.0.3",
+    "@fontsource/black-han-sans": "5.3.1",
+    "@fontsource/gaegu": "5.3.1",
     "@vercel/analytics": "^2.0.1",
     "galmuri": "^2.40.3",
     "js-yaml": "^5.5.0",
@@ -23,11 +37,13 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "pngjs": "7.0.0",
     "subset-font": "^2.10.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

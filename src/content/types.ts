@@ -268,6 +268,7 @@ export interface EndingDef {
   grade: EndingGrade;
   text: string;
   hint: string;
+  clue: string;
 }
 
 export interface JobDef {

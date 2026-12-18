@@ -3,6 +3,7 @@
  * 하루 = 배분(allocate) → 아침 사건(morning) → 06:30~해 질 녘까지 시계가 흐르는 행동(actions, 현장 사건 field) → 저녁 사건(evening) → 밤 정산 → 일지(journal)
  * 모든 공개 함수는 RunState를 받아 새 RunState를 돌려준다 (입력은 바꾸지 않는다).
  */
+import { eveningStory, expeditions } from './islandStories';
 import { content } from '../content';
 import type { ChoiceDef, Cond, Difficulty, Effect, EventDef, HurtKind, JobId, Outcome, ResId, Weather } from '../content/types';
 import { WEATHERS, ZONE_IDS, type Season } from '../content/types';
@@ -88,6 +89,7 @@ export interface NewRunOptions {
   drifted: boolean;
   prepTimeLeft: number;
   /** 지난 판까지 알아낸 레시피 재료 (craft.ts의 startParts) */
+  recentEndings?: string[];
   recipeParts?: RunState['recipeParts'];
 }
 
@@ -156,6 +158,7 @@ export function createRun(o: NewRunOptions): RunState {
     moments: [],
     stats: { ramenEaten: 0, crits: 0, fumbles: 0, explored: 0, built: 0, fish: 0, checks: 0, companionsLost: 0, itemHelps: {} },
     discoveries: [],
+    ...(o.recentEndings?.length && { recentEndings: o.recentEndings.slice(0, 3) }),
     ...(o.recipeParts && { recipeParts: structuredClone(o.recipeParts) }),
     fedToday: false,
     seenCount: {},
@@ -302,6 +305,8 @@ function startDay(s: RunState, first = false): void {
   s.walkedToday = [];
   s.flags.workMin = 0;
   s.flags.restCount = 0;
+  const expedition = expeditions.find(e => e.day === s.day);
+  if (expedition) s.alerts.push('🧭 새 탐험 「' + expedition.title + '」 · 목표에서 두 장소를 확인하자.');
   if (bal(s).harvestLate.some(([d]) => d === s.day)) s.alerts.push('🍂 섬이 야위어 간다. 채집한 곳이 예전만큼 빨리 차지 않는다.');
   if (bal(s).eventHarm.some(([d]) => d > 1 && d === s.day)) s.alerts.push('⚠️ 섬이 거칠어진다. 이제 사건에서 다치면 더 크게 다친다.');
   if (s.day > 1 && seasonOf(s) !== seasonOf(s, s.day - 1)) {
@@ -480,7 +485,19 @@ function isEligible(ctx: Ctx, ev: EventDef, anywhere = false): boolean {
     if (comps.length === 0) return false;
     if (!actorAvailable(s, ev.actor)) return false;
   }
+  // 자연스럽게 자격을 갖춘 새 섬에서만 조수표의 발견 시점을 조정한다.
+  if (ev.id === 'D9' && s.recentEndings?.length) {
+    const chance = tideTableChance(s.recentEndings, ev.when?.chance ?? 0);
+    return evalCond(ctx, { ...ev.when, chance });
+  }
   return evalCond(ctx, ev.when);
+}
+
+export function tideTableChance(recent: string[], base: number): number {
+  const last = recent[0];
+  if (['new_land', 'still_here', 'volcano_dawn', 'storm_dawn'].includes(last)) return base * 2;
+  if (['rescue_fisher', 'rescue_cargo', 'research', 'last_seat', 'memoir', 'rescue_lighthouse'].includes(last)) return base * 0.5;
+  return base;
 }
 
 function eventWeight(s: RunState, ev: EventDef): number {
@@ -883,6 +900,13 @@ export function chooseOption(state: RunState, index: number): RunState {
       text = resolveOutcome(ctx, ch.out);
     }
   }
+  if (ch && actor && def.id.startsWith('BOND_')) {
+    actor.memory = { day: s.day, title: def.title, text };
+    s.flags.lastBond = s.day;
+    const before = state.people.find(m => m.id === actor.id)?.trust;
+    const change = before != null && before !== actor.trust ? before + ' → ' : '';
+    ctx.notes.push(actor.name + ' · 신뢰 ' + change + actor.trust);
+  }
   // 사람들 앞에서 한 말과 행동은 리더십으로 쌓인다
   if (check && companions(s).length) {
     const kind = ch?.check?.kind;
@@ -1011,14 +1035,14 @@ function nextSeaDay(ctx: Ctx): void {
     setCurrent(ctx, follow);
     return;
   }
-  if (v.leg >= BALANCE.seaLegs || v.dist >= 100) {
+  if (v.leg >= BALANCE.seaLegs || v.dist >= 100 || s.day >= BALANCE.maxDays - 1) {
     if (s.seen.V9 !== undefined && s.seen.V9 >= v.startDay) {
       // 마지막 장면까지 왔는데 결말이 없다면 (있어서는 안 되는 길) 다른 섬에 닿는다
       s.pendingEnding = { id: 'raft_other_island' };
       endAtSea(ctx);
       return;
     }
-    newSeaPage(ctx);
+    if (s.day < BALANCE.maxDays) newSeaPage(ctx);
     setCurrent(ctx, 'V9');
     return;
   }
@@ -1495,6 +1519,13 @@ export function endActions(state: RunState): RunState {
       s.flags.drawn = (s.flags.drawn ?? 0) + 1;
     }
   }
+  // 개인 이야기는 다른 사건이 기다리지 않는 저녁에 한 자리만 쓴다.
+  const story = !s.eveningQueue.length && herePlace(s) === 'camp' ? eveningStory(s) : undefined;
+  if (story) {
+    s.queueActors[story.id] = story.actor;
+    s.eveningQueue.push(story.id);
+    s.flags.drawn = (s.flags.drawn ?? 0) + 1;
+  }
   let budget = (s.flags.eventBudget ?? 1) - (s.flags.drawn ?? 0);
   if (s.eveningQueue.length === 0 && s.morningQueue.length === 0) budget = Math.max(budget, 1);
   // 오늘 한 일에 묶인 사건(정글의 뱀)이 뽑혔는데 지금 그곳에 없으면 그 몫은 조용히 지나간다.
@@ -1884,7 +1915,7 @@ function runNight(ctx: Ctx): void {
   } else p.zeroMentalDays = 0;
 
   // 정착 엔딩은 조건이 갖춰진 다음 날 아침 사건(X8 마을 투표, X9 한 달째 아침)에서 직접 고른다
-  // 40일째의 결말은 대태풍(국면 storm) 또는 화산(volcano)이 정한다. 늦어졌으면 하루 더 기다린다
+  // 30일째의 결말은 대태풍 또는 화산이 정한다. 예고가 늦어진 판은 일지를 닫을 때 마무리한다.
   if (!s.pendingEnding && s.day >= BALANCE.maxDays && !s.arcs?.storm && !s.arcs?.volcano) s.pendingEnding = { id: 'still_here' };
 
   // 밤의 한 줄
@@ -2019,6 +2050,19 @@ function gainRandomQuiet(ctx: Ctx): void {
 export function nextDay(state: RunState): RunState {
   if (state.phase !== 'journal') return state;
   const s = clone(state);
+  // 마지막 날의 귀항, 늦은 예고, 이전 버전의 일지도 다음 날로 넘어가지 않는다.
+  if (s.day >= BALANCE.maxDays && !s.pendingEnding) {
+    const disaster = s.arcs?.volcano ? 'volcano' : s.arcs?.storm ? 'storm' : undefined;
+    if (disaster && !s.flags.stormDone) {
+      const ctx = makeCtx(s);
+      s.phase = 'evening';
+      s.eveningQueue = [];
+      setCurrent(ctx, content.arcMap[disaster].final!);
+      commit(ctx);
+      return s;
+    }
+    s.pendingEnding = { id: 'still_here' };
+  }
   s.journal.push(s.page);
   if (s.pendingEnding) {
     const id = finalEndingId(s, s.pendingEnding.id);

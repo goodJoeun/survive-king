@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { advanceDaily, newStamps } from './core/collection';
 import { attachAudio, setTheme } from './core/sfx';
 import { useBack } from './core/back';
 import { attachTouchGuards } from './core/touch';
@@ -28,6 +29,7 @@ export interface SetupChoice {
   difficulty: Difficulty;
   daily: boolean;
   skipPrep: boolean;
+  freshIsland?: boolean;
 }
 
 function seedFromUrl(): string | null {
@@ -75,6 +77,7 @@ export default function App() {
 
   const startSetup = (daily: boolean) => {
     setSetup({
+      freshIsland: !daily && !challengeSeed,
       seed: daily ? dailySeed() : challengeSeed ?? randomSeed(),
       job: 'office',
       // 처음 오는 사람에게는 쉬움(둘러보기 20초)을 권한다
@@ -96,6 +99,7 @@ export default function App() {
         lostItems: [],
         drifted: false,
         prepTimeLeft: 0,
+        recentEndings: choice.freshIsland ? meta.recentEndings : undefined,
         recipeParts: startParts(meta.recipesFound, meta.recipeParts),
       });
       setRun(r);
@@ -115,20 +119,32 @@ export default function App() {
       lostItems: res.lost,
       drifted: !res.boarded,
       prepTimeLeft: res.timeLeft,
+      recentEndings: setup.freshIsland ? meta.recentEndings : undefined,
       recipeParts: startParts(meta.recipesFound, meta.recipeParts),
     });
     setRun(r);
     setScreen('island');
   };
 
+  const selectStamp = (stamp: string) => {
+    const next = { ...meta, stamp };
+    setMeta(next);
+    saveMeta(next);
+  };
+
   const onRunChange = (r: RunState) => {
+    const progress = run ? advanceDaily(meta, run, r) : meta;
     setRun(r);
     if (r.phase === 'ended' && r.ending) {
-      const { meta: m, diff } = recordRun(meta, r);
+      const { meta: m, diff } = recordRun(progress, r);
+      diff.newStamps = newStamps(meta, m).map((s) => s.name);
       setMeta(m);
       saveMeta(m);
       setLastDiff(diff);
       setScreen('ending');
+    } else if (progress !== meta) {
+      setMeta(progress);
+      saveMeta(progress);
     }
   };
 
@@ -189,6 +205,7 @@ export default function App() {
           run={run}
           meta={meta}
           diff={lastDiff}
+          onStamp={selectStamp}
           onRetry={() => {
             setRun(null);
             startSetup(false);
@@ -206,7 +223,7 @@ export default function App() {
           onCodex={() => setScreen('codex')}
         />
       )}
-      {screen === 'codex' && <Codex meta={meta} fresh={run?.phase === 'ended' ? lastDiff : null} onBack={() => setScreen(run?.phase === 'ended' ? 'ending' : 'title')} />}
+      {screen === 'codex' && <Codex onStamp={selectStamp} meta={meta} fresh={run?.phase === 'ended' ? lastDiff : null} onBack={() => setScreen(run?.phase === 'ended' ? 'ending' : 'title')} />}
       <TouchTip />
       {screen !== 'prep' && screen !== 'island' && <footer className="center"><SoundButton /></footer>}
     </div>

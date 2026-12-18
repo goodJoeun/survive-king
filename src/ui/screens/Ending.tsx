@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { selectedStamp } from '../../core/collection';
+import { DailyGoal, StampBook } from '../components/Collection';
 import { content } from '../../content';
 import type { Meta, RunRecordDiff } from '../../core/save';
+import { completed, expeditions } from '../../survival/islandStories';
 import { nextRunTips } from '../../survival/advice';
 import { luckHighlights } from '../../survival/engine';
 import { type EpiloguePage, epilogue } from '../../survival/epilogue';
@@ -20,6 +23,7 @@ interface Props {
   onSameSeed: () => void;
   onTitle: () => void;
   onCodex: () => void;
+  onStamp: (id: string) => void;
 }
 
 /** 이미 읽은 에필로그 (도감에 다녀와도 처음부터 다시 돌지 않는다) */
@@ -87,7 +91,7 @@ function Epilogue({ run, pages, onDone }: { run: RunState; pages: EpiloguePage[]
   );
 }
 
-export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, onCodex }: Props) {
+export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, onCodex, onStamp }: Props) {
   const ending = content.endingMap[run.ending!.id];
   const [img, setImg] = useState<string>('');
   const [copied, setCopied] = useState('');
@@ -100,17 +104,28 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
   useEffect(() => {
     // 로컬 픽셀 글꼴로 한 번 더 그린다. 글꼴 지연 중에도 카드가 비지 않는다.
     let alive = true;
-    const draw = () => alive && setImg(drawShareCard(run).toDataURL('image/png'));
+    const draw = () => alive && setImg(drawShareCard(run, selectedStamp(meta)).toDataURL('image/png'));
     draw();
     if (document.fonts?.load) void document.fonts.load('16px Galmuri11').then(draw, () => {});
     return () => {
       alive = false;
     };
-  }, [run]);
+  }, [run, meta]);
 
   const share = async () => {
     const url = challengeUrl(run.seed);
-    const text = `[무인도에 가져갈 5가지] ${ending.name} — ${run.ending!.day}일 생존. 챙긴 것: ${run.bagItems.map((id) => content.itemMap[id]?.name).join(', ') || '없음'}. 이 배에서 살아남아 봐!`;
+    const stamp = selectedStamp(meta);
+    const job = content.jobs.find((j) => j.id === run.job)?.name;
+    const text = `[무인도에 가져갈 5가지] ${job} · ${DIFFICULTY_NAME[run.difficulty]} · ${ending.name} — ${run.ending!.day}일 생존. 챙긴 것: ${run.bagItems.map((id) => content.itemMap[id]?.name).join(', ') || '없음'}. ${stamp ? '「' + stamp.name + '」 도장 획득! ' : ''}이 배에서 살아남아 봐!`;
+    if (import.meta.env.MODE === 'native') {
+      try {
+        const { shareResult } = await import('../../core/native');
+        await shareResult(img, text + (url ? '\n' + url : '\n섬 번호 ' + run.seed));
+      } catch {
+        setCopied('공유를 마치지 않았다. 섬 번호 ' + run.seed);
+      }
+      return;
+    }
     try {
       const blob = await (await fetch(img)).blob();
       const file = new File([blob], `island-${run.seed}.png`, { type: 'image/png' });
@@ -122,22 +137,22 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
         await navigator.share({ text, url });
         return;
       }
-    } catch {
-      /* 공유 취소 등 */
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
     }
     try {
       await navigator.clipboard.writeText(`${text}\n${url}`);
       setCopied('공유 문구를 복사했다');
     } catch {
-      setCopied(url);
+      setCopied(url || run.seed);
     }
   };
 
   const copyChallenge = async () => {
     const url = challengeUrl(run.seed);
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied('도전장 링크를 복사했다');
+      await navigator.clipboard.writeText(url || run.seed);
+      setCopied(url ? '도전장 링크를 복사했다' : '섬 번호를 복사했다');
     } catch {
       setCopied(url);
     }
@@ -206,6 +221,18 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
             <b>{(run.stats.walkedMin ?? 0) < 60 ? run.stats.walkedMin : Math.round((run.stats.walkedMin ?? 0) / 60)}</b>
             <small>{(run.stats.walkedMin ?? 0) < 60 ? '분 걸었다' : '시간 걸었다'}</small>
           </div>
+        )}
+        {run.day >= expeditions[0].day && (
+          <>
+            <div>
+              <b>{expeditions.filter(e => completed(run, e)).length}/{expeditions.length}</b>
+              <small>탐험 깃발</small>
+            </div>
+            <div>
+              <b>{Object.keys(run.seen).filter(id => id.startsWith('BOND_')).length}</b>
+              <small>동료 이야기</small>
+            </div>
+          </>
         )}
       </div>
 
@@ -281,6 +308,10 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
         </section>
       )}
 
+      <DailyGoal meta={meta} />
+      {diff?.newStamps?.map((name) => <p className="stamp-earned" key={name}>
+        <ItemIcon id="ui-flag" size={20} /> 새 기념 도장 · {name}
+      </p>)}
       {diff && (diff.newEnding || diff.newHidden.length > 0 || diff.newEvents > 0) && (
         <section className="codex-new">
           <h3 className="section-title">도감에 새로 기록</h3>
@@ -302,18 +333,19 @@ export default function Ending({ run, meta, diff, onRetry, onSameSeed, onTitle, 
 
       <section>
         <h3 className="section-title">결과 카드</h3>
+        <StampBook meta={meta} onSelect={onStamp} card />
         {img ? <img className="share-img" src={img} alt={`${ending.name} 결과 카드`} /> : <p className="muted">카드를 그리는 중…</p>}
         <div className="row wrap">
-          {img && (
+          {img && import.meta.env.MODE !== 'native' && (
             <a className="btn" href={img} download={`island-${run.seed}.png`}>
               <ItemIcon id="ui-save" size={20} /> 이미지 저장
             </a>
           )}
           <button className="btn" onClick={share} disabled={!img}>
-            <ItemIcon id="ui-share" size={20} /> 공유하기
+            <ItemIcon id="ui-share" size={20} /> {import.meta.env.MODE === 'native' ? '카드 저장·공유' : '공유하기'}
           </button>
           <button className="btn" onClick={copyChallenge}>
-            <ItemIcon id="ui-challenge" size={20} /> 도전장 링크
+            <ItemIcon id="ui-challenge" size={20} /> {challengeUrl(run.seed) ? '도전장 링크' : '섬 번호 복사'}
           </button>
         </div>
         {copied && <p className="muted small center selectable">{copied}</p>}

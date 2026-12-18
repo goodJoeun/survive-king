@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DailyGoal, StampBook } from '../components/Collection';
 import ItemIcon from '../components/ItemIcon';
 import { content } from '../../content';
 import type { Meta, RunRecordDiff } from '../../core/save';
@@ -8,8 +9,12 @@ import { BRANCH_NAME, CAT_NAME, GRADE_NAME } from '../format';
 type Tab = 'items' | 'endings' | 'events' | 'titles';
 
 /** 결과 화면에서 열었을 때: 이번 판에서 새로 채운 것 */
-export default function Codex({ meta, onBack, fresh }: { meta: Meta; onBack: () => void; fresh?: RunRecordDiff | null }) {
+export default function Codex({ meta, onBack, fresh, onStamp }: { meta: Meta; onStamp: (id: string) => void; onBack: () => void; fresh?: RunRecordDiff | null }) {
   const [tab, setTab] = useState<Tab>('items');
+  const [branch, setBranch] = useState('');
+  const [unseenOnly, setUnseenOnly] = useState(false);
+  const matching = content.endings.filter(e => !branch || branch === e.branch);
+  const missing = matching.filter(e => !meta.endings[e.id]);
   const [sel, setSel] = useState<string | null>(null);
   const [jump, setJump] = useState<string | null>(null);
   const seen = new Set(meta.itemsSeen);
@@ -24,6 +29,10 @@ export default function Codex({ meta, onBack, fresh }: { meta: Meta; onBack: () 
   };
   const newCount = isNew.items.size + isNew.endings.size + isNew.events.size + isNew.titles.size;
   const go = (t: Tab, id: string) => {
+    if (t === 'endings') {
+      setBranch('');
+      setUnseenOnly(false);
+    }
     setTab(t);
     if (t === 'items') setSel(id);
     setJump(`${t}:${id}`);
@@ -47,6 +56,8 @@ export default function Codex({ meta, onBack, fresh }: { meta: Meta; onBack: () 
         <h2><ItemIcon id="ui-book" size={28} /> 도감</h2>
       </header>
       <p className="muted small center">실패한 판도 도감을 채운다. 헛판은 없다.</p>
+      <DailyGoal meta={meta} />
+      <StampBook meta={meta} onSelect={onStamp} />
       {newCount > 0 && (
         <section className="codex-new codex-fresh" aria-label="이번 판에서 새로 기록">
           <h3 className="section-title">이번 판에서 새로 기록 {newCount}</h3>
@@ -107,6 +118,9 @@ export default function Codex({ meta, onBack, fresh }: { meta: Meta; onBack: () 
               {selected.heavy && <span className="chip chip-warn">무거움</span>}
               <p className="small">주 용도: {selected.use}</p>
               <p className={`small ${hidden.has(selected.id) ? 'hint' : 'muted'}`}>숨은 용도: {hidden.has(selected.id) ? selected.hidden : '??? (섬에서 써 보면 알게 된다)'}</p>
+              {content.events.filter((ev) => ev.cat === 'I' && ev.when?.has === selected.id).map((ev) => (
+                <p key={ev.id} className="small">전용 사건 · {events.has(ev.id) ? ev.title : '아직 만나지 못했다'}</p>
+              ))}
               <p className="small muted">운 요소: {selected.luck}</p>
             </div>
           )}
@@ -114,20 +128,40 @@ export default function Codex({ meta, onBack, fresh }: { meta: Meta; onBack: () 
       )}
 
       {tab === 'endings' && (
-        <ul className="codex-list">
-          {content.endings.map((e) => {
-            const rec = meta.endings[e.id];
-            return (
-              <li key={e.id} data-codex={`endings:${e.id}`} className={`${rec ? 'got' : 'locked'} ${isNew.endings.has(e.id) ? 'fresh' : ''}`}>
-                <div>
-                  <b>{rec ? e.name : '???'}</b> <span className="chip chip-small">{BRANCH_NAME[e.branch]}</span>
-                  {rec && <span className="chip chip-small">{GRADE_NAME[e.grade]}</span>}
-                </div>
-                <div className="small muted">{rec ? `${rec.count}번 · 최장 ${rec.bestDay}일` : `힌트: ${e.hint}`}</div>
-              </li>
-            );
-          })}
-        </ul>
+        <section aria-label="엔딩 도감">
+          <div className="ending-filters">
+            <select aria-label="엔딩 갈래" value={branch} onChange={e => setBranch(e.target.value)}>
+              <option value="">모든 갈래</option>
+              {Object.entries(BRANCH_NAME).map(([key, name]) => (
+                <option key={key} value={key}>{name}</option>
+              ))}
+            </select>
+            <button type="button" className="btn btn-small" aria-pressed={unseenOnly} onClick={() => setUnseenOnly(!unseenOnly)}>
+              {unseenOnly ? '✓ ' : ''}미발견만 · {missing.length}
+            </button>
+          </div>
+          {unseenOnly && !missing.length && <p role="status">여기 있는 결말은 모두 기록했다.</p>}
+          <ul className="codex-list">
+            {(unseenOnly ? missing : matching).map((e) => {
+              const rec = meta.endings[e.id];
+              return (
+                <li key={e.id} data-codex={`endings:${e.id}`} className={`${rec ? 'got' : 'locked'} ${isNew.endings.has(e.id) ? 'fresh' : ''}`}>
+                  <div>
+                    <b>{rec ? e.name : '???'}</b> <span className="chip chip-small">{BRANCH_NAME[e.branch]}</span>
+                    {rec && <span className="chip chip-small">{GRADE_NAME[e.grade]}</span>}
+                  </div>
+                  <div className="small muted">{rec ? `${rec.count}번 · 최장 ${rec.bestDay}일` : e.hint}</div>
+                  {!rec && (
+                    <details className="ending-clue">
+                      <summary aria-label={'자세한 단서 · ' + BRANCH_NAME[e.branch] + ' · ' + e.hint}>자세한 단서</summary>
+                      <p>{e.clue}</p>
+                    </details>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       {tab === 'events' && (

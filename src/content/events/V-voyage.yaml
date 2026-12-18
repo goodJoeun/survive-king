@@ -727,11 +727,11 @@
     - label: 웃는다
       out:
         text: 웃음이 나왔다. 멈추지 않았다. 다 웃고 나서 배의 잔해를 끌어 올렸다. 해류를 하나 알았다. 다음번에는 반대로 저으면 된다.
-        fx: [{ seaReturn: true }, { mental: -6 }, { flag: currentKnown }, { moment: 닷새를 저어 떠난 섬으로 되돌아왔다 }]
+        fx: [{ seaReturn: true }, { mental: -6 }, { flag: currentKnown }, { moment: 노를 저어 떠났던 섬으로 되돌아왔다 }]
     - label: 모래에 주먹을 내리친다
       out:
         text: 손이 아플 때까지 쳤다. 모래는 아무 잘못이 없었다. 그날 밤은 옛 캠프 자리에서, 처음 온 날처럼 잤다.
-        fx: [{ seaReturn: true }, { mental: -14 }, { hp: 4 }, { moment: 닷새를 저어 떠난 섬으로 되돌아왔다 }]
+        fx: [{ seaReturn: true }, { mental: -14 }, { hp: 4 }, { moment: 노를 저어 떠났던 섬으로 되돌아왔다 }]
 
 - id: V9
   cat: V

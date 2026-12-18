@@ -19,7 +19,7 @@ import {
   setCompanionJob,
 } from '../src/survival/engine';
 import type { RunState } from '../src/survival/state';
-import { player } from '../src/survival/state';
+import { BALANCE, player } from '../src/survival/state';
 import { activeArcs } from '../src/survival/arcs';
 import { type PlaceId, isKnown } from '../src/survival/world';
 
@@ -204,8 +204,9 @@ describe('생존 엔진 시뮬레이션', () => {
     console.log(`[시뮬레이션] 국면: ${JSON.stringify(arcs)} · 끄나풀이 섞인 판 ${spies} · 평균 리더십 ${(lead / 300).toFixed(0)}`);
     console.log(`[시뮬레이션] 주요 사건을 본 판: ${watch.map((id) => `${id} ${trail[id] ?? 0}`).join(', ')}`);
     console.log(`[시뮬레이션] 등장한 사건 ${seenEvents.size}/${content.events.length}, 안 나온 사건: ${neverSeen.join(', ')}`);
+    expect(Math.max(...days)).toBeLessThanOrEqual(BALANCE.maxDays);
     expect(avg).toBeGreaterThan(5);
-    // 40일째는 대태풍을 겪지 않고 그냥 끝나지 않는다
+    // 30일째는 대태풍을 겪지 않고 그냥 끝나지 않는다
     expect(plain, '태풍 없이 끝난 판').toBe(0);
   }, 600_000);
 

@@ -4,10 +4,11 @@
  * - run: 진행 중인 생존 단계 (하루 단위로 이어하기)
  * 저장이 막힌 환경(시크릿 창 등)에서도 게임은 돌아가야 하므로 모든 접근을 try/catch로 감싼다.
  */
+import type { DailyRecord } from './collection';
 import { content } from '../content';
 import { type IngredientId, ZONE_IDS } from '../content/types';
 import { mergeParts } from '../survival/craft';
-import { type RunState, WARM_START } from '../survival/state';
+import { BALANCE, type RunState, WARM_START } from '../survival/state';
 
 const META_KEY = 'island-meta-v1';
 const RUN_KEY = 'island-run-v1';
@@ -19,6 +20,9 @@ export interface EndingRecord {
 }
 
 export interface Meta {
+  daily?: DailyRecord;
+  recentEndings?: string[];
+  stamp?: string;
   v: 1;
   runs: number;
   itemsSeen: string[];
@@ -69,6 +73,10 @@ export function loadRun(): RunState | null {
   if (!r || r.v !== 1 || r.phase === 'ended') return null;
   // 콘텐츠가 바뀌어 사라진 사건을 가리키고 있으면 버린다
   if (r.current && !content.eventMap[r.current.id]) return null;
+  // 종전 장기 저장은 지난 기록과 준비 상황을 보존하고 남은 재난만 앞당긴다.
+  for (const arc of [r.arcs?.storm, r.arcs?.volcano]) {
+    if (arc && arc.due > BALANCE.maxDays) arc.due = Math.max(r.day, BALANCE.maxDays);
+  }
   // 시계가 생기기 전 저장: 캠프에서 아침을 맞은 것으로 이어 간다
   if (typeof r.clock !== 'number') r.clock = 6 * 60 + 30;
   if (typeof r.dayEnd !== 'number') r.dayEnd = 18 * 60 + 30;
@@ -86,6 +94,7 @@ export function saveRun(r: RunState | null): void {
 
 export interface RunRecordDiff {
   newEnding: boolean;
+  newStamps?: string[];
   newTitles: string[];
   newHidden: string[];
   newEvents: number;
@@ -100,6 +109,7 @@ export function recordRun(meta: Meta, run: RunState): { meta: Meta; diff: RunRec
   const m: Meta = structuredClone(meta);
   const ending = run.ending!;
   m.runs++;
+  m.recentEndings = [ending.id, ...(m.recentEndings ?? [])].slice(0, 3);
   const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
   const ownedIds = [...run.bagItems, ...run.items.map((i) => i.id)];
   m.itemsSeen = union(m.itemsSeen, ownedIds);

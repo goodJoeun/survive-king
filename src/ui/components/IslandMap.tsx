@@ -1,5 +1,7 @@
+import { animateVisible } from '../../core/mobile';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COMPACT, useMedia } from '../../core/touch';
+import { listActions } from '../../survival/actions';
 import { MAP_H, MAP_W, type MapModel, drawIslandMap } from '../../island/mapArt';
 import { campShelter, madeItems } from '../../island/scene';
 import { JOB_INFO, type RunState, WEATHER_INFO } from '../../survival/state';
@@ -48,6 +50,7 @@ interface Props {
   run: RunState;
   onTravel?: (to: PlaceId) => void;
   canTravel?: boolean;
+  onExplore?: (to: PlaceId) => void;
 }
 
 /** 도트 섬 지도 + 장소 이름표(누르면 이동). 지형은 캔버스, 글자와 버튼은 HTML로 얹는다 */
@@ -58,7 +61,7 @@ export function previewRoute(to: PlaceId | null): void {
   window.dispatchEvent(new CustomEvent(ROUTE_PREVIEW_EVENT, { detail: to }));
 }
 
-export default function IslandMap({ run, onTravel, canTravel }: Props) {
+export default function IslandMap({ run, onTravel, canTravel, onExplore }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const tick = useRef(0);
   const [hover, setHover] = useState<PlaceId | null>(null);
@@ -107,9 +110,7 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
     const ctx = ref.current?.getContext('2d');
     if (!ctx) return;
     drawIslandMap(ctx, model, tick.current);
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const id = window.setInterval(() => drawIslandMap(ctx, model, ++tick.current), 1000 / FPS);
-    return () => window.clearInterval(id);
+    return animateVisible(ctx.canvas, FPS, () => drawIslandMap(ctx, model, ++tick.current));
   }, [model]);
 
   // 이동할 수 없게 되면 길 미리보기를 지운다
@@ -228,6 +229,9 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
 
   // 좁은 화면: 고른 곳의 설명과 길
   const at = picked ?? here;
+  const trail = !known[at] && travel && onExplore
+    ? listActions(run).find((g) => g.kind === 'travel')?.options.find((o) => o.kind === 'explore' && o.arg === at)
+    : undefined;
   const route = known[at] ? routes[at] : null;
   return (
     <>
@@ -247,6 +251,11 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
           )}
         </div>
         <p className="small">{known[at] ? PLACE_DESC[at] : FOG_DESC}</p>
+        {trail && (trail.disabled ? <p className="small bad">{trail.disabled}</p> : (
+          <button className="btn btn-primary" onClick={() => onExplore?.(at)}>
+            길 내기 보기 · {fmtDuration(trail.minutes)}
+          </button>
+        ))}
         {at !== here && known[at] && (
           <button className="btn btn-primary" disabled={!travel || !route} onClick={() => goTo(at)}>
             {!travel ? '지금은 움직일 때가 아니다' : route ? `${PLACE_TO[at]} 간다 · ${fmtDuration(route.minutes)}` : '갈 수 있는 길이 없다'}
@@ -258,4 +267,4 @@ export default function IslandMap({ run, onTravel, canTravel }: Props) {
   );
 }
 
-const FOG_DESC = '아직 가 보지 않은 곳. 행동에서 길을 개척한다';
+const FOG_DESC = '아직 가 보지 않은 곳. 낮에 이웃한 곳에서 길을 낼 수 있다.';

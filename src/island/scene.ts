@@ -6,6 +6,7 @@
  * - 어떤 반응: 판정 결과(대성공·성공·실패·대실패)와 저녁 모닥불 자리
  * - 얼마나 지났나: 날짜에 따라 그을리고, 머리가 자라고, 옷이 해진다
  */
+import { campRank, expeditions, completed } from '../survival/islandStories';
 import { content } from '../content';
 import type { EventDef, JobId, PropId, SceneId, Weather, ZoneId } from '../content/types';
 import { ZONE_IDS } from '../content/types';
@@ -167,6 +168,8 @@ export function campModel(run: RunState, fire: boolean, roomy = false): Camp {
   const made = madeItems(run);
   return {
     shelter: campShelter(run),
+    rank: campRank(run),
+    pennants: expeditions.filter(e => completed(run, e)).map(e => e.color),
     fire,
     built,
     wip,

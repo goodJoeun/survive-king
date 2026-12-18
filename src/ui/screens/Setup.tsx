@@ -1,3 +1,4 @@
+import MobileControls from '../components/MobileControls';
 import { useEffect, useRef, useState } from 'react';
 import type { SetupChoice } from '../../App';
 import { content } from '../../content';
@@ -110,7 +111,12 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
   const level = Math.max(0, DIFFS.findIndex((d) => d.id === difficulty));
   const info = DIFFS[level];
   const peek = info.peek;
-  const start = () => onStart({ seed, job, difficulty, daily: initial.daily, skipPrep });
+  const showChoice = (id: string) => {
+    const choice = document.querySelector<HTMLButtonElement>(id + ' .selected');
+    choice?.focus({ preventScroll: true });
+    choice?.scrollIntoView({ block: 'center' });
+  };
+  const start = () => onStart({ seed, job, difficulty, daily: initial.daily, skipPrep, freshIsland: initial.freshIsland && seed === initial.seed });
 
   return (
     <div className="screen setup-screen">
@@ -136,7 +142,7 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
 
           <section>
             <h3 className="section-title">나는 누구인가</h3>
-            <div className="job-list">
+            <div className="job-list" id="crew-choice">
               {content.jobs.map((j) => (
                 <button key={j.id} className={`job-card ${job === j.id ? 'selected' : ''}`} aria-pressed={job === j.id} onClick={() => setJob(j.id)}>
                   <span className="job-art"><JobPortrait job={j.id} /></span>
@@ -157,7 +163,7 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
         <div className="setup-col">
           <section>
             <h3 className="section-title">난이도</h3>
-            <div className="seg">
+            <div className="seg" id="difficulty-choice">
               {DIFFS.map((d) => (
                 <button key={d.id} className={`seg-btn ${difficulty === d.id ? 'selected' : ''}`} aria-pressed={difficulty === d.id} onClick={() => setDifficulty(d.id)}>
                   {d.name}
@@ -202,6 +208,7 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
           </section>
 
           {/* 배에서 물건 챙기는 60초만 2D/3D가 갈린다. 규칙이 같아 어느 쪽으로 해도 판은 같다 */}
+          <MobileControls />
           <section className="gfx-row">
             <h3 className="section-title">배 그래픽</h3>
             <div className="seg">
@@ -371,6 +378,17 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
           </section>
 
           <div className="setup-cta">
+            {!replacing && (
+              <div className="setup-summary">
+                <button onClick={() => showChoice('#crew-choice')}>
+                  {content.jobs.find((j) => j.id === job)?.name} ▴
+                </button>
+                <button onClick={() => showChoice('#difficulty-choice')}>
+                  {DIFFICULTY_NAME[difficulty]} ▴
+                </button>
+                <span>{free3d ? '3D' : '2D'}</span>
+              </div>
+            )}
             {replacing && existing ? (
               <div className="replace-run" ref={askRef} role="group" aria-label="진행 중인 판 바꾸기">
                 <p>
@@ -389,7 +407,7 @@ export default function Setup({ initial, meta, existing, onBack, onStart, onCont
               </div>
             ) : (
               <button className="btn btn-primary btn-big" disabled={seed.length < 3} onClick={() => (existing ? setReplacing(true) : start())}>
-                {skipPrep ? '섬에서 바로 시작' : `배에 오르기 — ${peek ? `둘러보기 ${peek}초 + ` : ''}60초`}
+                {skipPrep ? '섬에서 바로 시작' : `배에 오르기 · ${peek ? `준비 ${peek}초 + ` : ''}60초`}
               </button>
             )}
           </div>

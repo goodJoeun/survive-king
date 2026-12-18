@@ -15,7 +15,8 @@ describe.skipIf(!env.BALANCE && import.meta.env.MODE !== 'balance')('밸런스',
       it(
         `${d} × ${k}`,
         () => {
-          const r = measure(k, d, N);
+          const r = measure(k, d, N, 0, env.FRESH === '1');
+          console.log('[결과] ' + JSON.stringify({ difficulty: d, skill: k, ...r }));
           const pct = (x: number) => `${Math.round((x / r.n) * 100)}%`;
           const top = Object.entries(r.endings).sort((a, b) => b[1] - a[1]).map(([id, v]) => `${id} ${v}`).join(', ');
           console.log(`[밸런스] ${d} × ${k}: 생존 ${pct(r.alive)} / 성공 ${pct(r.win)} / 10일 안에 사망 ${pct(r.early)} / 평균 ${r.days.toFixed(1)}일 | ${top}`);

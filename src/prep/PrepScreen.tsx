@@ -1,6 +1,8 @@
+import { hands, setControls, useControls } from '../core/mobile';
 import { shipThemeFor } from '../core/shipScore';
 import ItemIcon, { ItemLabel, PixelText } from '../ui/components/ItemIcon';
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { drawBoat, drawFurniture, drawPlayerFrames } from './pixelArt';
 import { content } from '../content';
 import type { Difficulty } from '../content/types';
 import SoundButton from '../ui/components/SoundButton';
@@ -12,7 +14,7 @@ import { graphicsMode } from '../core/graphics';
 import Stick from './Stick';
 import type { StickDir } from './stickDir';
 import { useBack } from '../core/back';
-import { press, tap, useMedia } from '../core/touch';
+import { matches, press, tap, useMedia } from '../core/touch';
 import { BAG_SIZE, PREP_SECONDS, PrepSim, type PrepResult } from './prepSim';
 import { CONTAINERS, DECK_NAMES } from './shipGen';
 
@@ -142,7 +144,67 @@ function MenuBox({ menu, cursor, setCursor }: { menu: Menu; cursor: number; setC
   );
 }
 
-export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQuit }: Props) {
+const PRACTICE_KEY = 'isl-boarding-practice';
+
+export default function PrepScreen(props: Props) {
+  const [practice, setPractice] = useState(() => {
+    if (!matches('(pointer: coarse), (max-width: 760px)')) return false;
+    try { return !localStorage.getItem(PRACTICE_KEY); } catch { return true; }
+  });
+  useBack(practice, props.onQuit);
+  if (!practice) return <ShipRun {...props} />;
+  return <BoardingPractice onFinish={() => {
+    try { localStorage.setItem(PRACTICE_KEY, '1'); } catch { /* 저장이 막혀도 출항한다 */ }
+    setPractice(false);
+  }} />;
+}
+
+function BoardingPractice({ onFinish }: { onFinish: () => void }) {
+  const [step, setStep] = useState(0);
+  const art = useMemo(() => ({
+    player: drawPlayerFrames().side[0].toDataURL(),
+    drawer: drawFurniture('drawer', 1, 1).toDataURL(),
+    boat: drawBoat().toDataURL(),
+  }), []);
+  const instructions = [
+    '내 선실이다. 서랍을 누르면 그곳까지 걸어가서 뒤진다.',
+    '다용도 칼을 찾았다! 칼을 눌러 가방에 넣어 보자.',
+    graphicsMode() === '3d'
+      ? '가구 이름을 누르면 수색한다. 노란 화살표를 따라 올라가 빨간 구명보트 표시를 누르자.'
+      : '노란 화살표를 누르면 사다리로 한 층씩 올라간다. 맨 위 구명보트는 일찍 탈수록 좋다.',
+  ];
+  return (
+    <main className="boarding-practice">
+      <section className="panel">
+        <div className="practice-head">
+          <b>승선 연습 · {step + 1}/3</b>
+          <button className="btn btn-small" onClick={onFinish}>건너뛰기</button>
+        </div>
+        <div className={'practice-scene step-' + step}>
+          <img className="practice-player" src={art.player} alt="나" />
+          <button className="practice-object" onClick={() => {
+            if (step === 2) return onFinish();
+            play('click');
+            setStep(step + 1);
+          }}>
+            {step === 1 ? <ItemIcon id="knife" size={48} /> : <img src={step ? art.boat : art.drawer} width={step ? 96 : 48} alt="" />}
+            <b>{['서랍 뒤지기', '칼 담기', '연습 끝 · 배에 오르기'][step]}</b>
+          </button>
+        </div>
+        <div className="practice-bag">
+          {Array.from({ length: BAG_SIZE }, (_, i) => (
+            <span key={i}>{step === 2 && !i ? <ItemIcon id="knife" size={30} /> : i + 1}</span>
+          ))}
+        </div>
+        <p aria-live="polite">{instructions[step]}</p>
+        <small>실전은 60초. 연습이 끝나면 빈 가방으로 시작한다.</small>
+      </section>
+    </main>
+  );
+}
+
+function ShipRun({ seed, difficulty, knownHidden, onDone, onQuit }: Props) {
+  const { hand } = useControls();
   const [sim] = useState(() => new PrepSim(seed, difficulty, knownHidden));
   const host = useRef<HTMLDivElement>(null);
   const [inspect, setInspect] = useState<number | null>(null);
@@ -183,10 +245,14 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
     menu = {
       id: 'pause',
       title: '일시정지',
-      prompt: '잠깐 숨을 고른다. 배는 기다려 주지 않지만, 지금만은 멈춰 있다.',
+      prompt: '잠깐 숨을 고른다. 계속하기를 누를 때까지 시간은 멈춰 있다.',
       modal: true,
       items: [
         { key: 'resume', label: '계속하기', onPick: () => sim.togglePause() },
+        ...(touch ? [{
+          key: 'hand', label: '조작 · ' + hands[hand] + ' ↻',
+          onPick: () => setControls({ hand: hand === 'both' ? 'right' : hand === 'right' ? 'left' : 'both' }),
+        }] : []),
         { key: 'quit', label: '타이틀로', danger: true, onPick: onQuit },
       ],
       onCancel: () => sim.togglePause(),
@@ -342,12 +408,20 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
       });
     // 개발 모드 디버그 훅: 콘솔에서 __prepSim 으로 상태를 보고 조작할 수 있다
     if (import.meta.env.DEV) Object.assign(window, { __prepSim: sim, __prepUi: uiRef.current });
-    const onVis = () => {
-      if (document.hidden && !sim.paused && sim.phase !== 'done') sim.togglePause();
+    const interrupt = () => {
+      onStick(null);
+      if (!sim.paused && sim.phase !== 'done') sim.togglePause();
     };
+    const onVis = () => { if (document.hidden) interrupt(); };
+    window.addEventListener('pagehide', interrupt);
+    window.addEventListener('blur', interrupt);
+    window.addEventListener('island-pause', interrupt);
     document.addEventListener('visibilitychange', onVis);
     return () => {
       alive = false;
+      window.removeEventListener('pagehide', interrupt);
+      window.removeEventListener('blur', interrupt);
+      window.removeEventListener('island-pause', interrupt);
       document.removeEventListener('visibilitychange', onVis);
       game?.destroy(true);
     };
@@ -368,7 +442,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
     dialog = {
       id: 'peek',
       title: `선내 둘러보기 · ${Math.ceil(sim.peekLeft)}초`,
-      text: `방과 물건을 기억하자. 아래층부터 잠긴다${f0 ? ` (${DECK_NAMES[f0.deck]} ${f0.full}초)` : ''}.\n60초 안에 맨 위 🛟구명보트로! Ⓐ 바로 시작`,
+      text: `가구 탭 → 수색 · ${f0 ? `${DECK_NAMES[f0.deck]} ${f0.full}초 뒤 침수` : ''}\n맨 위 🛟 일찍 타면 보급 추가 · Ⓐ 시작`,
       more: true,
     };
   } else if (sim.phase === 'peek') {
@@ -459,7 +533,7 @@ export default function PrepScreen({ seed, difficulty, knownHidden, onDone, onQu
   const myWater = sim.phase === 'run' ? sim.waterLevel(sim.deck) : 0;
 
   return (
-    <div className={`prep-screen ${danger ? 'danger' : ''}`}>
+    <div data-hand={hand} className={`prep-screen ${danger ? 'danger' : ''}`}>
       <header className="prep-top">
         <div className={`clock ${danger ? 'danger' : ''} ${sim.phase === 'peek' ? 'peek' : ''}`}>
           <span className="clock-bell l" aria-hidden />

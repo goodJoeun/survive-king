@@ -129,6 +129,12 @@ export default function StatusPanel({ run }: { run: RunState }) {
                 )}
                 {m.cleared && <span className="chip chip-small">결백</span>}
               </span>
+              {m.memory && (
+                <details className="mate-memory">
+                  <summary>{m.memory.day}일째 · {m.memory.title}</summary>
+                  <p>{m.memory.text}</p>
+                </details>
+              )}
               <div className="mate-gauges">
                 <Gauge compact label="🍖" name="배부름" value={m.hunger} />
                 <Gauge compact label="💧" name="수분" value={m.thirst} />
