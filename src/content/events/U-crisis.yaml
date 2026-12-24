@@ -5,7 +5,7 @@
 # - 저녁에 `when` 을 다시 본다 (날씨·자원 조건은 빼고). 잠자리를 옮기거나 몸을 데워 조건이 깨지면 조짐만 남기고 지나간다
 # - 준비한 사람에게는 확실하거나 쉬운 길이 하나 이상 있어야 한다 (불·땔감·물건·시설·동료·반려동물)
 # - 준비하지 못해도 고를 수 있는 길이 늘 하나는 있다 (need 도 cost 도 없는 선택지)
-# - harm: 여기서 다쳐 죽으면 어떤 엔딩이 되는지 (beast 짐승 / cold 추위 / illness 병 / accident 사고 / wild 험한 곳)
+# - harm: 여기서 다쳐 죽으면 어떤 엔딩이 되는지 (beast 짐승 / cold 추위 / illness 병 / accident 사고 / wild 험한 곳 / water 물 / violence 사람)
 # - hp 는 날이 갈수록 커진다 (BALANCE.eventHarm 의 늘어난 몫 가운데 crisisHarm 만큼). 여기 적는 값은 첫날 기준이다
 
 - id: U1
@@ -188,7 +188,7 @@
 
 - id: U5
   cat: U
-  harm: accident
+  harm: water
   title: 캠프를 덮친 너울
   omen: 바다가 이상하게 멀리까지 빠졌다. 너울이 온다는 뜻이다. 짐을 묶거나 높은 곳을 봐 두자.
   text: 멀리서 낮은 벽이 다가온다. 벽이 아니다. 파도다.
@@ -442,7 +442,7 @@
 - id: U11
   cat: U
   prop: footprints
-  harm: accident
+  harm: violence
   title: 밤손님
   omen: 캠프 근처에 내 것이 아닌 발자국이 있다. 누군가 캠프를 살피고 간 것 같다. 울타리나 함께 지킬 사람이 있으면 좋겠다.
   text: 덤불이 갈라지고 깡마른 사내 셋이 나왔다. 손에는 몽둥이. 눈은 물통을 본다.

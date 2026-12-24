@@ -177,7 +177,7 @@ describe('무엇 때문에 죽었나', () => {
 
   it('요즘 가장 크게 다친 원인이 엔딩이 되고, 그 엔딩은 모두 있다', () => {
     const got = HURT_KINDS.map((k) => die((s) => (s.hurt = { thirst: 1, [k]: 50 })));
-    expect(got).toEqual(['dehydrate', 'starve', 'frozen', 'disease', 'beast', 'accident', 'overwork', 'accident']);
+    expect(got).toEqual(['dehydrate', 'starve', 'frozen', 'disease', 'beast', 'accident', 'overwork', 'accident', 'drowned', 'assault']);
     for (const id of got) expect(content.endingMap[id!].grade, id).toBe('dead');
   });
 
@@ -199,6 +199,21 @@ describe('무엇 때문에 죽었나', () => {
   it('탐험·장소 사건의 피해는 험한 곳, 악어와 해파리는 짐승 탓이다', () => {
     expect(content.eventMap.Z2.harm).toBe('beast');
     expect(content.eventMap.C8.harm).toBe('beast');
+  });
+
+  it('물에 휩쓸린 피해는 물, 해적과 약탈자에게 맞은 피해는 사람 탓이다', () => {
+    for (const id of ['A7', 'Z7', 'U5', 'T2', 'B7']) expect(content.eventMap[id].harm, id).toBe('water');
+    for (const id of ['D3', 'U11', 'F1R', 'F8R']) expect(content.eventMap[id].harm, id).toBe('violence');
+    const hit = (kind: 'water' | 'violence') => {
+      const s = run();
+      s.flags.lastStand = 1;
+      player(s).health = 6;
+      changeGauge({ ...makeCtx(s), hurtKind: kind }, player(s), 'health', -10);
+      checkDeath(makeCtx(s));
+      return s.pendingEnding?.id;
+    };
+    expect(hit('water')).toBe('drowned');
+    expect(hit('violence')).toBe('assault');
   });
 
   it('병으로 쓰러졌는데 중독 중이면 마지막 만찬', () => {

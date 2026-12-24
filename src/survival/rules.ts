@@ -955,6 +955,8 @@ const HURT_ENDING = {
   accident: 'accident',
   overwork: 'overwork',
   wild: 'lost',
+  water: 'drowned',
+  violence: 'assault',
 } as const satisfies Record<HurtKind, string>;
 
 export type DeathCause = (typeof HURT_ENDING)[HurtKind] | 'poisoned';

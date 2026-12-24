@@ -44,6 +44,7 @@
 
 - id: S2
   cat: S
+  harm: accident
   scene: camp
   title: 밤사이 망가진 것
   text: 아침에 보니 애써 준비한 것이 망가져 있다. 바람이라기엔 매듭이 너무 깔끔하게 풀렸다.
@@ -612,6 +613,7 @@
 # ── 리더의 자리 ──
 - id: X16
   cat: S
+  harm: accident
   scene: camp
   title: 두 갈래 의견
   text: 한쪽은 떠날 준비를 하자고 하고, 한쪽은 겨울 날 집부터 짓자고 한다. 목소리가 커지다가, 동시에 나를 본다.

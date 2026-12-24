@@ -181,6 +181,7 @@
 
 - id: B7
   cat: B
+  harm: water
   title: 난파선 수색
   text: 기울어진 선체 안으로 바닷물이 찰랑거린다. 어둠 속에 짐 가방들이 떠다닌다.
   tone: neutral

@@ -151,6 +151,7 @@
 
 - id: H5R
   cat: X
+  harm: water
   title: 후회
   text: 아침에 일어나 습관처럼 배구공에게 인사하려다 멈췄다. 수평선 너머 작은 점이 보인다.
   tone: bad

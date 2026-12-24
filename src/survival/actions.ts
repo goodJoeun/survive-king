@@ -605,7 +605,7 @@ const TASKS: TaskDef[] = [
       }
       add('materials', 1);
       if (high && ctx.rng.chance(0.2)) {
-        changeGauge(ctx, player(s), 'health', -4);
+        changeGauge({ ...ctx, hurtKind: 'water' }, player(s), 'health', -4);
         ctx.notes.push('밀물에 발이 걸려 철판에 정강이를 긁혔다.');
       }
       return '화물칸을 뒤졌지만 쓸 만한 건 판자 몇 장뿐이었다.';
@@ -1777,7 +1777,7 @@ function doTravel(ctx: Ctx, to: PlaceId, report: ActionReport): void {
     if (b !== 'camp') s.today.push(`at:${b}`);
     if (!hurt && ((dark && tr.terrain !== 'sand' && ctx.rng.chance(0.2)) || (stormSurf && ctx.rng.chance(hasItem(s, 'life_vest') ? 0.06 : 0.3)))) {
       hurt = true;
-      changeGauge({ ...ctx, hurtKind: 'wild' }, p, 'health', -6);
+      changeGauge({ ...ctx, hurtKind: dark ? 'wild' : 'water' }, p, 'health', -6);
       ctx.notes.push(dark ? '어둠 속에서 나무뿌리에 걸려 넘어졌다.' : '파도에 휩쓸려 갯바위에 부딪혔다.');
     }
   }

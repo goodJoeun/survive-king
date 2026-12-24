@@ -143,8 +143,8 @@ const routes: Record<string, Route> = {
 };
 
 describe('미등장 엔딩 14종의 준비 이후 경로', () => {
-  it('잠긴 결말 44개에 이름을 공개하지 않는 두 번째 단서가 있다', () => {
-    expect(content.endings).toHaveLength(44);
+  it('잠긴 결말 46개에 이름을 공개하지 않는 두 번째 단서가 있다', () => {
+    expect(content.endings).toHaveLength(46);
     for (const e of content.endings) {
       expect(e.clue?.trim().length, e.id).toBeGreaterThan(10);
       expect(e.clue).not.toBe(e.hint);

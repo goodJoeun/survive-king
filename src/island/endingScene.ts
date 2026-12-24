@@ -57,6 +57,8 @@ export const ENDING_SCENES: Record<string, EndingSceneSpec> = {
   lost: { scene: 'jungle', prop: 'footprints', evening: true, weather: 'fog', label: '정글 안쪽으로 이어진 마지막 발자국' },
   base_lost: { scene: 'camp', prop: 'pirate', evening: true, label: '주인을 잃은 캠프와 바다의 해적선' },
   betrayed: { scene: 'beach', prop: 'pirate', evening: true, weather: 'fog', label: '안개 속 해적선과 아무도 없는 해변' },
+  drowned: { scene: 'beach', weather: 'rain', evening: true, prop: 'crate', label: '밀물이 차오르는 빈 해변' },
+  assault: { scene: 'camp', prop: 'footprints', evening: true, label: '뒤집힌 캠프에 남은 낯선 발자국' },
   swept: { scene: 'beach', weather: 'storm', prop: 'crate', evening: true, label: '태풍이 휩쓸고 간 해변' },
   madness: { scene: 'camp', prop: 'volleyball', evening: true, label: '아무도 없는 빈 캠프' },
   still_here: { scene: 'camp', evening: true, label: '아직 끝나지 않은 섬의 저녁' },

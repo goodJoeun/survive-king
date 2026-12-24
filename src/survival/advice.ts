@@ -61,6 +61,12 @@ export function nextRunTips(s: RunState): string[] {
     case 'accident':
       out.push('지치고 어두울 때의 험한 길과 일이 사고가 된다. 체력이 낮은 날은 아는 길로, 해가 있을 때 다니자.');
       break;
+    case 'drowned':
+      out.push('물에 휩쓸려 잃는 체력이 쌓인다. 썰물 길은 물때 안에 돌아오고, 체력이 낮은 날은 파도 속의 짐이나 불어난 물을 포기하자. 구명조끼·밧줄이 있으면 훨씬 안전하다.');
+      break;
+    case 'assault':
+      out.push('사람과의 싸움은 준비가 가른다. 해적이 온다는 걸 알면 목책·함정을 먼저 세우고 물자를 묻어 두자. 준비가 없으면 맞서기보다 숨거나 내주는 쪽이 산다.');
+      break;
     case 'overwork':
       out.push('‘과로: 체력 -N’이 붙은 일은 몸을 갉아먹는다. 낮잠·푹 쉬기로 피로를 풀고, 힘든 일은 하루에 몰지 말자.');
       break;

@@ -114,6 +114,7 @@
 
 - id: D3
   cat: D
+  harm: violence
   prop: pirate
   title: 해적선이었다
   text: 해골 깃발. 상륙한 선원들이 웃고 있다. 좋은 웃음이 아니다.

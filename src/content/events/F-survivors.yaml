@@ -29,6 +29,7 @@
 
 - id: F1R
   cat: X
+  harm: violence
   title: 돌아온 생존자
   text: 그때 그 사람이 돌아왔다. 손에는 칫솔 대신 뾰족한 막대기가 들려 있다.
   tone: neutral
@@ -218,6 +219,7 @@
 
 - id: F8R
   cat: X
+  harm: violence
   title: 식량 약탈
   text: 해 질 녘, 반대편 무리가 몰려왔다. 목표는 우리 식량이다.
   tone: bad

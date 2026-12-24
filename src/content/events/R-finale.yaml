@@ -214,6 +214,7 @@
 # ── 배 ──
 - id: R5
   cat: R
+  harm: water
   prop: ship
   scene: beach
   title: 밀물에 들어오는 배
@@ -320,6 +321,7 @@
 
 - id: R8B
   cat: R
+  harm: water
   prop: ship
   scene: beach
   title: 돌아온 뱃고동
@@ -362,6 +364,7 @@
 
 - id: T2
   cat: R
+  harm: water
   scene: beach
   title: 물러난 바다
   text: 바다가 이상하게 멀리 물러났다. 드러난 바닥에서 물고기가 퍼덕이고, 공기가 물처럼 무겁다.
