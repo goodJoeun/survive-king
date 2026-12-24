@@ -177,8 +177,28 @@ describe('무엇 때문에 죽었나', () => {
 
   it('요즘 가장 크게 다친 원인이 엔딩이 되고, 그 엔딩은 모두 있다', () => {
     const got = HURT_KINDS.map((k) => die((s) => (s.hurt = { thirst: 1, [k]: 50 })));
-    expect(got).toEqual(['dehydrate', 'starve', 'frozen', 'disease', 'beast', 'accident', 'overwork']);
+    expect(got).toEqual(['dehydrate', 'starve', 'frozen', 'disease', 'beast', 'accident', 'overwork', 'accident']);
     for (const id of got) expect(content.endingMap[id!].grade, id).toBe('dead');
+  });
+
+  it('험한 곳에서 다친 채 캠프 밖에서 쓰러지면 탐험 중 실종, 캠프까지 돌아왔으면 한순간', () => {
+    const fall = (loc: RunState['loc']) => {
+      const s = run();
+      s.flags.lastStand = 1;
+      s.loc = loc;
+      s.bed = undefined;
+      player(s).health = 6;
+      changeGauge({ ...makeCtx(s), hurtKind: 'wild' }, player(s), 'health', -10);
+      checkDeath(makeCtx(s));
+      return s.pendingEnding;
+    };
+    expect(fall('jungle')).toEqual({ id: 'lost', cause: 'lost' });
+    expect(fall('camp')).toEqual({ id: 'accident', cause: 'accident' });
+  });
+
+  it('탐험·장소 사건의 피해는 험한 곳, 악어와 해파리는 짐승 탓이다', () => {
+    expect(content.eventMap.Z2.harm).toBe('beast');
+    expect(content.eventMap.C8.harm).toBe('beast');
   });
 
   it('병으로 쓰러졌는데 중독 중이면 마지막 만찬', () => {

@@ -535,7 +535,7 @@ export function startNow(ctx: Ctx, id: string, actorId?: string): void {
 /** 이 사건에서 다치면 무엇 때문에 다친 것인가 */
 function harmOf(def: EventDef): HurtKind {
   if (def.harm) return def.harm;
-  return def.cat === 'E' ? 'beast' : def.cat === 'H' || def.cat === 'M' ? 'illness' : def.cat === 'N' ? 'cold' : 'accident';
+  return def.cat === 'E' ? 'beast' : def.cat === 'H' || def.cat === 'M' ? 'illness' : def.cat === 'N' ? 'cold' : def.cat === 'B' || def.cat === 'Z' ? 'wild' : 'accident';
 }
 
 function setCurrent(ctx: Ctx, id: string): void {

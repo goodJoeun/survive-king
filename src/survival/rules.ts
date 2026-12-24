@@ -11,7 +11,7 @@ import { fixJosa } from './journal';
 import { avgTrust, depart, leaderIsMe, leadershipOf, rivalLeader, spyChanceFor, spyOf } from './party';
 import { Rng } from '../core/rng';
 import { landfallBonus, makeVoyage } from './voyage';
-import { daylightLowTide, fmtClock, isDark } from './world';
+import { daylightLowTide, fmtClock, herePlace, isDark } from './world';
 import {
   BALANCE,
   type CheckResult,
@@ -214,7 +214,14 @@ export function changeGauge(
   person[gauge] = clamp(before + n);
   if (!person.isPlayer) return;
   addDelta(ctx, gauge, gauge === 'warmth' ? Math.round(person[gauge]!) - Math.round(before) : person[gauge]! - before);
-  if (gauge === 'health' && person.health < before) recordHurt(ctx.s, ctx.hurtKind ?? 'accident', before - person.health);
+  if (gauge === 'health' && person.health < before) {
+    recordHurt(ctx.s, ctx.hurtKind ?? 'accident', before - person.health);
+    // 쓰러진 자리가 캠프 밖이었는가 (험한 곳에서 다쳐 돌아오지 못하면 '탐험 중 실종')
+    if (person.health <= 0 && before > 0) {
+      if (herePlace(ctx.s) !== 'camp') ctx.s.flags.fellAway = 1;
+      else delete ctx.s.flags.fellAway;
+    }
+  }
 }
 
 /** 주인공이 무엇에 얼마나 다쳤는지 적어 둔다 (죽으면 요즘 가장 크게 다친 것이 사인이 된다) */
@@ -947,6 +954,7 @@ const HURT_ENDING = {
   beast: 'beast',
   accident: 'accident',
   overwork: 'overwork',
+  wild: 'lost',
 } as const satisfies Record<HurtKind, string>;
 
 export type DeathCause = (typeof HURT_ENDING)[HurtKind] | 'poisoned';
@@ -961,6 +969,8 @@ export function deathCause(s: RunState): DeathCause {
   // 중독된 채 쓰러졌고 병으로도 크게 다쳤다면(가장 큰 원인의 절반 이상) 중독이 사인이다
   const poisoned = p.statuses.some((x) => x.id === 'poisoning');
   if (poisoned && worst && (worst === 'illness' || (s.hurt?.illness ?? 0) * 2 >= (s.hurt?.[worst] ?? 0))) return 'poisoned';
+  // 험한 곳에서 다쳤어도 캠프까지 돌아와 쓰러졌다면 실종이 아니다
+  if (worst === 'wild' && !s.flags.fellAway) return 'accident';
   if (worst) return HURT_ENDING[worst];
   if (p.thirst <= 0) return 'dehydrate';
   if (p.hunger <= 0) return 'starve';

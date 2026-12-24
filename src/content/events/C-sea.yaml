@@ -171,6 +171,7 @@
 
 - id: C8
   cat: C
+  harm: beast
   title: 해파리 떼
   text: 바다가 투명한 우산으로 뒤덮였다. 예쁘다. 만지면 안 될 만큼 예쁘다.
   tone: bad

@@ -438,7 +438,7 @@ export interface ChoiceDef {
 export type EventCat = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'L' | 'X' | 'R' | 'S' | 'V' | 'N' | 'M' | 'Z' | 'W' | 'K' | 'U';
 
 /** 무엇 때문에 다쳤나 (죽었을 때의 엔딩을 가른다) */
-export const HURT_KINDS = ['thirst', 'hunger', 'cold', 'illness', 'beast', 'accident', 'overwork'] as const;
+export const HURT_KINDS = ['thirst', 'hunger', 'cold', 'illness', 'beast', 'accident', 'overwork', 'wild'] as const;
 export type HurtKind = (typeof HURT_KINDS)[number];
 
 export interface EventDef {
@@ -450,7 +450,7 @@ export interface EventDef {
   textAlt?: string[];
   /** 위기(U) 사건: 그날 아침에 보이는 조짐 */
   omen?: string;
-  /** 이 사건에서 깎인 체력의 원인. 없으면 분류에 따라 (E 짐승, H·M 병, N 추위, 나머지 사고) */
+  /** 이 사건에서 깎인 체력의 원인. 없으면 분류에 따라 (E 짐승, H·M 병, N 추위, B·Z 험한 곳, 나머지 사고) */
   harm?: HurtKind;
   tone?: 'good' | 'bad' | 'neutral';
   when?: Cond;

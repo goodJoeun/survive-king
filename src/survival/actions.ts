@@ -502,7 +502,7 @@ const TASKS: TaskDef[] = [
       const s = ctx.s;
       add('materials', amt(1, 3));
       if (noLight(s) && ctx.rng.chance(0.25)) {
-        changeGauge(ctx, player(s), 'health', -5);
+        changeGauge({ ...ctx, hurtKind: 'wild' }, player(s), 'health', -5);
         ctx.notes.push('어둠 속에서 머리를 부딪혔다. (손전등·불이 있으면 안전하다)');
       }
       if (hasItem(s, 'flashlight')) markFound(ctx, 'flashlight');
@@ -1777,7 +1777,7 @@ function doTravel(ctx: Ctx, to: PlaceId, report: ActionReport): void {
     if (b !== 'camp') s.today.push(`at:${b}`);
     if (!hurt && ((dark && tr.terrain !== 'sand' && ctx.rng.chance(0.2)) || (stormSurf && ctx.rng.chance(hasItem(s, 'life_vest') ? 0.06 : 0.3)))) {
       hurt = true;
-      changeGauge(ctx, p, 'health', -6);
+      changeGauge({ ...ctx, hurtKind: 'wild' }, p, 'health', -6);
       ctx.notes.push(dark ? '어둠 속에서 나무뿌리에 걸려 넘어졌다.' : '파도에 휩쓸려 갯바위에 부딪혔다.');
     }
   }
@@ -1813,7 +1813,7 @@ function doExplore(ctx: Ctx, z: ZoneId, report: ActionReport): boolean {
     return true;
   }
   report.text = `${pickLine(ctx, 'explore.lost')} 결국 왔던 곳으로 되돌아왔다.`;
-  changeGauge(ctx, player(s), 'health', -exploreLoss(s));
+  changeGauge({ ...ctx, hurtKind: 'wild' }, player(s), 'health', -exploreLoss(s));
   if (r.result === 'fumble') addStatus(ctx, player(s), 'injury');
   // 지친 몸으로 크게 헤매거나, 궂은 날씨에 바닥난 체력으로 헤매면 귀로를 잃는다
   const hp = player(s).health;
@@ -1902,7 +1902,7 @@ function doFish(ctx: Ctx, report: ActionReport): void {
   if ((s.flags.shark ?? -1) >= s.day) {
     report.text = pickLine(ctx, 'fish.blocked');
     if (rng.chance(0.2)) {
-      changeGauge(ctx, player(s), 'health', -10);
+      changeGauge({ ...ctx, hurtKind: 'beast' }, player(s), 'health', -10);
       ctx.notes.push('물가에서 상어와 눈이 마주쳤다. 넘어지며 다쳤다.');
     }
     return;

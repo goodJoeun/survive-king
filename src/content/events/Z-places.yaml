@@ -28,6 +28,7 @@
 
 - id: Z2
   cat: Z
+  harm: beast
   title: 진흙 속의 눈
   text: 수면에 통나무가 떠 있다. 통나무가 눈을 깜빡였다.
   tone: bad
